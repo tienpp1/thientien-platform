@@ -20,7 +20,7 @@ jobs:
           # Dịch vụ tạm, thuộc mạng của job CI.
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
-          - 5432/tcp
+          - 5432:5432
         options: >-
           --health-cmd "pg_isready -h 127.0.0.1 -U thientien -d thientien_test"
           --health-interval 2s
@@ -28,8 +28,8 @@ jobs:
           --health-retries 20
     env:
       APP_MODE: demo
-      DATABASE_URL: postgresql+psycopg://thientien@127.0.0.1:${{ job.services.postgres.ports[5432] }}/thientien_test
-      TEST_DATABASE_URL: postgresql+psycopg://thientien@127.0.0.1:${{ job.services.postgres.ports[5432] }}/thientien_test
+      DATABASE_URL: postgresql+psycopg://thientien@127.0.0.1:5432/thientien_test
+      TEST_DATABASE_URL: postgresql+psycopg://thientien@127.0.0.1:5432/thientien_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v7
@@ -52,7 +52,7 @@ jobs:
           package_json_file: frontend/package.json
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "20"
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm --dir frontend install --frozen-lockfile
