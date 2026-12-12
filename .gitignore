@@ -1,0 +1,31 @@
+# Cấu hình cục bộ và dữ liệu khách hàng
+.env
+.env.*
+!.env.example
+*.[xX][lL][sS][xX]
+*.[dD][uU][mM][pP]
+/data/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+pytest-cache-files-*/
+.mypy_cache/
+.ruff_cache/
+.coverage
+*.egg-info/
+
+# Frontend
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# Tệp kiểm tra và mô tả PR cục bộ
+/.m0-checks/
+/PR-M0.md
