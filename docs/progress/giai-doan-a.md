@@ -1,39 +1,38 @@
 # Giai đoạn A — Bản demo dữ liệu ảo
 
-Cập nhật ngày 12/12/2026. Repo hiện ở `D:\thientien-platform`, nhánh `feat/m0-repo-scaffold`.
+Cập nhật ngày 13/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
 
-## Trạng thái chuẩn bị
+## M1 · Nền tảng
 
-| Điều kiện | Kiểm tra thực tế | Kết quả |
-|---|---|---|
-| Ubuntu chạy WSL 2 | `wsl --status`, `wsl -l -v` và `wsl.exe --install` | Windows báo WSL chưa được cài. Tiến trình hiện tại không có token Administrator. |
-| Docker chạy trong Ubuntu | Kiểm tra `docker`, dịch vụ Docker và vị trí cài đặt mặc định | Chưa thấy Docker Desktop hay Docker CLI. Chưa chạy `docker run hello-world`. |
-| M0 có commit và merged vào `main` | `git branch -avv`, `git log --all --oneline`, `git remote -v` | `main` và nhánh M0 cùng trỏ tới `fe38a00`. Mã M0 có trong cây làm việc. Chưa có remote. |
-| Commit M0 | Kiểm tra danh sách 129 tệp rồi chạy `git add -A` | Không thấy tệp khớp mẫu bí mật/dữ liệu thật trong danh sách Git ngoài `infra/.env.example`. Git báo `Permission denied` khi tạo `.git/index.lock`. |
-| AGENTS.md 2.1 vào `main` | Kiểm tra đầu tệp trong repo, Downloads và các tệp đính kèm | Tìm thấy bản 2.0. Tệp đính kèm của yêu cầu này là hướng dẫn dạng văn bản. |
-| Dọn cache trên ổ C | Thử xóa hai thư mục `pytest-cache-files-*` do pytest tạo trong repo cũ | Windows báo `Access is denied` cho cả hai. |
+Nhánh `feat/m1-nen-tang`. [PR #3](https://github.com/tienpp1/thientien-platform/pull/3) vào `main`, chờ chủ repo merge.
 
-Kết quả từ phiên M0 ghi trong `PR-M0.md`: `make lint test` qua 15 bài backend và 6 bài frontend trên Windows, tích hợp với PostgreSQL 16.16 cục bộ. Bản build frontend và kiểm tra banner ở hai chế độ đã qua. Đây là bằng chứng M0 tại chỗ, còn kiểm tra CI và trên WSL đang chờ.
+- Có migration 0002, dữ liệu nền 4 chi nhánh, 5 Kiot, 6 tài khoản demo và 7 mẫu quyền. Không có dữ liệu khách hàng hoặc kết nối KiotViet, OpenAI.
+- Đăng nhập, đăng xuất, khóa và thu hồi phiên, CSRF, giới hạn đăng nhập, TOTP, nạp quyền mỗi request, lọc truy vấn và che cột theo danh sách được cấp. PostgreSQL từ chối sửa, xóa hay xóa trắng nhật ký.
+- Giao diện Tổng quan, Người dùng và quyền, Nhật ký. Admin có thể tạo tài khoản, gán tên nhân viên theo đơn vị, thay đổi phạm vi và khóa tài khoản. Đường dẫn `/cai-dat/quyen` mở màn hình quản lý người dùng.
+- Có Gitleaks trong pre-commit và CI. Xem [hướng dẫn chạy và cấp TOTP](../../README.md). Mục liên quan là §0, §3, §13, §15, §17, §18, §19 và §22.
 
-**Điểm tiếp tục:** hoàn tất môi trường WSL/Docker, merge M0, rồi đưa bản AGENTS.md 2.1 vào `main`. M1–M8 đang chờ các điều kiện này. Cấu hình mặc định cho các điểm ⚠️ sẽ được ghi ở đúng mốc sử dụng.
+### Bằng chứng M1
 
-## Xác minh khi có quyền quản trị và Git
+| Kiểm tra | Kết quả |
+|---|---|
+| `docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --wait postgres` | PASS, PostgreSQL 16.16 trên Docker, cổng loopback 55432. Lần đầu cần đợi Docker tải và khởi tạo image. |
+| `make migrate-test`, Alembic `upgrade head`, `downgrade 0001`, `upgrade head`, `check` trên thientien_test | PASS, không phát sinh thay đổi schema. |
+| `make demo-accounts`, đếm bảng app_user, branch, kiot bằng psql | PASS, 6 tài khoản, 4 chi nhánh, 5 Kiot. Chạy lại giữ nguyên tài khoản. |
+| `make api-client`, so SHA-256 tệp schema.ts trước và sau | PASS, trùng khớp. |
+| `make lint test` | PASS, Ruff, mypy strict 63 tệp, ESLint, Prettier, TypeScript, 31 pytest gồm tích hợp PostgreSQL và ma trận quyền, 6 Vitest. Có cảnh báo Starlette về HTTPX trong TestClient. |
+| `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` rồi `(cd frontend && pnpm build)` | PASS với pnpm 10.32.1. Chạy từ thư mục frontend để Corepack chọn đúng phiên bản. |
+| `docker compose -f infra/docker-compose.prod.yml config -q` | PASS cho cấu hình PostgreSQL của M1. M8 bổ sung các dịch vụ còn lại. |
+| `make e2e` | PASS 6/6 tài khoản trong 16 giây. Lượt đầu 5/6 do chờ trang tổng quan quá ngắn. Đã tách kiểm tra chuyển URL và kiểm tra nội dung. Bao gồm đăng xuất, phân quyền menu, thử truy cập trực tiếp trang quản trị và kiểm tra lỗi console, HTTP 5xx. |
+| `bash infra/scripts/gitleaks.sh --log-opts=--all` và pre-commit | PASS, không phát hiện bí mật. |
+| `gh pr checks 3 --watch` | PASS [CI trên e7d1f15](https://github.com/tienpp1/thientien-platform/actions/runs/49068795780), backend 53 giây, frontend 1 phút 28 giây, Gitleaks 7 giây. Xem [kết quả mới nhất của PR](https://github.com/tienpp1/thientien-platform/pull/3/checks). |
 
-Mở PowerShell bằng quyền Administrator và chạy `wsl --install -d Ubuntu`. Khởi động lại khi Windows yêu cầu, mở Ubuntu để tạo tài khoản cục bộ, rồi dùng `wsl -l -v` kiểm tra Ubuntu mang VERSION 2. Cài Docker Desktop, bật WSL 2 engine và tích hợp Ubuntu. Trong Ubuntu chạy `docker run hello-world` để xác nhận daemon thực sự hoạt động. [Hướng dẫn cài WSL](https://learn.microsoft.com/en-us/windows/wsl/install) · [Hướng dẫn Docker với WSL 2](https://docs.docker.com/desktop/features/wsl/)
+Máy WSL này thiếu thư viện Chromium. Thư viện đã được giải nén cục bộ trong `data/`, không thay đổi cấu hình hệ thống. Để chạy lại Playwright trong chính bản làm việc này, đặt `export PLAYWRIGHT_BROWSERS_PATH="$PWD/data/browsers" PLAYWRIGHT_LIBS="$PWD/data/chromium-libs/usr/lib/x86_64-linux-gnu"` từ gốc repo. Cả `data/` và `infra/.env` được Git bỏ qua.
 
-Nếu Git trong Codex vẫn bị chặn, chạy các lệnh M0 sau trong Git Bash tại `D:/thientien-platform`. File tiến độ dành cho Giai đoạn A nên nằm ngoài commit M0.
+### Mặc định và điểm tiếp tục
 
-```sh
-git status --short
-git add -A -- . ':(exclude)docs/progress/giai-doan-a.md'
-git diff --cached --name-only
-git diff --cached --check
-git commit -m "chore: M0 khung repo"
-```
-
-Tạo repo GitHub **private** rỗng tên `thientien-platform`, thêm remote đúng tài khoản, push `main` và `feat/m0-repo-scaffold`. Mở PR vào `main` và chờ cả job `backend` lẫn `frontend` thành công trước khi merge. Sau đó xác minh nhánh `main` yêu cầu PR và CI xanh, cùng trạng thái Dependabot và Secret scanning. Trong bản clone Ubuntu, đưa AGENTS.md 2.1 lên nhánh `docs/agents-2-1` qua PR riêng rồi cập nhật `main` trước M1.
-
-Trước mỗi lần chuyển mốc, ghi lệnh và kết quả thật của `make lint`, `make test`, `pnpm build` và `docker compose -f infra/docker-compose.prod.yml config`. Từ M3 thêm `make demo-seed` trên DB trống. Từ M4 thêm Playwright `make e2e` cho sáu tài khoản. Ghi lệnh commit riêng cho mốc vào nhánh `feat/giai-doan-a` sau khi có kết quả kiểm tra.
+- ⚠️ Chưa áp dụng điểm nghiệp vụ nào của §25. TOTP mặc định tắt cho tài khoản demo theo §18. Giới hạn mặc định 30 lượt đăng nhập mỗi IP mỗi phút, chỉnh qua `LOGIN_IP_LIMIT`. Tài khoản thu mua, bán hàng và nhân viên demo thuộc Đà Nẵng. Tên bán hàng mẫu là An.
+- Checklist 9 đã qua phần khóa 15 phút sau 5 lần sai, thu hồi phiên, từ chối yêu cầu thiếu CSRF, nhật ký quản trị và Gitleaks (`make test`, `gh pr checks 3`). Kiểm tra nội dung thật của tệp chờ API tải lên ở các mốc sau. Chưa đánh dấu PASS toàn mục.
+- Dừng sau M1. Chỉ khi có lệnh “tiếp tục” và PR M1 đã merge mới chạy `git checkout main && git pull`, tạo `feat/m2-rule-engine`, đọc lại §6 và §14. Viết ít nhất 120 ca golden trước logic. M2–M8 chưa thực hiện.
 
 ## Checklist nghiệm thu cuối Giai đoạn A
 
