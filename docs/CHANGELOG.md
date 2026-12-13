@@ -5,6 +5,7 @@
 - Thêm bộ quy tắc Quản trị dùng chung cho các nguồn. Phân loại cũ/mới, người thu mua, năm và ngày nhập, nhóm sản phẩm và cảnh báo. Có tra giá chính xác, xử lý mã tạm, gắn cờ dịch vụ và đối chiếu ngữ nghĩa C073.
 - Migration `0003` tạo cấu hình có phiên bản, quy tắc phân nhóm và phân loại chung theo Kiot, mã hàng, phiên bản. Seed mặc định từ YAML. Giữ lại lịch sử cấu hình.
 - Thêm [bộ golden](../backend/tests/golden/README.md), kiểm thử Hypothesis và tích hợp PostgreSQL. CI kiểm tra schema sau migration. Xem [căn cứ và các mã cần đối chiếu](rulebook-changelog.md).
+- Nâng `cryptography` từ 49.0.0 lên 50.0.2 theo cảnh báo Dependabot GHSA-g6cj-pr64-35w5.
 - Chưa chạy pipeline V1 hoặc phát hành báo cáo. Hai phần này thuộc M3 và M4.
 
 ## M1 · Đã merge qua PR #3

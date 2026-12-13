@@ -36,13 +36,14 @@ Máy WSL này thiếu thư viện Chromium. Thư viện đã được giải né
 
 ## M2 · Bộ quy tắc Quản trị
 
-Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. M2 chưa merge.
+Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github.com/tienpp1/thientien-platform/pull/4) vào `main`, chờ chủ repo merge.
 
 - Theo §0, §5.1, §6, §14, §15, §17, §19, §22 và ADR-011, 014, 015, 017. Giữ kiến trúc hiện tại. Thêm PyYAML trực tiếp, Hypothesis và kiểu PyYAML cho kiểm thử.
 - Bộ quy tắc thuần nhận cấu hình, ngày báo cáo, Kiot và dữ kiện dòng. Kết quả gồm cũ/mới, người và nguồn thu mua, nhãn năm, ngày nhập, nhóm, họ sản phẩm, dịch vụ, trạng thái bán, cảnh báo và dấu vết quy tắc. Tra giá bằng khóa Kiot và mã đã chuẩn hóa. Không lấy giá gần đúng. Giá trùng mâu thuẫn trả trống trường bị ảnh hưởng.
 - C013 dừng lô khi dữ kiện cũ/mới mâu thuẫn sau khi đã bổ sung trường thiếu từ danh mục. R32 xét NCC từng dòng. C019 chặn năm tương lai tách từ mã. C073 chuyển về CHỜ và chặn phần báo cáo phụ thuộc nhóm. M3 tiếp nhận tín hiệu để ghi kết quả kiểm tra.
 - Migration `0003` tạo `rule_config_version`, `product_group_rule` và `product_classification`. Seed cấu hình 1. Chỉ một phiên bản hoạt động. [Hướng dẫn sử dụng](../../backend/app/modules/quan_tri/rules/config/README.md).
 - Đã viết [golden](../../backend/tests/golden/rule_cases.yaml) trước logic. Lần đầu pytest báo thiếu mô-đun M2. SHA-256 trước và sau triển khai cùng là `8db431d99ac76d9d3b8089563e9d3f2fa04f1c308889884f443f13833c12e947`. Hai ca “Vật tư” ban đầu sai do trùng từ sau bỏ dấu. Đã sửa nhận diện và thêm hồi quy cho trường hợp chồng chéo, giữ nguyên kỳ vọng.
+- Khi đẩy nhánh, GitHub báo hai cảnh báo Dependabot trên `main` cùng thuộc `GHSA-g6cj-pr64-35w5` trong `backend/pyproject.toml` và `backend/uv.lock`. Đã nâng cùng thư viện `cryptography` từ 49.0.0 lên 50.0.2, yêu cầu từ 50.0.0 đến trước 51. Kiểm tra lại cảnh báo trên nhánh mặc định sau merge.
 
 ### Bằng chứng M2
 
@@ -54,6 +55,8 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. M2 chưa merge.
 | `make migrate-test`, `uv run --locked alembic -x test downgrade 0002`, `upgrade head`, `check` | PASS trên PostgreSQL 16 Docker tạm dùng tmpfs, tách riêng. Không hạ schema DB hiện có. |
 | `make demo-accounts e2e` trên DB tạm sau khi nâng schema | PASS 6/6 đăng nhập và phân quyền M1, 43,5 giây. |
 | `docker compose -f infra/docker-compose.prod.yml config -q`, `bash infra/scripts/gitleaks.sh --log-opts=--all` | PASS cấu hình hiện có, không phát hiện bí mật trong lịch sử đã quét. |
+| `gh pr checks 4 --watch` | PASS [ba job trên ee41e4a](https://github.com/tienpp1/thientien-platform/actions/runs/49073990920). Kiểm tra [CI của commit mới nhất](https://github.com/tienpp1/thientien-platform/pull/4/checks) trước khi merge. |
+| Sau cập nhật `cryptography` | PASS `uv lock --check`, phiên bản cài 50.0.2, `make lint test` (363 pytest, gồm TOTP và chặn dùng lại mã, 6 Vitest), build frontend, Compose, Gitleaks, kiểm tra migration trên DB tạm và Playwright 6/6 trong 15,6 giây. |
 
 ### Điểm cần đối chiếu và bước tiếp theo
 
@@ -61,6 +64,14 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. M2 chưa merge.
 - ⚠️ TODO(verify) Thiếu sheet “Lỗi” trong repo. E006, E008, E011, E020 dùng liên hệ tạm với ví dụ của §6. Các tập tổng hợp theo §14 cần đối chiếu chi tiết gốc. Xem [bảng đối chiếu](../rulebook-changelog.md). Chưa nghiệm thu theo dữ liệu khách hàng.
 - Chưa có pipeline, V1, giao diện quản lý quy tắc hay báo cáo. Chưa xác nhận checklist cuối giai đoạn. Không có thay đổi giao diện tại M2.
 - Khi nhận “tiếp tục”, đọc lại AGENTS.md và tài liệu này, kiểm tra Git, PR, CI. Chỉ sau khi PR M2 đã merge, kiểm tra cây làm việc sạch, chạy `git checkout main`, `git pull --ff-only` rồi tạo `feat/m3-demo-data`. M3 dùng §5.2, §7, §14, §15, §18 để triển khai SourceBundle, dữ liệu ảo 01/10–10/12/2026, V1, kiểm tra lệch 1 đồng và bảo toàn báo cáo đã phát hành. Mỗi mốc một PR chính thức và chờ chủ repo merge.
+
+### Quy trình sau khi khôi phục phiên
+
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Tiếp tục tuần tự M3 `feat/m3-demo-data`, M4 `feat/m4-ceo-report`, M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
+- Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
+- Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
+- Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.
+- M8 phải ghi PASS, FAIL hoặc BLOCKED cho từng mục dưới đây, kèm kịch bản, kỳ vọng, kết quả thực, bằng chứng và lý do chưa đạt. Chỉ tổng kết hoàn thành sau khi đủ 11 PASS và CI cuối xanh.
 
 ## Checklist nghiệm thu cuối Giai đoạn A
 
