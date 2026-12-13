@@ -21,3 +21,7 @@ class Settings(BaseSettings):
     app_mode: Literal["demo", "production"] = "demo"
     database_url: SecretStr | None = None
     test_database_url: SecretStr | None = None
+    demo_password: SecretStr | None = None
+    app_encryption_key: SecretStr | None = None
+    demo_require_totp: bool = False
+    login_ip_limit: int = 30

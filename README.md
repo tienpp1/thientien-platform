@@ -1,35 +1,33 @@
 # Phần mềm quản lý Thiên Tiến
 
-Khung dự án M0 cho Hướng 1. [AGENTS.md](AGENTS.md) mô tả kiến trúc, quy tắc và lộ trình. Nguồn Demo, Excel và KiotViet sẽ đi qua cùng một đường ống `SourceBundle` (§4, §5.2).
+M1 cung cấp đăng nhập, quản lý người dùng, phân quyền và nhật ký. [AGENTS.md](AGENTS.md) mô tả kiến trúc và nghiệp vụ. Xem [tiến độ Giai đoạn A](docs/progress/giai-doan-a.md) để biết các tính năng đã kiểm thử.
 
-## Chạy M0
+## Chạy demo cục bộ
 
-Cần Git, GNU Make, Docker Compose v2, uv với Python 3.12, Node.js 22.12+ hoặc 24 và pnpm 10. Windows có thể chạy các lệnh Make từ Git Bash.
+Dùng WSL2 Ubuntu, Git, GNU Make, Docker Compose, uv với Python 3.12, Node.js 20.19+ và pnpm theo `frontend/package.json`. Chạy các lệnh từ thư mục gốc repo.
 
-1. Sao chép `infra/.env.example` thành `infra/.env`. Đặt mật khẩu dev tự tạo cho `POSTGRES_PASSWORD` và điền cùng mật khẩu trong `DATABASE_URL`. Ví dụ cấu trúc DSN là `postgresql+psycopg://thientien:<mat-khau-dev>@127.0.0.1:5432/thientien`. Mật khẩu chứa ký tự dành riêng phải được mã hóa URL trong DSN.
-2. Chạy `make setup` rồi `make dev`. Compose khởi động riêng PostgreSQL trên loopback. Make chạy API và giao diện ở máy dev.
-3. Mở terminal thứ hai, chạy `make migrate`. Alembic bảo đảm có `unaccent` và `pg_trgm`. Compose cũng cài hai extension này khi tạo volume lần đầu.
-4. Mở [trang đăng nhập](http://127.0.0.1:3000/dang-nhap) và [trạng thái API](http://127.0.0.1:8000/health).
+1. Chạy `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trong terminal. Nếu chưa có `infra/.env`, sao chép `infra/.env.example` thành `infra/.env`, đặt quyền 600. Giữ `APP_MODE=demo`. Tạo riêng mật khẩu PostgreSQL và `DEMO_PASSWORD`, mỗi mật khẩu dài và ngẫu nhiên. Không đưa tệp này vào Git.
+2. Điền `DATABASE_URL` và `TEST_DATABASE_URL` theo dạng `postgresql+psycopg://thientien:<mật-khẩu-đã-mã-hóa-URL>@127.0.0.1:<cổng>/<tên-db>`. Dùng cùng cổng và mật khẩu với Compose. Tên DB lần lượt là `thientien` và `thientien_test`.
+3. Chạy `make setup` rồi `make dev`. Trong terminal thứ hai chạy `make demo-accounts` để nâng schema và tạo sáu tài khoản ở §18. Chạy lại giữ nguyên mật khẩu và quyền hiện có. M1 chưa sinh giao dịch.
+4. Mở [Đăng nhập](http://localhost:3000/dang-nhap) với một trong các tên `ceo.demo`, `admin.demo`, `qlcn.danang.demo`, `thumua.hoang.demo`, `sales.demo`, `nhanvien.demo`. Dùng `DEMO_PASSWORD` từ lần tạo tài khoản đầu tiên. Chỉ admin có menu Người dùng và quyền và Nhật ký trong sáu tài khoản này.
 
-`APP_MODE=demo` bật dải “DỮ LIỆU GIẢ LẬP — chỉ để thử chức năng”. Đổi sang `production` và khởi động lại frontend để kiểm tra giao diện ở chế độ còn lại. Biến môi trường của tiến trình được ưu tiên hơn `infra/.env`.
+Cookie phiên dùng Secure. Trình duyệt phải hỗ trợ Secure trên localhost hoặc truy cập qua HTTPS. API [kiểm tra sức khỏe](http://127.0.0.1:8000/health) trả 200 khi PostgreSQL đáp ứng. Mỗi phản hồi API mang `X-Request-ID` tương ứng với log JSON.
 
-`GET /health` trả HTTP 200 với `status=ok` và `db=ok` khi truy vấn PostgreSQL thành công. HTTP 503 đi kèm `status=degraded` và `db=unconfigured` hoặc `db=unavailable`. Mỗi phản hồi API mang `X-Request-ID` tương ứng với trường `request_id` trong log JSON.
+## Xác thực hai bước
+
+TOTP mặc định tắt khi tạo tài khoản demo. Để cấp TOTP, cấu hình `APP_ENCRYPTION_KEY` bằng 32 byte ngẫu nhiên mã hóa base64url và khởi động lại API. Chạy `cd backend && uv run --locked python -m app.platform.auth.enroll` tại máy chủ, nhập tên tài khoản, khóa base32 từ trình quản lý mật khẩu và mã xác nhận. Các phiên cũ bị thu hồi. Chọn “Dùng mã xác thực hai bước” khi đăng nhập. Sau khi cấp khóa cho các vai trò đặc quyền, có thể đặt `DEMO_REQUIRE_TOTP=true` để bắt buộc như production. Production từ chối đăng nhập admin, CEO và quản trị kỹ thuật khi chưa có TOTP.
 
 ## Kiểm tra
 
-```sh
-make lint test
-```
-
-Để chạy cả integration tại chỗ, tạo một cơ sở dữ liệu tạm trên PostgreSQL 16 của dev. Ví dụ sau dùng Git Bash hoặc một shell tương thích POSIX.
+Khởi động Postgres bằng `docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --wait postgres`. Tạo DB thử nghiệm riêng một lần bằng `docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T postgres createdb -U thientien thientien_test`. Lệnh `make test` tự nâng schema thử nghiệm. Chạy kiểm tra trong cùng terminal đã export biến Corepack.
 
 ```sh
-docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T postgres createdb -U thientien thientien_test
-export TEST_DATABASE_URL='postgresql+psycopg://thientien:<mat-khau-dev>@127.0.0.1:5432/thientien_test'
-DATABASE_URL="$TEST_DATABASE_URL" make migrate
 make lint test
+make api-client
+(cd frontend && pnpm build)
+docker compose -f infra/docker-compose.prod.yml config -q
 ```
 
-Thay các thông số ví dụ theo `infra/.env`. Pytest bỏ qua bài integration nếu thiếu `TEST_DATABASE_URL`. GitHub Actions cấp PostgreSQL 16 riêng cho job backend và luôn chạy bài integration. Các test chỉ dùng dữ liệu ảo và kết nối cục bộ.
+Dừng API và Next.js dev trước khi chạy Playwright. Giữ Postgres, chạy `make demo-accounts` nếu cần. Tải Chromium một lần bằng `(cd frontend && pnpm exec playwright install chromium --only-shell)`. Chạy `make e2e` sau khi build. Playwright tự bật API và Next.js tạm thời trên cổng 8000 và 3000. Kiểm thử chỉ dùng máy cục bộ.
 
-`make demo-seed`, `make e2e`, `make api-client` và `make backup-test` hiện in “chưa làm”. Các tệp triển khai production và tài liệu vận hành trong cây thư mục là chỗ giữ cho các mốc sau.
+Hook pre-commit chạy Gitleaks bằng Docker trên thay đổi đã stage và chạy lint. CI kiểm tra toàn bộ lịch sử Git, cấu hình Compose, backend trên PostgreSQL 16, client OpenAPI, frontend và đăng nhập sáu tài khoản.
