@@ -53,7 +53,10 @@ jobs:
       - run: uv sync --locked --project backend
       - run: make lint-backend
       - run: make migrate
-      - run: make test-backend
+      - name: Đối chiếu schema PostgreSQL với metadata
+        run: cd backend && uv run --locked alembic -x test check
+      - name: Chạy unit, golden C018 và C020, phân quyền và tích hợp
+        run: make test-backend
 
   frontend:
     runs-on: ubuntu-latest

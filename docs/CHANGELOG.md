@@ -1,5 +1,16 @@
 # Nhật ký thay đổi
 
+## Chưa phát hành · M2
+
+- Thêm bộ quy tắc Quản trị dùng chung cho các nguồn. Phân loại cũ/mới, người thu mua, năm và ngày nhập, nhóm sản phẩm và cảnh báo. Có tra giá chính xác, xử lý mã tạm, gắn cờ dịch vụ và đối chiếu ngữ nghĩa C073.
+- Migration `0003` tạo cấu hình có phiên bản, quy tắc phân nhóm và phân loại chung theo Kiot, mã hàng, phiên bản. Seed mặc định từ YAML. Giữ lại lịch sử cấu hình.
+- Thêm [bộ golden](../backend/tests/golden/README.md), kiểm thử Hypothesis và tích hợp PostgreSQL. CI kiểm tra schema sau migration. Xem [căn cứ và các mã cần đối chiếu](rulebook-changelog.md).
+- Chưa chạy pipeline V1 hoặc phát hành báo cáo. Hai phần này thuộc M3 và M4.
+
+## M1 · Đã merge qua PR #3
+
+- Đăng nhập, quản lý người dùng, phân quyền theo phạm vi, nhật ký, sáu tài khoản demo và migration `0002`.
+
 ## 0.1.0 — M0
 
 - Khởi tạo cấu trúc dự án và chép `AGENTS.md` vào gốc repo.

@@ -1,0 +1,186 @@
+version: 1
+buyer_prefix:
+  DN:
+    H: Hoàng
+    HL: Hùng
+    S: Sơn
+    P: Phúc
+    T: Trung
+    VT: Việt Tiến
+    G: Giang
+    L: Long
+    V: Vân
+    C: Phương
+    N: Na
+    K: Kho kiểm
+    HA: Hùng Anh
+    D: Duy IT
+    M: Mai
+    TL: Thu Loan
+    VI: Vinh
+    TU: Tùng
+  HN:
+    H: Hải
+    T: Thiệp
+    MT: Thắng
+    TL: Tuấn Linh
+    S: Sinh
+    NG: Ngọc
+    D: Duy
+    L: Long
+    VD: Đương
+    N: Nhẫn
+    CN: Nguyên
+    A: Hoàng
+    MH: Hiếu
+    QD: Đạt
+    B: Bắc
+    DH: Huy
+    KH: Kiểm hàng
+  QN: {L: Linh, V: Việt, N: Nin, T: Tuyền}
+# TODO(verify): §6.2 tiền tố M của Đà Nẵng.
+unconfirmed_prefixes: {DN: [M]}
+transfer_prefixes: [HNH, HNT, HNN, HNB, HNL, HCM, HN, QN, DN]
+hn_new_categories:
+  - 19-Kệ sắt V
+  - Miền Bắc (Hàng Mới) >> 05- Ghế xoay (Mikado)
+  - 66- Ghế xếp vải
+  - Long New
+  - Ánh/Phi New
+  - 30- Anh Trường
+qn_unknown_codes: [GHELE, BANLE, HANGHOA]
+qn_sp_year: 2024
+dn_new_buyers: [Hoàng, Hùng, Sơn, Phúc, Giang]
+# TODO(verify): §25.7 nhãn khi sang năm 2027.
+dn_new_in_old_label: '{year} - Hàng mới'
+# TODO(verify): §25.1 bảng và tín hiệu HCM.
+hcm_prefix_branch: DN
+hcm_brand_new: true
+hcm_uncertain: true
+hcm_default: OLD
+# TODO(verify): §25.8 ADR-017, §25.9 sản phẩm ngừng kinh doanh.
+temp_code_patterns: [mã tạm]
+temp_code_year_mode: current_year
+missing_is_discontinued: true
+
+# R56. Cụm từ khớp nguyên từ, theo chức năng chính.
+specific:
+  G1: [kệ tivi, kệ ti vi, bàn máy tính, kệ để máy tính, bàn để máy tính, bếp đá nướng, lò than, vỉ nướng, két, máy spa, thiết bị spa, thẩm mỹ, salon, máy tập, máy chạy bộ, gym]
+  G2: [bảng điện tử, biển hiệu điện tử, bàn mixer, bảng led, biển led, biển hiệu led, menu điện tử]
+  G3: [bếp từ, ghế massage điện, giường massage điện, sofa chỉnh điện, bàn nâng hạ điện, bàn ủi, tủ lạnh, tủ đông, tủ điện]
+electronics: [máy tính, màn hình, tivi, ti vi, máy pos, camera, âm thanh, thiết bị đo điện tử, hiển thị điện tử, xử lý dữ liệu điện tử, loa]
+electrical:
+  - máy lạnh
+  - kho lạnh
+  - bếp
+  - lò nướng
+  - lò quay
+  - tủ hâm nóng
+  - xe hâm nóng
+  - máy nấu
+  - máy hấp
+  - máy chiên
+  - máy rang
+  - máy luộc
+  - máy trụng
+  - máy xay
+  - máy cắt
+  - máy thái
+  - máy ép
+  - máy trộn
+  - máy nghiền
+  - bình đun điện
+  - máy nước nóng
+  - máy lọc không khí
+  - hút ẩm
+  - hút bụi
+  - máy hàn
+  - máy bơm
+  - máy nén khí
+  - máy khoan
+  - máy mài
+  - máy rửa xe
+  - máy phát điện
+  - máy may
+  - máy đóng gói
+  - hút chân không
+  - tời điện
+  - ổn áp
+  - lioa
+  - ổ chia
+  - thiết bị điện công nghiệp
+  - thiết bị y tế
+  - tiệt trùng
+  - máy massage
+  - máy rung
+  - máy gập bụng
+  - máy sấy
+  - lọc nước
+  - pccc
+  - xe nâng
+  - xe điện
+  - xe trẻ em
+  - mô tơ
+  - động cơ điện
+  - dùng điện
+furniture:
+  - bàn
+  - ghế
+  - sofa
+  - giường
+  - tủ
+  - kệ
+  - quầy
+  - xe đẩy
+  - xe bán hàng
+  - đồ gỗ
+  - inox
+  - bồn
+  - chậu rửa
+  - lavabo
+  - cửa
+  - bẫy mỡ
+  - cân
+  - thớt
+  - bình nước
+  - téc nước
+  - chén
+  - dĩa
+  - tô
+  - thố
+  - mẹt
+  - hũ
+  - hộp đựng thức ăn
+  - nồi
+  - chảo
+  - khay
+  - xửng
+  - ấm
+  - bình thủy
+  - gas
+  - máng hút
+  - thùng rác
+  - thùng đá
+  - đồ thờ
+  - đồ trang trí
+  - cây thông
+  - sào
+  - cây treo
+  - rương
+  - thùng decor
+  - táp
+  - buffet
+  - bộ nhậu
+  - bục
+  - bảng
+  - biển hiệu
+  - vật liệu nội thất
+  - kính
+  - vách
+  - lồng
+  - chuồng
+  - cabin
+  - cabinet
+  - đồ thể thao
+services: [dịch vụ, chi phí, vận chuyển, công sửa chữa]
+other: [phế liệu]
