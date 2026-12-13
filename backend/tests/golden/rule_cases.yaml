@@ -249,13 +249,92 @@ rows:
     input: {kiot: HN, code: X1, source: PURCHASE, supplier: '  dUoNG -    Hang Tinh  ', name: '  gHE    an  '}
     expect: {buyer_name: Đương, buyer_source: supplier, product_group: G1, warnings: []}
   - id: E026
-    ref: Hồi quy nội bộ §0.8 §6.5.1 C004, cùng người nhưng khác năm
+    ref: R22 dòng 24, §0.8 §6.4 §6.5 C004, cùng người khác năm ưu tiên mã đầu tên
     input: {kiot: DN_CU, source: PURCHASE, code: H190625, name: H200626 Ghế}
-    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: '2026-06-20', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
   - id: E027
     ref: Hồi quy nội bộ §0.8 §6.5.3–4 C004, ngày hợp lệ trước năm suy đoán
     input: {kiot: DN_CU, source: PURCHASE, code: H310224, name: H190625 Ghế}
     expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [INVALID_CODE_DATE], blocks: []}
+
+  # R22 áp dụng khi có mã thu mua rõ ràng ở đầu tên. Các mặc định khác theo ADR-018.
+  - id: r22-buyer-year
+    ref: R22 §6.4 §6.5 C004, lệch cả người và năm
+    input: {kiot: DN_CU, code: H190625, name: '  hl200626    Ghế '}
+    expect: {buyer_name: Hùng, buyer_source: name, import_year_label: '2026', import_date: '2026-06-20', warnings: [BUYER_CODE_NAME_MISMATCH, YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-buyer-only
+    ref: R22 §6.4 HN, đổi người trong cùng năm thì lấy cả ngày của người đó
+    input: {kiot: HN, code: H190625, name: VD210625 Ghế}
+    expect: {buyer_name: Đương, buyer_source: name, import_year_label: '2025', import_date: '2025-06-21', warnings: [BUYER_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-same-year
+    ref: ADR-018 §0.8 §6.5.1, cùng người và năm chỉ lệch ngày
+    input: {kiot: DN_CU, code: H190625, name: H200625 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [DATE_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-same-year-config
+    ref: ADR-018 §0.10, đổi cấu hình khi chỉ lệch ngày
+    config: {same_buyer_year_date_source: name}
+    input: {kiot: QN, code: L010324, name: L290224 Ghế}
+    expect: {buyer_name: Linh, import_year_label: '2024', import_date: '2024-02-29', warnings: [DATE_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-invalid-name
+    ref: ADR-018 §0.8 §6.5, ngày không tồn tại trong tên
+    input: {kiot: DN_CU, code: H190625, name: H310424 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [INVALID_NAME_DATE], blocks: []}
+  - id: r22-not-leap
+    ref: ADR-018 §0.8 §6.4, ngày sai không đủ để đổi người
+    input: {kiot: DN_CU, code: H290224, name: HL290225 Ghế}
+    expect: {buyer_name: Hoàng, buyer_source: code, import_year_label: '2024', import_date: '2024-02-29', warnings: [BUYER_CODE_NAME_MISMATCH, INVALID_NAME_DATE], blocks: []}
+  - id: r22-leap
+    ref: R22 §6.5.1, ngày nhuận hợp lệ và năm cũ hơn
+    input: {kiot: QN, code: N010325, name: N290224 Ghế}
+    expect: {buyer_name: Nin, import_date: '2024-02-29', import_year_label: '2024', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-identical
+    ref: R22 §6.1 §6.5.1, cùng người cùng ngày
+    input: {kiot: DN_CU, code: TU190625G, name: tu190625 Ghế}
+    expect: {buyer_name: Tùng, import_date: '2025-06-19', import_year_label: '2025', warnings: [], blocks: []}
+  - id: r22-only-code
+    ref: §6.4 §6.5.1, tên có tiền tố nhưng thiếu ngày
+    input: {kiot: HN, code: TL101223, name: TL Ghế}
+    expect: {buyer_name: Tuấn Linh, import_year_label: '2023', import_date: '2023-12-10', warnings: [], blocks: []}
+  - id: r22-nonleading
+    ref: R22 §6.5.3 R37, mã ở giữa tên chỉ là căn cứ dự phòng
+    input: {kiot: DN_CU, code: H190625, name: Ghế HL200626}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-prefix-unknown
+    ref: R22 §6.2, tiền tố không có ở chi nhánh
+    input: {kiot: DN_CU, code: H190625, name: VD200626 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-year-only
+    ref: R22 §6.5.4 ADR-018, chuỗi năm rõ ràng không tạo ngày
+    input: {kiot: DN_CU, code: H190625, name: H2024 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2024', import_date: null, warnings: [YEAR_CODE_NAME_MISMATCH, YEAR_FROM_LAST2], blocks: []}
+  - id: r22-code-year-only
+    ref: §6.5.1–4 ADR-018, mã chỉ có năm còn tên có ngày đầy đủ cùng năm
+    input: {kiot: DN_CU, code: H2025, name: H190625 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [], blocks: []}
+  - id: r22-future-code
+    ref: R22 §6.5.5 C019, không che năm tương lai trong mã khi đổi người
+    input: {kiot: DN_CU, code: H010127, name: HL200626 Ghế}
+    expect: {buyer_name: Hùng, import_year_label: Không xác định, import_date: null, warnings: [BUYER_CODE_NAME_MISMATCH, FUTURE_YEAR], blocks: [C019]}
+  - id: r22-future-name
+    ref: R22 §6.5.5 R9, chỉ tên có năm tương lai
+    input: {kiot: HN, code: H190625, name: H010127 Ghế}
+    expect: {buyer_name: Hải, import_year_label: Không xác định, import_date: null, warnings: [FUTURE_YEAR], blocks: []}
+  - id: r22-hcm
+    ref: R22 §6.2 §6.3.5, bảng DN tạm áp dụng cho HCM
+    input: {kiot: HCM, code: HCM-H190625, name: H200626 Ghế, category: Hàng cũ}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: '2026-06-20', warnings: [HCM_RULE_UNCONFIRMED, BRANCH_TRANSFER_PREFIX, YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-dn-label
+    ref: R22 R19 §6.3.2, nhãn năm đặc biệt không xóa ngày hoặc cảnh báo
+    input: {kiot: DN_CU, code: H190625, name: H230324 Ghế (Hàng mới)}
+    expect: {cu_moi: OLD, buyer_name: Hoàng, import_year_label: 2026 - Hàng mới, import_date: '2024-03-23', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-temp
+    ref: R22 R17 ADR-017, nhãn mã tạm giữ cảnh báo
+    input: {kiot: DN_CU, code: H190625, name: H230324 Mã tạm tính}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: null, warnings: [TEMP_CODE, YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-temp-block
+    ref: R17 §6.5.7 C019, mã tạm không bỏ chặn
+    input: {kiot: DN_CU, code: H010127, name: H230324 Mã tạm tính}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: null, warnings: [TEMP_CODE, FUTURE_YEAR], blocks: [C019]}
 
 # Mỗi tên là một ca độc lập. Kiot DN_MOI để cô lập R56 khỏi tách năm và người.
 groups:

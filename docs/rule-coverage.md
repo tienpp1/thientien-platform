@@ -57,12 +57,30 @@ Cột M2 ghi bằng chứng từng phần. Chưa nghiệm thu cổng phát hành
 | C015 | Chỉ tiêu theo chi nhánh và loại | E025 số tiền theo chi nhánh và loại trên tập nhỏ | M3 V1, M4 tất cả chỉ tiêu |
 | C016 | Đối chiếu đa biến | E020 và ba biến thể phát hiện thiếu, thừa, chuyển tiền và bù trừ | M3 cổng kiểm tra, M4 V1 với báo cáo |
 | C017 | Tổng cha và nhóm con | Mọi tập reconciliation so tổng trực tiếp với các cách gộp, thử ±1 đồng | M3 toàn tập, M4 mọi khối |
-| C018 | Hồi quy | PASS 310 ca YAML và 5 kiểm thử trình chạy, gồm E001–E025 và E026–E027 nội bộ | Chạy lại trong CI mỗi PR |
-| C019 | Năm tương lai từ mã | E005, future-no-fix, year-boundary | M3 lưu BLOCK và bảo toàn bản trước |
+| C018 | Hồi quy | PASS 329 ca YAML và 5 kiểm thử trình chạy, gồm E001–E025 và E026–E027 nội bộ | Chạy lại trong CI mỗi PR |
+| C019 | Năm tương lai từ mã | E005, future-no-fix, year-boundary, r22-future-code, r22-temp-block | M3 lưu BLOCK và bảo toàn bản trước |
 | C020 | Tiền tố dài nhất | PASS E016, E016-subtotals và Hypothesis về TU | Duy trì CI |
 | C021 | File tạm và lỗi đọc | E006, E011 và kiểm thiếu kết quả đọc qua metadata | B mở tệp, nhận diện header, kiểm đủ nguồn |
 | C022 | Tổng hợp BLOCK và hiển thị | E024 và missing-plan chỉ kiểm phép chia | M3 chặn phát hành, M4 hiển thị và xuất |
 | C073 | Xung đột ngữ nghĩa | conflict, conflict-mixer trả CHỜ và C073 | M3 ghi kết quả, M4 chặn đúng phần báo cáo |
+
+## Rà soát Quy tắc 22 và hai lỗi nội bộ
+
+Quy tắc 22 ở dòng 24 sheet “Tách tên thu mua và năm trên mã” áp dụng khi khác người **hoặc** khác năm. [ADR-018 đã đính chính](adr/ADR-018.md) lưu trích dẫn, kỳ vọng cũ và mới, bằng chứng lỗi và tác động. Các ca dưới đây chạy qua `test_rules.py` với dữ liệu giả lập. So với `774a2d5`, giữ 310 ID, chỉ đổi kỳ vọng ngày và năm của E026, thêm 19 ca.
+
+| Căn cứ | Tình huống và ID golden | Kết quả M2 |
+|---|---|---|
+| R22, C004 | E026 cùng người khác năm | PASS Hoàng, 20/06/2026, YEAR_CODE_NAME_MISMATCH |
+| R22, §0.8 | r22-buyer-year, r22-buyer-only, buyer-code-name-mismatch | PASS lấy người và ngày từ tên khi đổi người, giữ cả hai cảnh báo khi lệch cả năm |
+| R22, §6.1 | r22-identical, r22-only-code | PASS ngày trùng hoặc chỉ mã có ngày, không cảnh báo giả |
+| R22, R23, R37 | model-vs-name, r22-nonleading, r22-prefix-unknown | PASS model nhường cho mã rõ trong tên, mã giữa tên và tiền tố ngoài bảng không lấn át mã hợp lệ |
+| R9, C019 | E005, future-name, future-no-fix, r22-future-code, r22-future-name, r22-temp-block | PASS chỉ năm tương lai tách từ mã gây C019, nhãn mã tạm không xóa BLOCK |
+| §6.5, R24, R25 | E027, leap, last2-invalid, r22-leap | PASS 31/02 trong mã nhường cho 19/06/2025 trong tên, nhận 29/02/2024 |
+| §6.3, ADR-017 | E001, E002, E004, r22-dn-label, r22-hcm, r22-temp | PASS giữ khóa nguồn, ưu tiên riêng HN và QN, nhãn DN, cảnh báo HCM và mã tạm |
+| ⚠️ §25.11 | r22-same-year, r22-same-year-config | PASS mặc định lấy ngày trong mã, tùy chọn lấy ngày trong tên, cùng báo DATE_CODE_NAME_MISMATCH |
+| ⚠️ §25.11 | r22-invalid-name, r22-not-leap, r22-year-only, r22-code-year-only | PASS ngày sai trong tên không đổi người, năm đứng riêng không tạo ngày, giữ ngày đầy đủ cùng năm nếu có |
+
+[Hypothesis](../backend/tests/unit/test_rule_properties.py) kiểm tra lựa chọn ngày với các cặp ngày hợp lệ từ năm 2018 đến ngày báo cáo. [Kiểm thử PostgreSQL](../backend/tests/integration/test_rule_repository.py) kiểm tra ngày, người, nguồn, cảnh báo và dấu vết R22 trong danh mục, sau đó phân loại dòng mua, bán và tồn thiếu tên. Kiểm tra trên các bảng V1 và các chỉ tiêu báo cáo còn chờ M3 và M4.
 
 ## Bằng chứng bổ sung
 

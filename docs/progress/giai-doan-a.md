@@ -58,11 +58,11 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github
 | `gh pr checks 4 --watch` | PASS [ba job trên ee41e4a](https://github.com/tienpp1/thientien-platform/actions/runs/49073990920). Kiểm tra [CI của commit mới nhất](https://github.com/tienpp1/thientien-platform/pull/4/checks) trước khi merge. |
 | Sau cập nhật `cryptography` | PASS `uv lock --check`, phiên bản cài 50.0.2, `make lint test` (363 pytest, gồm TOTP và chặn dùng lại mã, 6 Vitest), build frontend, Compose, Gitleaks, kiểm tra migration trên DB tạm và Playwright 6/6 trong 15,6 giây. |
 
-### M2 sau đối chiếu Rule Book trên PR #4 · 13/12/2026
+### M2 sau đối chiếu sheet “Lỗi” tại `774a2d5` · 13/12/2026
 
 - Vẫn làm việc trên `feat/m2-rule-engine`. PR #4 mở và trỏ đến `3bf95e9` khi bắt đầu. Không tạo PR mới. Chưa bắt đầu M3.
 - [Bảng truy vết](../rule-coverage.md) và [nhật ký quy tắc](../rulebook-changelog.md) ghi 9 mã sai tình huống cùng E007 thiếu phạm vi. So sánh đa tập dữ kiện YAML với `git show 3bf95e9:backend/tests/golden/rule_cases.yaml`, bung từng tên và chỉ bỏ `id`, `ref`. Giữ nguyên **289/289** ca, thêm 21. Tổng 310 gồm 133 dòng, 156 tên, 6 bộ phân loại, 2 phép chia, 2 bộ metadata file, 11 bộ đối chiếu.
-- Viết kiểm thử trước logic. E026 và E027 thất bại trước sửa. Đã sửa hai tình huống năm nhập theo [ADR-018](../adr/ADR-018.md). Thêm quyết định C021, chọn tiền đúng cột, đối chiếu theo nhiều chiều, tính tổng doanh thu và tách nội bộ theo §7 bằng hàm thuần. Không đổi kiến trúc, cấu hình v1, migration, API hoặc giao diện.
+- Viết kiểm thử trước logic. E026 và E027 thất bại trước sửa. Đã thêm cảnh báo lệch năm và ưu tiên ngày hợp lệ trước năm suy đoán. E026 được đính chính tiếp ở lần rà soát Quy tắc 22 bên dưới. Thêm quyết định C021, chọn tiền đúng cột, đối chiếu theo nhiều chiều, tính tổng doanh thu và tách nội bộ theo §7 bằng hàm thuần. Không đổi kiến trúc, cấu hình v1, migration, API hoặc giao diện.
 - E020 phát hiện 4/4 ô sai ở mỗi tập mua, tồn, NCC và bán khi tổng các chiều vẫn khớp. Các tổng lần lượt là 100, 81, 26 và 10. Thử thiếu, thừa, chuyển 1 đồng và ±1 đồng trên từng khóa. E023 phát hiện mất Đồ gia dụng ngay khi nhóm có tổng 0. E025 tổng nguồn 292, hoàn thành 107, chờ 55, dự kiến 162 sau khi loại nội bộ 130.
 
 | Lệnh kiểm tra sau đối chiếu | Kết quả trên Ubuntu WSL2 và PostgreSQL 16 Docker tạm, tách biệt |
@@ -74,12 +74,31 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github
 | `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` rồi `(cd frontend && pnpm build)` | PASS build Next.js. |
 | `make demo-accounts e2e` | PASS 6/6 tài khoản, đăng nhập và phân quyền hiện có, 30,9 giây. |
 | `docker compose -f infra/docker-compose.prod.yml config -q`, `bash infra/scripts/gitleaks.sh --log-opts=--all`, `git diff --check` | PASS cấu hình, không phát hiện bí mật trong lịch sử quét, không lỗi khoảng trắng. |
-| `gh pr checks 4 --watch` | [Theo dõi CI trên commit mới nhất của PR #4](https://github.com/tienpp1/thientien-platform/pull/4/checks). Chỉ bàn giao sau khi ba job thành công đúng commit. |
+| `gh pr checks 4 --watch` | PASS [ba job trên 774a2d5](https://github.com/tienpp1/thientien-platform/actions/runs/49099122264). |
+
+### Rà soát cuối M2 theo Quy tắc 22 · 13/12/2026
+
+- Nhánh `feat/m2-rule-engine`, [PR #4](https://github.com/tienpp1/thientien-platform/pull/4) vẫn mở. Bắt đầu từ `774a2d5`. Chỉ sửa logic, kiểm thử và tài liệu M2. Không thay kiến trúc, migration, YAML cấu hình v1 hoặc giao diện.
+- Nguồn do chủ dự án cung cấp là Quy tắc 22, dòng 24, sheet “Tách tên thu mua và năm trên mã” trong Bộ quy tắc cho công cụ báo cáo (2).xlsx. [ADR-018](../adr/ADR-018.md) đã được đính chính. Khi khác người **hoặc** khác năm, chọn mã rõ ràng ở đầu tên. Ghi nhận R22 và cảnh báo, giữ nguyên C019. Không dùng Excel thật.
+- E026 trước đây kỳ vọng Hoàng, 19/06/2025, năm 2025. Kỳ vọng đúng là Hoàng, 20/06/2026, năm 2026. Giữ YEAR_CODE_NAME_MISMATCH. Trước khi sửa logic, `uv run --locked --offline pytest -q 'tests/golden/test_rules.py::test_golden[E026]' --tb=short` trong backend báo **FAIL** với `assert '2025' == '2026'`. Kiểm tra tích hợp cũng **FAIL** với 19/06/2025. Sau sửa, cả hai **PASS**. E027 giữ 19/06/2025 và INVALID_CODE_DATE.
+- So sánh từng ID với `git show 774a2d5:backend/tests/golden/rule_cases.yaml`. Giữ 310/310 ID, 309 ca giống toàn bộ, chỉ E026 đổi tham chiếu và hai trường ngày, năm. Thêm 19 ca thành 329, gồm 152 ca dòng và 177 ca khác. E001–E025 giữ nguyên ánh xạ. E020 vẫn phát hiện 4/4 ô sai từng bộ khi số tiền lệch ±1 đồng nhưng tổng một chiều khớp.
+- Tác động sau M2 gồm ghi V1 đúng người và năm, phân rã báo cáo, lọc ngày, tuổi tồn và dữ liệu trả lời AI. Xem [bảng truy vết](../rule-coverage.md) và [nhật ký sửa lỗi](../rulebook-changelog.md).
+
+| Kiểm tra trên WSL2, PostgreSQL 16 Docker cách ly | Kết quả sau sửa |
+|---|---|
+| `make lint` | PASS Ruff, định dạng, mypy strict 82 tệp, ESLint, Prettier, TypeScript. |
+| `make test` | PASS 422 pytest (45,67 giây), gồm 334 trong thư mục golden, 11 tích hợp, 9 phân quyền, 68 đơn vị. PASS 6 Vitest. Còn cảnh báo cũ về HTTPX trong Starlette TestClient. |
+| `cd backend && uv run --locked --offline pytest tests/golden -q` và chạy lại với `-v` | PASS 329/329 ID YAML khớp danh sách pytest thực thi và 5 kiểm tra trình chạy. |
+| `cd backend && uv run --locked --offline alembic -x test check` | PASS không chênh schema. Kiểm tra PostgreSQL xác nhận ngày, nguồn, cảnh báo và R22 lưu trong danh mục rồi áp dụng cho Mua–Bán–Tồn. |
+| `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` rồi `(cd frontend && pnpm build)` | PASS bản build Next.js. |
+| `make demo-accounts e2e` | PASS Playwright 6/6 tài khoản, 27,7 giây. |
+| `docker compose -f infra/docker-compose.prod.yml config -q`, `bash infra/scripts/gitleaks.sh --log-opts=--all`, `git diff --check` | PASS cấu hình, không phát hiện bí mật trong lịch sử quét hoặc lỗi khoảng trắng. |
+| `gh pr checks 4 --watch` | [CI mới nhất của PR #4](https://github.com/tienpp1/thientien-platform/pull/4/checks). Xác minh ba job và SHA trước khi bàn giao cho chủ repo merge. |
 
 ### Điểm cần đối chiếu và bước tiếp theo
 
 - ⚠️ TODO(verify) §6.2 và §25.1, 7–9. HCM dùng bảng Đà Nẵng sau khi bỏ HCM, có xét thương hiệu và bật cảnh báo. M ở Đà Nẵng tạm là Mai. Nhãn năm hàng mới trong nguồn cũ dùng năm báo cáo. Mã tạm dùng năm báo cáo, có chế độ không xác định. Mã thiếu trong danh mục đang kinh doanh và còn giá trị tồn mặc định là Không còn KD.
-- ⚠️ TODO(verify) §7, §25.6 và ADR-018. Mặc định loại nhập nội bộ khỏi Thu mua. Xác nhận cách ưu tiên ngày nhập khi mã và tên mâu thuẫn.
+- ⚠️ TODO(verify) §7, §25.6, §25.11 và ADR-018. Mặc định loại nhập nội bộ khỏi Thu mua. Xác nhận trường hợp chỉ lệch ngày trong cùng năm của cùng người (mặc định ưu tiên mã), cách hiểu năm đứng riêng và ngày không tồn tại ở đầu tên.
 - M3 còn đối chiếu nguồn với V1, ánh xạ ảnh và đối tác nội bộ, ghi kết quả, chặn phát hành và giữ bản hợp lệ trước. M4 kiểm tra V1 với báo cáo CEO, giao diện, PDF và Excel. Giai đoạn B kiểm thử đọc workbook thật và quy tắc header, file tạm và file hỏng.
 - Chưa có pipeline, V1, giao diện quản lý quy tắc hay báo cáo. Chưa xác nhận checklist cuối giai đoạn. Không có thay đổi giao diện tại M2.
 - Khi nhận “tiếp tục”, đọc lại AGENTS.md và tài liệu này, kiểm tra Git, PR, CI. Đang dừng tại M2 theo yêu cầu của chủ repo. Chỉ khi được yêu cầu chuyển sang M3 và PR M2 đã merge, kiểm tra cây làm việc sạch, chạy `git checkout main`, `git pull --ff-only` rồi tạo `feat/m3-demo-data`. M3 dùng §5.2, §7, §14, §15, §18 để triển khai SourceBundle, dữ liệu ảo 01/10–10/12/2026, V1, kiểm tra lệch 1 đồng và bảo toàn báo cáo đã phát hành. Mỗi mốc một PR chính thức và chờ chủ repo merge.

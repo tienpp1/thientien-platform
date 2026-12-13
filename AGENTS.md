@@ -215,7 +215,8 @@ Tiền tố hợp lệ được nhận cả khi sau nó **không phải ngày**:
 
 ### 6.4. Tên thu mua (chỉ khi Hàng cũ, hoặc ngoại lệ DN ở trên)
 Chuỗi fallback: **Mã hàng → Tên hàng → (Mua: Tên nhà cung cấp) → Nhóm hàng (3 cấp) → (riêng mã `dgd`: "Đồ gia dụng") → `Chưa xác định`.**
-- Mã và Tên cho **người khác nhau**: ưu tiên **Tên** khi Tên có cấu trúc `[tiền tố hợp lệ][chuỗi ngày/năm]` rõ ràng; **bắt buộc** cảnh báo `BUYER_CODE_NAME_MISMATCH` ("Lệch tên thu mua Mã/Tên") (Rule 22, 26, 27, 3.0). Vd `K260826…` + tên `H260826…` → Hoàng, 2026 + cảnh báo.
+- **Quy tắc 22** (Rule Book, sheet “Tách tên thu mua và năm trên mã”, dòng 24). Nếu **người thu mua hoặc năm nhập khác nhau**, ưu tiên mã ở **đầu Tên hàng** khi có tiền tố hợp lệ theo chi nhánh và chuỗi ngày/năm rõ ràng. Lấy người, ngày nếu có và năm từ cùng mã được chọn. Lệch người báo `BUYER_CODE_NAME_MISMATCH` (Rule 26, 27, 3.0), lệch năm báo `YEAR_CODE_NAME_MISMATCH`, lệch cả hai giữ cả hai cảnh báo. Ví dụ `K260826…` + tên `H260826…` → Hoàng, 2026. E026 có `H190625` + tên `H200626 Ghế` → Hoàng, 20/06/2026, cảnh báo lệch năm.
+- Chuỗi ở giữa tên hoặc không có tiền tố hợp lệ chỉ dùng theo thứ tự dự phòng §6.5. C019 luôn chặn năm tương lai tách từ mã. Xem [ADR-018](docs/adr/ADR-018.md) về các trường hợp chưa rõ.
 - Mã/Tên **có ngày nhưng không có tiền tố** → lấy người từ Nhóm hàng (Rule 16, 18.0).
 - **Nhà cung cấp** (chỉ hàng mua): chỉ gán khi Tên NCC xác định được **một người thu mua hợp lệ** (vd NCC "Hoàng - Hàng Tỉnh" → Hoàng). Không lấy nhóm chung/NCC chung như "Chung cả công ty" làm tên (Rule 30, E015). HN: xác định người theo Mã → Tên → NCC **của chính dòng**, không gộp SKU trước (Rule 32).
 - **Nhóm hàng** là fallback cuối: nếu Nhóm hàng thể hiện rõ tên người (vd `Hải-HN` → Hải, `Thiệp-HN` → Thiệp, `Giang-HCM` → Giang) thì lấy (Rule 40, 45). Người có trong Nhóm hàng nhưng **không có trong bảng tiền tố**: giữ đúng tên, **không tự tạo tiền tố mới** (Rule 18, 19.0). Nhóm chung không phải tên người → không gán.
@@ -224,9 +225,9 @@ Chuỗi fallback: **Mã hàng → Tên hàng → (Mua: Tên nhà cung cấp) →
 
 ### 6.5. Năm nhập (nhãn năm `import_year_label`)
 Giá trị hợp lệ: `"2018"…"<năm hiện tại>"`, `"2026 - Hàng mới"` (ngoại lệ DN), `"Hàng mới"` (mọi dòng Hàng mới trong TH tồn), `"Không xác định"`, `"Không còn KD"`. Hai nhãn `"2026"` và `"2026 - Hàng mới"` **không được gộp** (Rule 20, 23.0).
-1. Sau tiền tố người thu mua, chuỗi **DDMMYY** hợp lệ → `20YY` (vd `H190625…` → 2025). Lưu thêm **ngày nhập đầy đủ** `import_date` khi DDMMYY là ngày hợp lệ (dùng cho tuổi tồn, mục 9.2).
+1. Sau khi xét Quy tắc 22 ở §6.4, chuỗi **DDMMYY** hợp lệ sau tiền tố người thu mua → `20YY` (vd `H190625…` → 2025). Lưu thêm **ngày nhập đầy đủ** `import_date` khi DDMMYY là ngày hợp lệ (dùng cho tuổi tồn, mục 9.2).
 2. Mã bắt đầu ngay bằng 6 số DDMMYY hợp lệ (HN, QN) → `20YY` (`310523ktb` → 2023) (Rule 39).
-3. Mã không cho ngày hợp lệ → dò **Tên hàng** (`CP300626` → 2026; `110924` → 2024; `HN-H300623` → 2023) (Rule 8, 21.0, 37). Theo §0.8 và ADR-018, nếu hai ngày hợp lệ khác năm, giữ ngày trong mã và cảnh báo `YEAR_CODE_NAME_MISMATCH`. Nếu ngày trong mã sai và có ngày hợp lệ trong tên, ưu tiên ngày trong tên trước bước 4 và cảnh báo `INVALID_CODE_DATE`. Quy tắc năm tương lai ở bước 5 vẫn chặn C019 khi tách từ mã.
+3. Mã không cho ngày hợp lệ → dò **Tên hàng** (`CP300626` → 2026; `110924` → 2024; `HN-H300623` → 2023) (Rule 8, 21.0, 37). Ngày trong mã sai và tên có ngày hợp lệ → dùng ngày trong tên, báo `INVALID_CODE_DATE` (E027). Mã có ngày hợp lệ và ngày ở đầu tên không tồn tại → giữ ngày trong mã, báo `INVALID_NAME_DATE`. Nếu cùng người, cùng năm nhưng khác ngày, áp dụng mặc định §25.11 và báo `DATE_CODE_NAME_MISMATCH`. Bước 5 luôn có hiệu lực.
 4. Chuỗi số sai/thiếu/dư ký tự nhưng nhận diện được → **2 số cuối** của chuỗi số làm năm nếu ≤ năm hiện tại (`C1808726` → 2026; `T8920` → 2020) (Rule 24, 25, 22.0).
 5. **Năm > năm hiện tại** → KHÔNG tự sửa, nhãn `Không xác định` + cảnh báo `FUTURE_YEAR` (mức BLOCK theo C019 nếu do tách mã) (Rule 6, 9, 4.0, E005).
 6. QN SP00 hàng cũ → `2024`. QN GHELE/BANLE/HANGHOA → `Không xác định`.
@@ -259,7 +260,7 @@ Trạng thái kỹ thuật **`PENDING` = CHỜ PHÂN LOẠI** (không phải nh�
 **C073 – Kiểm tra xung đột ngữ nghĩa (Rule 82):** sau phân nhóm, chạy kiểm tra độc lập giữa bản chất nhận diện từ Tên (từ điển: sofa/táp/kệ/bàn/ghế/giường → nội thất; tủ lạnh/tủ điện/máy tính/bàn mixer → thiết bị…) và nhóm cuối. Xung đột không thuộc ngoại lệ → đưa CHỜ PHÂN LOẠI + C073 BLOCK phần báo cáo phụ thuộc nhóm sản phẩm.
 
 ### 6.7. Cảnh báo (`warnings[]`, mã cố định, hiển thị tiếng Việt)
-`BUYER_CODE_NAME_MISMATCH` Lệch tên thu mua Mã/Tên · `BUYER_UNKNOWN` Chưa xác định người thu mua · `YEAR_CODE_NAME_MISMATCH` Lệch năm nhập Mã/Tên · `INVALID_CODE_DATE` Ngày trong mã không hợp lệ, dùng ngày trong tên · `FUTURE_YEAR` Năm nhập lớn hơn năm hiện tại · `YEAR_FROM_LAST2` Năm lấy từ 2 số cuối · `TEMP_CODE` Mã tạm · `BRANCH_TRANSFER_PREFIX` Tiền tố chuyển chi nhánh · `PREFIX_NEEDS_CONFIRM` Tiền tố cần xác nhận (vd M=Mai) · `BUYER_NOT_IN_PREFIX_TABLE` Người ngoài bảng tiền tố · `PRICE_NOT_FOUND` Không tìm thấy mã trong DS sản phẩm · `COST_MISSING` Giá vốn 0/thiếu · `DUPLICATE_CODE_PRICE` Trùng mã khác giá · `PRODUCT_GROUP_PENDING` Chờ phân loại · `SEMANTIC_CONFLICT` (C073) · `HCM_RULE_UNCONFIRMED` · `INTERNAL_TRANSFER` Điều chuyển nội bộ · `NO_IMAGE` Chưa có ảnh.
+`BUYER_CODE_NAME_MISMATCH` Lệch tên thu mua Mã/Tên · `BUYER_UNKNOWN` Chưa xác định người thu mua · `YEAR_CODE_NAME_MISMATCH` Lệch năm nhập Mã/Tên · `DATE_CODE_NAME_MISMATCH` Cùng người và năm nhưng lệch ngày nhập · `INVALID_NAME_DATE` Ngày trong tên hàng không hợp lệ · `INVALID_CODE_DATE` Ngày trong mã không hợp lệ, dùng ngày trong tên · `FUTURE_YEAR` Năm nhập lớn hơn năm hiện tại · `YEAR_FROM_LAST2` Năm lấy từ 2 số cuối · `TEMP_CODE` Mã tạm · `BRANCH_TRANSFER_PREFIX` Tiền tố chuyển chi nhánh · `PREFIX_NEEDS_CONFIRM` Tiền tố cần xác nhận (vd M=Mai) · `BUYER_NOT_IN_PREFIX_TABLE` Người ngoài bảng tiền tố · `PRICE_NOT_FOUND` Không tìm thấy mã trong DS sản phẩm · `COST_MISSING` Giá vốn 0/thiếu · `DUPLICATE_CODE_PRICE` Trùng mã khác giá · `PRODUCT_GROUP_PENDING` Chờ phân loại · `SEMANTIC_CONFLICT` (C073) · `HCM_RULE_UNCONFIRMED` · `INTERNAL_TRANSFER` Điều chuyển nội bộ · `NO_IMAGE` Chưa có ảnh.
 **Tra giá (Rule 28):** chỉ tra **đúng Mã hàng**; không thấy/giá 0/trùng mã khác giá → **giữ dòng** + cảnh báo; không lấy mã gần giống. Mọi dòng bán có giá trị ≠ 0 đều giữ (Rule 33).
 
 ---
@@ -314,7 +315,7 @@ Quy trình hằng ngày: worker chạy lúc **06:00** cho Ngày dữ liệu = h�
 
 ### 9.1. Danh sách hàng hóa
 Bảng phân trang phía server (TanStack Table), lưu bộ lọc trên URL. Mỗi dòng = 1 mã hàng ở 1 Kiot (tại Ngày dữ liệu đang xem).
-- **Cột:** Ảnh (thumbnail) · Mã · Tên · Chi nhánh/Kiot · Cũ/Mới · Người thu mua · Ngày nhập (từ mã) · Nhãn năm · Tuổi tồn (ngày) · Nhóm sản phẩm (4) · Nhóm hàng KiotViet · Giá bán · Giá vốn* · Biên dự kiến* · Tồn · Giá trị tồn* · Nhập trong kỳ · Xuất trong kỳ · Có ảnh · Cảnh báo. (*ẩn nếu không có quyền xem giá vốn.)
+- **Cột:** Ảnh (thumbnail) · Mã · Tên · Chi nhánh/Kiot · Cũ/Mới · Người thu mua · Ngày nhập (theo §6.4–6.5) · Nhãn năm · Tuổi tồn (ngày) · Nhóm sản phẩm (4) · Nhóm hàng KiotViet · Giá bán · Giá vốn* · Biên dự kiến* · Tồn · Giá trị tồn* · Nhập trong kỳ · Xuất trong kỳ · Có ảnh · Cảnh báo. (*ẩn nếu không có quyền xem giá vốn.)
 - **Bộ lọc:** chi nhánh/Kiot, cũ/mới, người thu mua (nhiều), khoảng ngày nhập, nhãn năm, nhóm sản phẩm, nhóm KiotViet, nhóm tuổi tồn, khoảng giá bán/giá vốn, còn tồn/hết, có ảnh/chưa có ảnh, có cảnh báo (theo mã), chờ phân loại, không còn KD, tìm theo mã/tên (không dấu).
 - **Chi tiết mã hàng:** ảnh lớn, thông tin phân loại + rule đã áp dụng (`rule_ids`), lịch sử tồn theo ngày, các dòng mua/bán trong tháng.
 - **Tổng ở chân bảng** theo bộ lọc (số mã, tồn, giá trị tồn). **Xuất Excel** theo bộ lọc (ghi nhật ký).
@@ -409,7 +410,7 @@ Mỗi lần chạy (1 Ngày dữ liệu) ghi `check_result(run_id, code, level, 
 
 **Ca lỗi hồi quy E001–E025** (mô tả gốc ở Rule Book sheet "Lỗi") → mỗi ca là một test trong `tests/golden/rule_cases.yaml` (đầu vào: kiot, nguồn, mã, tên, nhóm hàng, NCC, thương hiệu; kỳ vọng: cũ/mới, tên thu mua, nhãn năm, cảnh báo). Bổ sung các ví dụ trong Rule Book (`H190625`, `T8920`, `C1808726`, `A16018xv0`+`L050523`, `K260826`+`H260826`, `SP000009`+`VD160526`, `310523ktb`, `HN-H300623`, `CP300626`, `N-dnKSV02`, `112BHTEG`, `pk`, `TU…`, `dgd`, `GHELE`…). Ca tổng hợp E007, E008, E016–E020, E023, E025 dùng **bộ dữ liệu nhỏ dựng sẵn**. E020 kiểm tra từng tổ hợp khóa kể cả khi tổng các chiều khớp. E006 và E011 kiểm tra C021 bằng metadata và kết quả đọc mô phỏng. Xem [bảng truy vết](docs/rule-coverage.md).
 
-**Hồi quy nội bộ** theo §0.8 và §6.5 gồm E026 (mã và tên khác năm) và E027 (ngày sai trong mã, ngày hợp lệ trong tên). Hai mã này do dự án bổ sung sau 25 lỗi gốc.
+**Hồi quy nội bộ** theo §0.8 và §6.5 gồm E026 (cùng người khác năm, lấy mã đầu tên theo Quy tắc 22) và E027 (ngày sai trong mã, ngày hợp lệ trong tên). Hai mã này do dự án bổ sung sau 25 lỗi gốc.
 
 **Quy trình khi gặp lỗi mới** (sheet "Quy trình TEST & SỬA LỖI"): phát hiện → ghi ca lỗi mới `E0xx` (mô tả, số tiền/dòng ảnh hưởng, quy tắc đúng) → viết test tái hiện (đỏ) → sửa **nguyên nhân gốc** (không vá theo mã/người/ngày) → chạy toàn bộ hồi quy → cập nhật file này + `docs/rulebook-changelog.md` → phát hành.
 
@@ -680,7 +681,7 @@ Chi tiết từng ngày và prompt cho từng mốc nằm trong tài liệu "K�
 | ADR-015 | 11/12/2026 | Làm bản demo dữ liệu ảo đầy đủ chức năng trước khi kết nối thật | Khách yêu cầu test trước; giảm rủi ro hiểu sai nghiệp vụ |
 | ADR-016 | 11/12/2026 | Quyết định mặc định cho 6 điểm mở (trả NCC, kiểm đếm, ảnh, nội bộ, màu/kế hoạch, tồn theo ngày) — mục 5.5, 7, 8.4, 10 | Khách không có thời gian trả lời; đều cấu hình được |
 | ADR-017 | 11/12/2026 | Mã tạm: năm nhập mặc định = năm hiện tại (cấu hình được) | Hai sheet Rule Book mâu thuẫn; chọn bản quy tắc chi tiết |
-| ADR-018 | 13/12/2026 | Ưu tiên ngày hợp lệ, cảnh báo chênh năm Mã/Tên, giữ C019 | §0.8 và §6.5, hồi quy nội bộ E026, E027 |
+| ADR-018 | 13/12/2026 | Đính chính E026, ưu tiên mã đầu tên đủ căn cứ khi lệch người hoặc năm, giữ C019 | Quy tắc 22 dòng 24 thay cách diễn giải cũ, §0.8, §6.4, §6.5 |
 
 ---
 
@@ -695,6 +696,7 @@ Chi tiết từng ngày và prompt cho từng mốc nằm trong tài liệu "K�
 8. Năm nhập của mã tạm (mặc định: năm hiện tại).
 9. "Không còn KD" = sản phẩm ngừng kinh doanh còn tồn (suy từ dữ liệu).
 10. Ngưỡng màu 85% (suy từ mẫu).
+11. ⚠️ TODO(verify) Nếu chỉ lệch ngày trong cùng năm và cùng người, tạm giữ ngày trong Mã hàng theo §6.5.1 (`same_buyer_year_date_source=code`, có thể đổi thành `name`). Quy tắc 22 không nói rõ trường hợp này. Xác nhận thêm cách nhận dạng năm đứng riêng và ngày không tồn tại theo ADR-018.
 
 ## PHỤ LỤC — Thuật ngữ
 | Tiếng Việt | Trong code |

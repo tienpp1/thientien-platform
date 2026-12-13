@@ -19,11 +19,14 @@ Chủ dự án cung cấp danh mục E001–E025 sau khi đối chiếu Rule Boo
 | E023 | dynamic-sellers | Đồ gia dụng vẫn có khóa khi tổng nhóm bằng 0 |
 | E025 | large-dn-purchase | Tổng bán công ty theo chi nhánh, trạng thái, trả hàng và nội bộ |
 
-### Lỗi tái hiện được trong logic năm nhập
+### Đính chính E026 theo Quy tắc 22 trước khi merge
 
-- **E026 nội bộ**. Một dòng mua, mã H190625, tên H200626 Ghế. Trước sửa trả ngày 19/06/2025 nhưng không báo mâu thuẫn. Giữ ngày và thêm YEAR_CODE_NAME_MISMATCH.
-- **E027 nội bộ**. Một dòng mua, mã H310224, tên H190625 Ghế. Trước sửa lấy năm 2024 từ ngày không có thực. Dùng ngày 19/06/2025 và báo INVALID_CODE_DATE. Khi thiếu ngày hợp lệ vẫn duy trì R24, R25. Năm tương lai tách từ mã vẫn chặn C019.
-- Hai ca đã thất bại trước sửa và đạt sau sửa. Dữ liệu giả chỉ kiểm ngày, không gắn số tiền hoặc báo cáo thật. ⚠️ TODO(verify) [ADR-018](adr/ADR-018.md) ghi cách áp dụng §0.8 và §6.5 cần anh Huỳnh xác nhận.
+- Căn cứ mới do chủ dự án trích từ **Bộ quy tắc cho công cụ báo cáo (2).xlsx**, sheet “Tách tên thu mua và năm trên mã”, dòng 24. Quy tắc 22 ưu tiên mã rõ ràng ở đầu tên khi người **hoặc năm** khác nhau. [ADR-018](adr/ADR-018.md) trước đây chỉ xét sự khác biệt về người và áp dụng thứ tự dự phòng cho E026.
+- **E026 nội bộ** dùng một dòng mua giả lập DN_CU, mã H190625, tên H200626 Ghế. Kỳ vọng cũ tại `774a2d5` là Hoàng, 19/06/2025, năm 2025. Kỳ vọng đúng là Hoàng, 20/06/2026, năm 2026. Cả hai giữ YEAR_CODE_NAME_MISMATCH và không BLOCK.
+- Chỉ sửa kỳ vọng và tham chiếu E026 trước khi sửa logic. `uv run --locked --offline pytest -q 'tests/golden/test_rules.py::test_golden[E026]' --tb=short` tại `backend` báo **FAIL**, `assert '2025' == '2026'`. PostgreSQL lưu 19/06/2025 trong thử nghiệm trước sửa. Sau sửa, E026 **PASS** đúng ngày và năm mới. Xem [kết quả kiểm tra](progress/giai-doan-a.md).
+- **E027 nội bộ** giữ nguyên kỳ vọng. Mã H310224 không có ngày hợp lệ, tên H190625 Ghế cho ngày 19/06/2025 với INVALID_CODE_DATE. R24 và R25 vẫn dự phòng khi thiếu ngày hợp lệ. C019 vẫn chặn năm tương lai tách từ mã.
+- So sánh đủ 310 ID cũ, 309 ca giữ nguyên toàn bộ nội dung. Thêm 19 ca, tổng 329. Phân bổ theo người và năm ở V1, báo cáo, lọc ngày và tuổi tồn sẽ dùng kết quả đã sửa. Không thay tổng tiền nguồn hay báo cáo đã phát hành.
+- ⚠️ TODO(verify) §25.11. Khi chỉ lệch ngày trong cùng năm, cùng người, giữ ngày trong mã và cảnh báo, có cấu hình chọn tên. Cần xác nhận thêm năm đứng riêng và ngày sai ở đầu tên.
 
 ### Bổ sung logic và kiểm thử
 

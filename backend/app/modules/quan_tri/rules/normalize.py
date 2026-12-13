@@ -3,10 +3,21 @@
 import re
 import unicodedata
 from collections.abc import Iterable
+from datetime import date
 
 
 def clean(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+def parse_ddmmyy(digits: str) -> date | None:
+    """§6.5.1. Kiểm tra lịch trước khi xét mức ưu tiên của ngày."""
+    if not re.fullmatch(r"[0-9]{6}", digits):
+        return None
+    try:
+        return date(2000 + int(digits[4:]), int(digits[2:4]), int(digits[:2]))
+    except ValueError:
+        return None
 
 
 def fold(text: str) -> str:

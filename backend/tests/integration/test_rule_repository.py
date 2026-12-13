@@ -81,3 +81,27 @@ def test_common_catalog_and_line_specific_buyer(platform_db: Platform) -> None:
     assert [item.buyer_name for item in results] == ["Hải", "Thiệp"]
     assert all(item.cu_moi == "OLD" for item in results)
     assert all(item.product_group == "G1" for item in results)
+
+
+def test_r22_catalog_preserves_selected_date_and_conflicts(platform_db: Platform) -> None:
+    db = platform_db.db
+    engine = load_engine(db, DAY)
+    product = RuleLine(kiot="DN_CU", code="H190625", name="H200626 Ghế", source="PRODUCT")
+    catalog = save_catalog(db, engine, [product])
+    saved = db.get(ProductClassification, ("DN_CU", "H190625", engine.config.version))
+    assert saved and saved.import_date == date(2026, 6, 20)
+    assert saved.buyer_source == "name"
+    assert saved.import_year_label == "2026" and saved.buyer_name == "Hoàng"
+    assert saved.warnings == ["YEAR_CODE_NAME_MISMATCH"] and "R22" in saved.rule_ids
+    rows = [
+        RuleLine(kiot="DN_CU", code=product.code, source="PURCHASE"),
+        RuleLine(kiot="DN_CU", code=product.code, source="02a"),
+        RuleLine(kiot="DN_CU", code=product.code, source="STOCK"),
+    ]
+    results = engine.classify_batch(rows, catalog=catalog)
+    assert len(results) == len(rows)
+    for result in results:
+        assert result.import_date == date(2026, 6, 20)
+        assert result.import_year_label == "2026" and result.buyer_name == "Hoàng"
+        assert result.warnings == ("YEAR_CODE_NAME_MISMATCH",)
+        assert {"C013", "R22"} <= set(result.rule_ids)

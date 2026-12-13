@@ -21,6 +21,8 @@ WARNING_NAMES = {
     "BUYER_CODE_NAME_MISMATCH": "Lệch tên thu mua Mã/Tên",
     "BUYER_UNKNOWN": "Chưa xác định người thu mua",
     "YEAR_CODE_NAME_MISMATCH": "Lệch năm nhập Mã/Tên",
+    "DATE_CODE_NAME_MISMATCH": "Cùng người và năm nhưng lệch ngày nhập Mã/Tên",
+    "INVALID_NAME_DATE": "Ngày trong tên hàng không hợp lệ",
     "INVALID_CODE_DATE": "Ngày trong mã không hợp lệ, dùng ngày trong tên",
     "FUTURE_YEAR": "Năm nhập lớn hơn năm hiện tại",
     "YEAR_FROM_LAST2": "Năm lấy từ 2 số cuối",
@@ -64,6 +66,8 @@ class RuleConfig(Record):
     hcm_default: Kind
     temp_code_patterns: tuple[str, ...]
     temp_code_year_mode: Literal["current_year", "unknown"]
+    # TODO(verify): §25.11. R22 không quy định khi chỉ lệch ngày trong cùng năm.
+    same_buyer_year_date_source: Literal["code", "name"] = "code"
     missing_is_discontinued: bool
     specific: dict[Group, tuple[str, ...]]
     electronics: tuple[str, ...]

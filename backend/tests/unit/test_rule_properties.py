@@ -169,3 +169,22 @@ def test_catalog_retains_rule_trace() -> None:
     sale = product.model_copy(update={"source": "02b"})
     result = ENGINE.classify_batch([sale], [product])[0]
     assert {"C013", "6.3.2", "R31", "R4", "5.1.02b"} <= set(result.rule_ids)
+
+
+@given(
+    st.dates(min_value=date(2018, 1, 1), max_value=date(2026, 12, 10)),
+    st.dates(min_value=date(2018, 1, 1), max_value=date(2026, 12, 10)),
+    st.sampled_from(["H", "HL"]),
+)
+def test_r22_priority_depends_on_buyer_or_year(code_day: date, name_day: date, prefix: str) -> None:
+    row = RuleLine(kiot="second", code=f"H{code_day:%d%m%y}", name=f"{prefix}{name_day:%d%m%y} Ghế")
+    result = ENGINE.classify(row)
+    change_buyer = prefix == "HL"
+    change_year = code_day.year != name_day.year
+    chosen = name_day if change_buyer or change_year else code_day
+    assert result.buyer_name == ("Hùng" if change_buyer else "Hoàng")
+    assert result.import_date == chosen and result.import_year_label == str(chosen.year)
+    assert ("R22" in result.rule_ids) == (change_buyer or change_year)
+    assert ("BUYER_CODE_NAME_MISMATCH" in result.warnings) == change_buyer
+    assert ("YEAR_CODE_NAME_MISMATCH" in result.warnings) == change_year
+    assert not result.blocks

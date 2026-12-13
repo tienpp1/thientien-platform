@@ -156,16 +156,6 @@ class RuleEngine:
         if shared.kind == "OLD":
             buyer = resolve_buyer(row, code, name, kiot.branch, config, table)
             warnings.extend(buyer.warnings)
-            rules.append(
-                {
-                    "code": "R31",
-                    "name": "R22",
-                    "supplier": "R30",
-                    "category": "R40",
-                    "dgd": "R46",
-                    "unknown": "6.4.unknown",
-                }[buyer.source]
-            )
         temporary = any(self.temporary.search(words(value)) for value in (row.name, row.code))
         if temporary:
             warnings.append("TEMP_CODE")
@@ -182,6 +172,20 @@ class RuleEngine:
             temporary,
             price.missing if price else False,
         )
+        buyer_source = buyer.source if buyer else None
+        if year.name_priority:
+            buyer_source = "name"
+        if buyer_source:
+            rules.append(
+                {
+                    "code": "R31",
+                    "name": "R22",
+                    "supplier": "R30",
+                    "category": "R40",
+                    "dgd": "R46",
+                    "unknown": "6.4.unknown",
+                }[buyer_source]
+            )
         rules.append(year.rule)
         warnings.extend(year.warnings)
         blocks = list(year.blocks)
@@ -206,7 +210,7 @@ class RuleEngine:
             branch_code=kiot.branch,
             cu_moi=shared.kind,
             buyer_name=buyer.name if buyer else None,
-            buyer_source=buyer.source if buyer else None,
+            buyer_source=buyer_source,
             import_date=year.day,
             import_year_label=year.label,
             product_group=group.group,

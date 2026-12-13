@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 from .models import RuleConfig, RuleLine
-from .normalize import clean, fold, words
+from .normalize import clean, fold, parse_ddmmyy, words
 
 
 @dataclass(frozen=True)
@@ -14,8 +14,21 @@ class Prefix:
     tail: str
 
     @property
-    def dated(self) -> bool:
-        return bool(re.match(r"[0-9]{4,}", self.tail))
+    def digits(self) -> str:
+        match = re.match(r"[0-9]{4,}", self.tail)
+        return match[0] if match else ""
+
+    @property
+    def clear_year(self) -> int | None:
+        """R22. Chỉ ngày có thực hoặc năm 20YY rõ ràng mới có thể đổi nguồn."""
+        digits = self.digits
+        if len(digits) == 4 and digits.startswith("20"):
+            year = int(digits)
+        elif day := parse_ddmmyy(digits):
+            year = day.year
+        else:
+            return None
+        return year if year >= 2018 else None
 
 
 @dataclass(frozen=True)
@@ -87,7 +100,7 @@ def resolve_buyer(
     warnings = []
     if code and name and code.buyer != name.buyer:
         warnings.append("BUYER_CODE_NAME_MISMATCH")
-        if name.dated:
+        if name.clear_year is not None:
             code = None
     selected = code or name
     if selected:
