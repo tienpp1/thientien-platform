@@ -24,6 +24,7 @@ def test_vnd_rejects_non_integer_amounts() -> None:
 
 
 def test_safe_ratio_uses_decimal() -> None:
+    assert isinstance(safe_ratio(1, 3), Decimal)
     assert safe_ratio(244, 1000) == Decimal("0.244")
     assert safe_ratio(Decimal("-0.6"), Decimal("2.5")) == Decimal("-0.24")
     assert safe_ratio(0, 3) == Decimal(0)

@@ -5,12 +5,13 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.16,<2",
     "argon2-cffi>=25.1,<26",
-    "cryptography>=46,<50",
+    "cryptography>=50.0.0,<51",
     "fastapi>=0.115,<1",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2,<3",
     "pydantic-settings>=2,<3",
     "pyotp>=2.9,<3",
+    "pyyaml>=6,<7",
     "sqlalchemy>=2.0,<2.1",
     "uvicorn>=0.34,<1",
 ]
@@ -18,11 +19,13 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28,<1",
+    "hypothesis>=6,<7",
     "mypy>=1.16,<2",
     "pre-commit>=4,<5",
     "pytest>=8.4,<10",
     "pytest-socket>=0.7,<1",
     "ruff>=0.13,<1",
+    "types-pyyaml>=6,<7",
 ]
 
 [build-system]

@@ -1,0 +1,630 @@
+# AGENTS.md v2.1 §6, §14. Ngày báo cáo 10/12/2026.
+# Dòng mặc định STOCK, tên Ghế, còn kinh doanh. Không tự thêm dữ kiện tra giá.
+# E001–E025 theo bản đối chiếu sheet “Lỗi” do chủ dự án cung cấp. Tất cả thuộc C018.
+rows:
+  - id: E001
+    ref: Lỗi E001 §14 C013 §6.3.1 R10
+    input: {kiot: DN_MOI, code: SP000009, name: VD160526 Ghế}
+    expect: {cu_moi: NEW, buyer_name: null, import_year_label: Hàng mới, import_date: null, warnings: []}
+  - id: E002
+    ref: Lỗi E002 §14 C013 §6.3.3 nhóm ưu tiên trước N
+    input: {kiot: HN, code: N-dnKSV02, category: 19-Kệ sắt V}
+    expect: {cu_moi: NEW, buyer_name: null, warnings: []}
+  - id: E003
+    ref: Lỗi E003 §14 C013 §6.3.4 R13.0
+    input: {kiot: QN, code: SP001212, name: Ghế (Hàng MỚI 100%)}
+    expect: {cu_moi: NEW, buyer_name: null, import_year_label: Hàng mới}
+  - id: E004
+    ref: Lỗi E004 §14 C008 C013 §6.3.4 R13
+    input: {kiot: QN, code: SP001299}
+    expect: {cu_moi: OLD, buyer_name: Chưa xác định, import_year_label: '2024', import_date: null, warnings: [BUYER_UNKNOWN]}
+  - id: E005
+    ref: Lỗi E005 §14 §6.5 R6 C019
+    input: {kiot: DN_CU, code: H010127}
+    expect: {cu_moi: OLD, import_year_label: Không xác định, import_date: null, warnings: [FUTURE_YEAR], blocks: [C019]}
+  - id: model-vs-name
+    ref: §6.2 R23
+    input: {kiot: HN, code: A16018xv0, name: L050523 Ghế}
+    expect: {buyer_name: Long, import_year_label: '2023', import_date: '2023-05-05', warnings: []}
+  - id: dn-new-pk
+    ref: §6.3.1 R10 mã phụ kiện
+    input: {kiot: DN_MOI, code: pk, name: Phụ kiện}
+    expect: {cu_moi: NEW, product_group: PENDING, buyer_name: null, warnings: [PRODUCT_GROUP_PENDING]}
+  - id: buyer-code-name-mismatch
+    ref: §6.4 R22
+    input: {kiot: DN_CU, code: K260826, name: H260826 Ghế}
+    expect: {buyer_name: Hoàng, buyer_source: name, import_year_label: '2026', warnings: [BUYER_CODE_NAME_MISMATCH]}
+  - id: E010
+    ref: Lỗi E010 §14 C003 C006 §6.4 không bỏ dòng
+    input: {kiot: HN, code: XYZ, source: PURCHASE}
+    expect: {cu_moi: OLD, buyer_name: Chưa xác định, import_year_label: Không xác định, warnings: [BUYER_UNKNOWN]}
+  - id: hn-sp-name-date
+    ref: §6.3.3 R11
+    input: {kiot: HN, code: SP000009, name: VD160526 Ghế}
+    expect: {cu_moi: OLD, buyer_name: Đương, import_year_label: '2026', import_date: '2026-05-16'}
+  - id: E012
+    ref: Lỗi E012 §14 C010 §5.1 02b không suy từ mã
+    input: {kiot: DN_MOI, code: HD1234, source: '02b', doc_code: HD999}
+    expect: {status: PENDING, cu_moi: NEW}
+  - id: E013
+    ref: Lỗi E013 §14 C013 §6.3.3 chuẩn hóa nhóm
+    input: {kiot: HN, code: H020520, category: ' Miền Bắc (Hàng Mới)   >> 05- Ghế xoay (Mikado) '}
+    expect: {cu_moi: NEW, buyer_name: null, warnings: []}
+  - id: E014
+    ref: Lỗi E014 §14 C013 §6.3.1 mã số và chữ
+    input: {kiot: DN_MOI, code: 112BHTEG}
+    expect: {cu_moi: NEW, buyer_name: null, import_date: null, warnings: []}
+  - id: E015
+    ref: Lỗi E015 §14 C004 §6.4 R30 loại NCC chung
+    input: {kiot: DN_CU, source: PURCHASE, code: XYZ, supplier: Chung cả công ty}
+    expect: {buyer_name: Chưa xác định, warnings: [BUYER_UNKNOWN]}
+  - id: qn-ghele-generic
+    ref: §6.4 R28 nhóm chung
+    input: {kiot: QN, code: GHELE, category: bàn ghế cafe}
+    expect: {cu_moi: OLD, buyer_name: Chưa xác định, import_year_label: Không xác định, warnings: [BUYER_UNKNOWN]}
+  - id: E016
+    ref: Lỗi E016 §14 C017 §6.2 C020
+    input: {kiot: DN_CU, code: TU080623}
+    expect: {buyer_name: Tùng, import_date: '2023-06-08', warnings: []}
+  - id: E021
+    ref: Lỗi E021 §14 §6.3.2 R19 C009
+    input: {kiot: DN_CU, code: H190625, name: Bàn (Hàng mới)}
+    expect: {cu_moi: OLD, buyer_name: Hoàng, import_year_label: 2026 - Hàng mới, import_date: '2025-06-19', blocks: []}
+  - id: E022
+    ref: Lỗi E022 §14 C006 §6.4 R46
+    input: {kiot: DN_CU, code: dgd, name: Đồ gia dụng}
+    expect: {buyer_name: Đồ gia dụng, import_year_label: Không xác định, product_group: PENDING, warnings: [PRODUCT_GROUP_PENDING]}
+  - {id: dn-date, ref: §6.5 R4, input: {kiot: DN_CU, code: H190625}, expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19'}}
+  - {id: dn-nodate, ref: §6.2 R31, input: {kiot: DN_CU, code: ' H kệ '}, expect: {buyer_name: Hoàng, import_year_label: Không xác định}}
+  - {id: dn-case, ref: §6.2 R31, input: {kiot: DN_CU, code: ' h250826gx '}, expect: {buyer_name: Hoàng, import_date: '2026-08-25'}}
+  - {id: dn-hl, ref: §6.3 R36, input: {kiot: DN_CU, code: HL-X}, expect: {buyer_name: Hùng, import_year_label: 2026 - Hàng mới}}
+  - {id: dn-hyphen, ref: §6.3 R44, input: {kiot: DN_CU, code: H-12}, expect: {buyer_name: Hoàng, import_year_label: 2026 - Hàng mới}}
+  - {id: dn-p, ref: §6.3 R36, input: {kiot: DN_CU, code: P-12}, expect: {buyer_name: Phúc, import_year_label: 2026 - Hàng mới}}
+  - {id: dn-pk, ref: §6.3 R44, input: {kiot: DN_CU, code: PK-12, name: Phụ kiện camera}, expect: {buyer_name: Chưa xác định, import_year_label: Không xác định, product_group: G2}}
+  - {id: dn-son, ref: §6.3 R35, input: {kiot: DN_CU, code: S050523, name: Ghế (Hàng Mới 100%)}, expect: {cu_moi: OLD, buyer_name: Sơn, import_year_label: 2026 - Hàng mới}}
+  - {id: dn-giang, ref: §6.3 R19, input: {kiot: DN_CU, code: G210621, name: Ghế HANG MOI}, expect: {buyer_name: Giang, import_year_label: 2026 - Hàng mới}}
+  - {id: dn-trung, ref: §6.3 R19 ngoài danh sách, input: {kiot: DN_CU, code: T250826, name: Ghế (Hàng mới)}, expect: {buyer_name: Trung, import_year_label: '2026'}}
+  - {id: dn-mai, ref: §6.2 xác nhận, input: {kiot: DN_CU, code: M250826}, expect: {buyer_name: Mai, warnings: [PREFIX_NEEDS_CONFIRM]}}
+  - {id: dn-ha, ref: §6.2 C020, input: {kiot: DN_CU, code: HA250826}, expect: {buyer_name: Hùng Anh}}
+  - {id: dn-vi, ref: §6.2 C020, input: {kiot: DN_CU, code: VI250826}, expect: {buyer_name: Vinh}}
+  - {id: dn-vt, ref: §6.2 C020, input: {kiot: DN_CU, code: VT250826}, expect: {buyer_name: Việt Tiến}}
+  - {id: dn-v, ref: §6.2, input: {kiot: DN_CU, code: V250826}, expect: {buyer_name: Vân}}
+  - {id: dn-tl, ref: §6.2 C020, input: {kiot: DN_CU, code: TL250826}, expect: {buyer_name: Thu Loan}}
+  - {id: hn-tl, ref: §6.2 liên chi nhánh, input: {kiot: HN, code: TL250826}, expect: {buyer_name: Tuấn Linh}}
+  - {id: hn-ng, ref: §6.2 C020, input: {kiot: HN, code: NG250826}, expect: {buyer_name: Ngọc}}
+  - {id: hn-dh, ref: §6.2 C020, input: {kiot: HN, code: DH250826}, expect: {buyer_name: Huy}}
+  - {id: hn-group-66, ref: §6.3.3, input: {kiot: HN, category: '66- Ghế xếp vải', code: T020224}, expect: {cu_moi: NEW}}
+  - {id: hn-group-long, ref: §6.3.3, input: {kiot: HN, category: 'long  new', code: SP001, name: L020224 Ghế}, expect: {cu_moi: NEW}}
+  - {id: hn-group-anh, ref: §6.3.3, input: {kiot: HN, category: Ánh/Phi New, code: A-1}, expect: {cu_moi: NEW}}
+  - {id: hn-group-30, ref: §6.3.3, input: {kiot: HN, category: 30- Anh Trường, code: B-1}, expect: {cu_moi: NEW}}
+  - {id: hn-100, ref: §6.3.3, input: {kiot: HN, code: SP001234, name: VD020224 Ghế (Hàng mới 100%)}, expect: {cu_moi: NEW, buyer_name: null}}
+  - {id: hn-number, ref: §6.3.3, input: {kiot: HN, code: T250826, name: '   5 ghế'}, expect: {cu_moi: NEW}}
+  - {id: hn-letter, ref: §6.3.3, input: {kiot: HN, code: '310523ktb', name: Bàn, category: Hải-HN}, expect: {cu_moi: OLD, buyer_name: Hải, import_date: '2023-05-31'}}
+  - {id: qn-brand, ref: §6.3 R13.0, input: {kiot: QN, code: SP002211, brand: ' hàng   MỚI '}, expect: {cu_moi: NEW, import_year_label: Hàng mới}}
+  - {id: qn-group, ref: §6.3 R13.0, input: {kiot: QN, code: BANLE, category: new}, expect: {cu_moi: NEW}}
+  - {id: qn-sp, ref: §6.3 R13, input: {kiot: QN, code: SP000000, name: 30- Ghế}, expect: {cu_moi: OLD, import_year_label: '2024'}}
+  - {id: qn-banle, ref: §6.3 R28, input: {kiot: QN, code: BANLE, name: Bàn, category: Nội thất gia đình}, expect: {buyer_name: Chưa xác định, import_year_label: Không xác định}}
+  - {id: qn-hanghoa, ref: §6.5 R28, input: {kiot: QN, code: HANGHOA, name: V190625 Ghế}, expect: {buyer_name: Việt, import_year_label: Không xác định, import_date: null}}
+  - {id: qn-30, ref: §6.3 R43, input: {kiot: QN, code: X, name: 30- Ghế}, expect: {cu_moi: NEW}}
+  - {id: qn-18, ref: §6.3 R43, input: {kiot: QN, code: T, name: 18- Kệ}, expect: {cu_moi: NEW}}
+  - {id: qn-05, ref: §6.3 R43, input: {kiot: QN, code: Z, name: '05- Ghế'}, expect: {cu_moi: NEW}}
+  - {id: qn-66, ref: §6.3 R43, input: {kiot: QN, code: Y, name: 66-Ghế}, expect: {cu_moi: NEW}}
+  - {id: qn-year, ref: §6.3 R43 trước fallback, input: {kiot: QN, code: N190625, name: 30- Ghế}, expect: {cu_moi: OLD, buyer_name: Nin, import_year_label: '2025'}}
+  - {id: qn-date, ref: §6.5 R39, input: {kiot: QN, code: 310523ktb}, expect: {import_date: '2023-05-31', buyer_name: Chưa xác định}}
+  - {id: qn-not-sp, ref: §6.2, input: {kiot: QN, code: SP-ABC}, expect: {buyer_name: Chưa xác định, import_year_label: Không xác định}}
+  - {id: hcm-new, ref: §6.3.5, input: {kiot: HCM, code: X, category: '01 HÀNG MỚI >> Hàng cũ'}, expect: {cu_moi: NEW, warnings: [HCM_RULE_UNCONFIRMED]}}
+  - {id: hcm-old, ref: §6.2, input: {kiot: HCM, code: HCM-HL190625, category: 'Hàng cũ >> Ghế'}, expect: {cu_moi: OLD, buyer_name: Hùng, import_year_label: '2025', warnings: [HCM_RULE_UNCONFIRMED, BRANCH_TRANSFER_PREFIX]}}
+  - {id: hcm-no-dash, ref: §6.2, input: {kiot: HCM, code: HCMH190625}, expect: {buyer_name: Hoàng, warnings: [HCM_RULE_UNCONFIRMED, BRANCH_TRANSFER_PREFIX]}}
+  - {id: hcm-fallback, ref: §6.4 R45, input: {kiot: HCM, code: X, category: 'Khác >> Giang-HCM'}, expect: {cu_moi: OLD, buyer_name: Giang, warnings: [HCM_RULE_UNCONFIRMED]}}
+  - {id: hcm-unknown, ref: §6.3.5, input: {kiot: HCM, code: X, category: 'Khác >> Hàng mới'}, expect: {cu_moi: OLD, warnings: [BUYER_UNKNOWN, HCM_RULE_UNCONFIRMED]}}
+  - {id: tr-hnh, ref: §6.2 R21, input: {kiot: DN_CU, code: HNH190625}, expect: {buyer_name: Chưa xác định, warnings: [BUYER_UNKNOWN, BRANCH_TRANSFER_PREFIX]}}
+  - {id: tr-qn, ref: §6.2 R7.0, input: {kiot: HN, code: qn-123, category: Thiệp-HN}, expect: {buyer_name: Thiệp, warnings: [BRANCH_TRANSFER_PREFIX]}}
+  - {id: tr-dn, ref: §6.2 R21, input: {kiot: HN, code: DN-X, name: H190625 Ghế}, expect: {buyer_name: Hải, warnings: [BRANCH_TRANSFER_PREFIX]}}
+  - {id: tr-hn, ref: §6.5 R37, input: {kiot: DN_CU, code: X, name: HN-H300623 Ghế}, expect: {import_year_label: '2023', import_date: '2023-06-30'}}
+  - {id: supplier, ref: §6.4 R30, input: {kiot: DN_CU, code: X, source: PURCHASE, supplier: Hoàng - Hàng Tỉnh, category: Giang-DN}, expect: {buyer_name: Hoàng, buyer_source: supplier}}
+  - {id: supplier-invalid, ref: §6.4 R30, input: {kiot: DN_CU, code: X, source: PURCHASE, supplier: Hoàng / Hùng}, expect: {buyer_name: Chưa xác định}}
+  - {id: supplier-no, ref: §6.4 R30, input: {kiot: DN_CU, code: X, supplier: Hoàng - Hàng Tỉnh}, expect: {buyer_name: Chưa xác định}}
+  - {id: supplier-name, ref: §6.4 R32, input: {kiot: HN, code: X, source: PURCHASE, name: T250826 Ghế, supplier: Hải}, expect: {buyer_name: Thiệp}}
+  - {id: dgd-group, ref: §6.4 R46, input: {kiot: HN, code: DGD, category: 'Khác >> Hải-HN >> Ghế'}, expect: {buyer_name: Hải, buyer_source: category}}
+  - {id: novel, ref: §6.4 R18, input: {kiot: HN, code: X, category: 'Nội thất >> Minh Anh-HN'}, expect: {buyer_name: Minh Anh, warnings: [BUYER_NOT_IN_PREFIX_TABLE]}}
+  - {id: mismatch-weak, ref: §6.4 R26, input: {kiot: DN_CU, code: H190625, name: HL- Ghế}, expect: {buyer_name: Hoàng, warnings: [BUYER_CODE_NAME_MISMATCH]}}
+  - {id: missing, ref: §6.4 §6.6, input: {kiot: DN_CU, code: '', name: ''}, expect: {buyer_name: Chưa xác định, import_year_label: Không xác định, product_group: PENDING, warnings: [BUYER_UNKNOWN, PRODUCT_GROUP_PENDING]}}
+  - {id: last2-short, ref: §6.5 R25, input: {kiot: DN_CU, code: T8920}, expect: {buyer_name: Trung, import_year_label: '2020', import_date: null, warnings: [YEAR_FROM_LAST2]}}
+  - {id: last2-long, ref: §6.5 R24, input: {kiot: DN_CU, code: C1808726}, expect: {buyer_name: Phương, import_year_label: '2026', import_date: null, warnings: [YEAR_FROM_LAST2]}}
+  - {id: last2-invalid, ref: §6.5 R25, input: {kiot: DN_CU, code: H290223}, expect: {import_year_label: '2023', import_date: null, warnings: [YEAR_FROM_LAST2]}}
+  - {id: leap, ref: §6.5, input: {kiot: HN, code: B290224}, expect: {import_date: '2024-02-29', warnings: []}}
+  - {id: earliest, ref: §6.5, input: {kiot: DN_CU, code: L010118}, expect: {import_date: '2018-01-01', import_year_label: '2018'}}
+  - {id: too-early, ref: §6.5, input: {kiot: DN_CU, code: H311217}, expect: {import_date: null, import_year_label: Không xác định}}
+  - {id: future-name, ref: §6.5 R9, input: {kiot: HN, code: X, name: H010130 Ghế}, expect: {import_year_label: Không xác định, warnings: [FUTURE_YEAR], blocks: []}}
+  - {id: future-no-fix, ref: §6.5 R9, input: {kiot: DN_CU, code: H010130, name: H010126 Ghế}, expect: {import_year_label: Không xác định, warnings: [FUTURE_YEAR], blocks: [C019]}}
+  - {id: cp, ref: §6.5 R8, input: {kiot: DN_CU, code: X, name: CP300626 Ghế}, expect: {import_date: '2026-06-30', buyer_name: Chưa xác định}}
+  - {id: no-prefix, ref: §6.5 R37, input: {kiot: HN, code: X, name: 'Ghế 110924', category: Hải-HN}, expect: {import_date: '2024-09-11', buyer_name: Hải}}
+  - {id: temp, ref: ADR-017, input: {kiot: DN_CU, code: L190625, name: Mã Tạm Tính}, expect: {buyer_name: Long, import_year_label: '2026', product_group: G4, warnings: [TEMP_CODE]}}
+  - {id: temp-mode, ref: ADR-017, config: {temp_code_year_mode: unknown}, input: {kiot: DN_CU, code: MA TAM, name: Mã tạm tính}, expect: {import_year_label: Không xác định, warnings: [BUYER_UNKNOWN, TEMP_CODE]}}
+  - {id: inactive, ref: §6.5.10, input: {kiot: HN, code: H190625, is_active: false, close_value: -1}, expect: {import_year_label: Không còn KD}}
+  - {id: inactive-new, ref: §6.5.10, input: {kiot: DN_MOI, code: X, discontinued: true, close_value: 10}, expect: {import_year_label: Không còn KD}}
+  - {id: inactive-sale, ref: §6.5.10, input: {kiot: HN, code: H190625, is_active: false, source: '02a', doc_code: DH123}, expect: {status: COMPLETED, import_year_label: '2025'}}
+  - {id: next-year, ref: §6.3.2, report_date: '2027-01-01', input: {kiot: DN_CU, code: S-X}, expect: {import_year_label: 2027 - Hàng mới}}
+  - id: accessory-context
+    ref: §6.6 R75
+    input: {kiot: DN_MOI, code: Z, name: Phụ kiện, category: Camera}
+    expect: {product_group: G2}
+  - id: misleading-sku
+    ref: §6.6 R81
+    input: {kiot: DN_MOI, code: TIVI-POS, name: Sofa, category: Máy tính}
+    expect: {product_group: G1, blocks: []}
+  - id: conflict
+    ref: §6.6 R82 C073
+    input: {kiot: DN_MOI, code: TV, name: Kệ gỗ}
+    learned: [{id: 1, scope: code, pattern: TV, group_code: G2}]
+    expect: {product_group: PENDING, blocks: [C073], warnings: [PRODUCT_GROUP_PENDING, SEMANTIC_CONFLICT]}
+  - id: conflict-mixer
+    ref: §6.6 R82 C073
+    input: {kiot: DN_MOI, code: MX, name: Bàn mixer}
+    learned: [{id: 2, scope: keyword, pattern: bàn, group_code: G1}]
+    expect: {product_group: PENDING, blocks: [C073], warnings: [PRODUCT_GROUP_PENDING, SEMANTIC_CONFLICT]}
+  - id: learned-order
+    ref: §6.6 R56
+    input: {kiot: DN_MOI, code: X, name: Bộ thử}
+    learned:
+      - {id: 3, scope: keyword, pattern: thử, group_code: G2, priority: 50}
+      - {id: 4, scope: family, pattern: bo thu, group_code: G3}
+      - {id: 5, scope: code, pattern: X, group_code: G1}
+    expect: {product_group: G1, product_group_rule_id: 5}
+  - id: learned-family
+    ref: §6.6 R57
+    input: {kiot: DN_CU, code: H190625, name: H190625 Bộ thử 120x60 cm}
+    learned: [{id: 6, scope: family, pattern: Bộ thử, group_code: G3}]
+    expect: {family_key: bo thu, product_group: G3, product_group_rule_id: 6}
+  - id: disabled
+    ref: §6.6 R58
+    input: {kiot: DN_MOI, code: X, name: Vật tư}
+    learned: [{id: 7, scope: code, pattern: X, group_code: G4, active: false}]
+    expect: {product_group: PENDING, blocks: [], warnings: [PRODUCT_GROUP_PENDING]}
+  - id: confirmed-g4
+    ref: §6.6 R56
+    input: {kiot: DN_MOI, code: X, name: Không thể hiện sản phẩm}
+    learned: [{id: 8, scope: keyword, pattern: không thể hiện, group_code: G4}]
+    expect: {product_group: G4, product_group_rule_id: 8}
+  - id: service
+    ref: §6.6 R78
+    input: {kiot: DN_MOI, code: DV, name: Công sửa chữa máy lạnh}
+    expect: {product_group: G4, is_service: true}
+  - id: scrap
+    ref: §6.6 R78
+    input: {kiot: DN_MOI, code: PL, name: Phế liệu}
+    expect: {product_group: G4, is_service: false}
+
+  - {id: dn-new-digits, ref: §6.3 R10, input: {kiot: DN_MOI, code: '190625'}, expect: {cu_moi: NEW, import_date: null}}
+  - {id: dn-new-future, ref: §6.3 R10, input: {kiot: DN_MOI, code: H020230}, expect: {cu_moi: NEW, blocks: [], warnings: []}}
+  - {id: dn-old-sp, ref: §6.3.2, input: {kiot: DN_CU, code: SP000009}, expect: {cu_moi: OLD, import_year_label: Không xác định}}
+  - {id: dn-d, ref: §6.2, input: {kiot: DN_CU, code: D030425}, expect: {buyer_name: Duy IT}}
+  - {id: dn-n, ref: §6.2, input: {kiot: DN_CU, code: N030425}, expect: {buyer_name: Na}}
+  - {id: hn-d, ref: §6.2, input: {kiot: HN, code: D030425}, expect: {buyer_name: Duy}}
+  - {id: hn-n, ref: §6.2, input: {kiot: HN, code: N030425}, expect: {buyer_name: Nhẫn}}
+  - {id: hn-kh, ref: §6.2, input: {kiot: HN, code: KH030425}, expect: {buyer_name: Kiểm hàng}}
+  - {id: hn-cn, ref: §6.2, input: {kiot: HN, code: CN030425}, expect: {buyer_name: Nguyên}}
+  - {id: hn-a, ref: §6.2, input: {kiot: HN, code: A030425}, expect: {buyer_name: Hoàng}}
+  - {id: hn-mh, ref: §6.2, input: {kiot: HN, code: MH030425}, expect: {buyer_name: Hiếu}}
+  - {id: hn-mt, ref: §6.2, input: {kiot: HN, code: MT030425}, expect: {buyer_name: Thắng}}
+  - {id: hn-s, ref: §6.2, input: {kiot: HN, code: S030425}, expect: {buyer_name: Sinh}}
+  - {id: hn-qd, ref: §6.2, input: {kiot: HN, code: QD030425}, expect: {buyer_name: Đạt}}
+  - {id: qn-t, ref: §6.2, input: {kiot: QN, code: T030425}, expect: {buyer_name: Tuyền}}
+  - {id: qn-l, ref: §6.2, input: {kiot: QN, code: L030425}, expect: {buyer_name: Linh}}
+  - {id: qn-sp-name, ref: §6.3 R13, input: {kiot: QN, code: SP009999, name: L030425 Ghế}, expect: {buyer_name: Linh, import_year_label: '2024', import_date: null}}
+  - {id: tr-hnt, ref: §6.2 R21, input: {kiot: HN, code: HNT030425}, expect: {buyer_name: Chưa xác định, warnings: [BRANCH_TRANSFER_PREFIX, BUYER_UNKNOWN]}}
+  - {id: tr-hnn, ref: §6.2 R21, input: {kiot: HN, code: HNN030425, category: Hải-HN}, expect: {buyer_name: Hải, warnings: [BRANCH_TRANSFER_PREFIX]}}
+  - {id: tr-hnb, ref: §6.2 R21, input: {kiot: HN, code: HNB030425, name: D030425 Ghế}, expect: {buyer_name: Duy, warnings: [BRANCH_TRANSFER_PREFIX]}}
+  - {id: tr-hnl, ref: §6.2 R21, input: {kiot: DN_MOI, code: HNL030425}, expect: {cu_moi: NEW, warnings: [BRANCH_TRANSFER_PREFIX]}}
+  - {id: invalid-month, ref: §6.5 R25, input: {kiot: HN, code: H011325}, expect: {import_year_label: '2025', import_date: null, warnings: [YEAR_FROM_LAST2]}}
+  - {id: hcm-brand, ref: §6.3.5, input: {kiot: HCM, code: Z, brand: Hàng mới}, expect: {cu_moi: NEW, warnings: [HCM_RULE_UNCONFIRMED]}}
+  - {id: dn-hyphen-config, ref: §6.3.2, config: {dn_new_in_old_label: 'Lô mới {year}'}, input: {kiot: DN_CU, code: P-ab}, expect: {import_year_label: Lô mới 2026}}
+  - {id: dgd-supplier, ref: §6.4 R46, input: {kiot: DN_CU, source: PURCHASE, code: dgd, supplier: Hoàng}, expect: {buyer_name: Hoàng}}
+  - {id: dgd-date, ref: §6.5 R46, input: {kiot: DN_CU, code: dgd, name: L010121 Ghế}, expect: {buyer_name: Long, import_year_label: '2021'}}
+
+  - id: E012-completed
+    ref: Lỗi E012 §5.1 §14 C010
+    input: {kiot: QN, code: N090126, source: '02a', doc_code: DH110}
+    expect: {status: COMPLETED, cu_moi: OLD, buyer_name: Nin, warnings: []}
+  - id: inactive-zero
+    ref: §6.5.10 C009
+    input: {kiot: DN_CU, code: H190625, is_active: false, close_value: 0}
+    expect: {import_year_label: '2025', import_date: '2025-06-19', warnings: []}
+  - id: inactive-positive
+    ref: §6.5.10 C009
+    input: {kiot: DN_CU, code: H190625, is_active: false, close_value: 1}
+    expect: {import_year_label: Không còn KD, import_date: '2025-06-19', warnings: []}
+  - id: year-boundary
+    ref: §6.5.5 C019
+    input: {kiot: DN_CU, code: H010127}
+    report_date: '2027-01-01'
+    expect: {import_year_label: '2027', import_date: '2027-01-01', warnings: [], blocks: []}
+  - id: temp-next-year
+    ref: §6.5.7 ADR-017
+    input: {kiot: DN_CU, code: '  tu010126  ', name: ' MA   TAM TINH '}
+    report_date: '2027-01-02'
+    expect: {buyer_name: Tùng, import_year_label: '2027', import_date: null, warnings: [TEMP_CODE]}
+  - id: normalize-supplier
+    ref: §6.1 §6.4 R30
+    input: {kiot: HN, code: X1, source: PURCHASE, supplier: '  dUoNG -    Hang Tinh  ', name: '  gHE    an  '}
+    expect: {buyer_name: Đương, buyer_source: supplier, product_group: G1, warnings: []}
+  - id: E026
+    ref: R22 dòng 24, §0.8 §6.4 §6.5 C004, cùng người khác năm ưu tiên mã đầu tên
+    input: {kiot: DN_CU, source: PURCHASE, code: H190625, name: H200626 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: '2026-06-20', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: E027
+    ref: Hồi quy nội bộ §0.8 §6.5.3–4 C004, ngày hợp lệ trước năm suy đoán
+    input: {kiot: DN_CU, source: PURCHASE, code: H310224, name: H190625 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [INVALID_CODE_DATE], blocks: []}
+
+  # R22 áp dụng khi có mã thu mua rõ ràng ở đầu tên. Các mặc định khác theo ADR-018.
+  - id: r22-buyer-year
+    ref: R22 §6.4 §6.5 C004, lệch cả người và năm
+    input: {kiot: DN_CU, code: H190625, name: '  hl200626    Ghế '}
+    expect: {buyer_name: Hùng, buyer_source: name, import_year_label: '2026', import_date: '2026-06-20', warnings: [BUYER_CODE_NAME_MISMATCH, YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-buyer-only
+    ref: R22 §6.4 HN, đổi người trong cùng năm thì lấy cả ngày của người đó
+    input: {kiot: HN, code: H190625, name: VD210625 Ghế}
+    expect: {buyer_name: Đương, buyer_source: name, import_year_label: '2025', import_date: '2025-06-21', warnings: [BUYER_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-same-year
+    ref: ADR-018 §0.8 §6.5.1, cùng người và năm chỉ lệch ngày
+    input: {kiot: DN_CU, code: H190625, name: H200625 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [DATE_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-same-year-config
+    ref: ADR-018 §0.10, đổi cấu hình khi chỉ lệch ngày
+    config: {same_buyer_year_date_source: name}
+    input: {kiot: QN, code: L010324, name: L290224 Ghế}
+    expect: {buyer_name: Linh, import_year_label: '2024', import_date: '2024-02-29', warnings: [DATE_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-invalid-name
+    ref: ADR-018 §0.8 §6.5, ngày không tồn tại trong tên
+    input: {kiot: DN_CU, code: H190625, name: H310424 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [INVALID_NAME_DATE], blocks: []}
+  - id: r22-not-leap
+    ref: ADR-018 §0.8 §6.4, ngày sai không đủ để đổi người
+    input: {kiot: DN_CU, code: H290224, name: HL290225 Ghế}
+    expect: {buyer_name: Hoàng, buyer_source: code, import_year_label: '2024', import_date: '2024-02-29', warnings: [BUYER_CODE_NAME_MISMATCH, INVALID_NAME_DATE], blocks: []}
+  - id: r22-leap
+    ref: R22 §6.5.1, ngày nhuận hợp lệ và năm cũ hơn
+    input: {kiot: QN, code: N010325, name: N290224 Ghế}
+    expect: {buyer_name: Nin, import_date: '2024-02-29', import_year_label: '2024', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-identical
+    ref: R22 §6.1 §6.5.1, cùng người cùng ngày
+    input: {kiot: DN_CU, code: TU190625G, name: tu190625 Ghế}
+    expect: {buyer_name: Tùng, import_date: '2025-06-19', import_year_label: '2025', warnings: [], blocks: []}
+  - id: r22-only-code
+    ref: §6.4 §6.5.1, tên có tiền tố nhưng thiếu ngày
+    input: {kiot: HN, code: TL101223, name: TL Ghế}
+    expect: {buyer_name: Tuấn Linh, import_year_label: '2023', import_date: '2023-12-10', warnings: [], blocks: []}
+  - id: r22-nonleading
+    ref: R22 §6.5.3 R37, mã ở giữa tên chỉ là căn cứ dự phòng
+    input: {kiot: DN_CU, code: H190625, name: Ghế HL200626}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-prefix-unknown
+    ref: R22 §6.2, tiền tố không có ở chi nhánh
+    input: {kiot: DN_CU, code: H190625, name: VD200626 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-year-only
+    ref: R22 §6.5.4 ADR-018, chuỗi năm rõ ràng không tạo ngày
+    input: {kiot: DN_CU, code: H190625, name: H2024 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2024', import_date: null, warnings: [YEAR_CODE_NAME_MISMATCH, YEAR_FROM_LAST2], blocks: []}
+  - id: r22-code-year-only
+    ref: §6.5.1–4 ADR-018, mã chỉ có năm còn tên có ngày đầy đủ cùng năm
+    input: {kiot: DN_CU, code: H2025, name: H190625 Ghế}
+    expect: {buyer_name: Hoàng, import_year_label: '2025', import_date: '2025-06-19', warnings: [], blocks: []}
+  - id: r22-future-code
+    ref: R22 §6.5.5 C019, không che năm tương lai trong mã khi đổi người
+    input: {kiot: DN_CU, code: H010127, name: HL200626 Ghế}
+    expect: {buyer_name: Hùng, import_year_label: Không xác định, import_date: null, warnings: [BUYER_CODE_NAME_MISMATCH, FUTURE_YEAR], blocks: [C019]}
+  - id: r22-future-name
+    ref: R22 §6.5.5 R9, chỉ tên có năm tương lai
+    input: {kiot: HN, code: H190625, name: H010127 Ghế}
+    expect: {buyer_name: Hải, import_year_label: Không xác định, import_date: null, warnings: [FUTURE_YEAR], blocks: []}
+  - id: r22-hcm
+    ref: R22 §6.2 §6.3.5, bảng DN tạm áp dụng cho HCM
+    input: {kiot: HCM, code: HCM-H190625, name: H200626 Ghế, category: Hàng cũ}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: '2026-06-20', warnings: [HCM_RULE_UNCONFIRMED, BRANCH_TRANSFER_PREFIX, YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-dn-label
+    ref: R22 R19 §6.3.2, nhãn năm đặc biệt không xóa ngày hoặc cảnh báo
+    input: {kiot: DN_CU, code: H190625, name: H230324 Ghế (Hàng mới)}
+    expect: {cu_moi: OLD, buyer_name: Hoàng, import_year_label: 2026 - Hàng mới, import_date: '2024-03-23', warnings: [YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-temp
+    ref: R22 R17 ADR-017, nhãn mã tạm giữ cảnh báo
+    input: {kiot: DN_CU, code: H190625, name: H230324 Mã tạm tính}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: null, warnings: [TEMP_CODE, YEAR_CODE_NAME_MISMATCH], blocks: []}
+  - id: r22-temp-block
+    ref: R17 §6.5.7 C019, mã tạm không bỏ chặn
+    input: {kiot: DN_CU, code: H010127, name: H230324 Mã tạm tính}
+    expect: {buyer_name: Hoàng, import_year_label: '2026', import_date: null, warnings: [TEMP_CODE, FUTURE_YEAR], blocks: [C019]}
+
+# Mỗi tên là một ca độc lập. Kiot DN_MOI để cô lập R56 khỏi tách năm và người.
+groups:
+  - ref: §6.6 R51 R53 R73 nội thất và điện phụ trợ
+    expect: G1
+    names: [Bàn gỗ, Ghế ăn, Sofa có loa, Giường có ổ cắm, Tủ nhựa, Kệ gắn LED, Quầy lễ tân, Xe đẩy inox, Xe bán hàng không điện, Bồn rửa, Chậu rửa, Lavabo, Bồn cầu, Cửa gỗ, Bẫy mỡ, Cân, Thớt, Téc nước, Chén dĩa, Tô sứ, Thố, Mẹt, Hũ gạo, Hộp đựng thức ăn, Nồi thường, Chảo, Khay inox, Xửng, Ấm không điện, Bình thủy, Máng hút, Thùng rác, Thùng đá, Đồ thờ, Đồ trang trí, Cây thông, Sào treo, Rương decor, Táp, Bàn buffet, Bộ nhậu, Bục, Bảng hiệu, Biển hiệu, Vách kính, Lồng, Chuồng, Cabin, Cabinet, Đồ thể thao, Két sắt, Két tiền điện tử, Máy spa, Thiết bị thẩm mỹ, Máy salon, Máy tập, Máy chạy bộ, Máy gym]
+  - ref: §6.6 R56 ngoại lệ bếp và gas
+    expect: G1
+    names: [Bếp đá nướng, Lò than, Vỉ nướng, Bình gas]
+  - ref: §6.6 R56 R75 IT
+    expect: G2
+    names: [Máy tính, Màn hình, Tivi, Máy POS, Camera, Âm thanh, Bảng LED, Màn hình quảng cáo, Menu điện tử, Biển LED, Phụ kiện âm thanh, Thiết bị đo điện tử, Bàn mixer, '  MAN   HINH  ']
+  - ref: §6.6 R56 điện lạnh và bếp
+    expect: G3
+    names: [Tủ lạnh, Tủ đông, Máy lạnh, Kho lạnh, Bếp gas, Bếp than, Bếp khò, Bếp BBQ, Bếp công nghiệp, Bếp từ, Bếp điện, Lò nướng, Lò quay, Tủ hâm nóng, Xe hâm nóng, Máy nấu, Máy hấp, Máy chiên, Máy rang, Máy luộc, Máy trụng, Máy xay, Máy cắt, Máy thái, Máy ép, Máy trộn, Máy nghiền, Bình đun điện, Máy nước nóng]
+  - ref: §6.6 R56 R75 thiết bị
+    expect: G3
+    names: [Máy lọc không khí, Máy hút ẩm, Máy hút bụi, Máy hàn, Máy bơm, Máy nén khí, Máy khoan, Máy mài, Máy rửa xe, Máy phát điện, Máy may, Máy đóng gói, Máy hút chân không, Tời điện, Ổn áp, Lioa, Ổ chia, Thiết bị điện công nghiệp, Thiết bị y tế, Thiết bị tiệt trùng, Máy massage, Máy rung, Máy gập bụng, Ghế massage điện, Giường massage điện, Sofa chỉnh điện, Bàn nâng hạ điện, Máy sấy, Bàn ủi, Lọc nước, PCCC, Xe nâng, Xe điện, Xe trẻ em, Remote máy lạnh, Linh kiện máy lạnh, Tủ điện]
+  - ref: §6.6 R78
+    expect: G4
+    names: [Mã tạm tính, Dịch vụ vận chuyển, Chi phí sửa chữa]
+  - ref: §6.6 R75 R76
+    expect: PENDING
+    names: [Phụ kiện, Linh kiện, Hàng đặt xưởng, Vật tư, Đồ dùng, Combo bàn + tủ lạnh, Combo máy tính và bếp, Món chưa rõ]
+  - ref: §6.6 R76
+    expect: G1
+    names: [Combo bàn + ghế, Bàn kèm cổng sạc]
+  - ref: §6.6 R76
+    expect: G2
+    names: [Combo máy tính kèm bàn]
+
+# Mỗi ca kiểm cả tổng và từng khóa động của chính tập dòng đã phân loại.
+datasets:
+  - id: E009
+    ref: Lỗi E009 §6.3 §14 C013 cùng Kiot và mã lấy một phân loại từ danh mục
+    products: [{kiot: QN, code: SP0011, name: Ghế, brand: Hàng mới}]
+    lines:
+      - {kiot: QN, code: SP0011, source: PURCHASE, amount: 12}
+      - {kiot: QN, code: SP0011, source: '02a', amount: 24}
+      - {kiot: QN, code: SP0011, source: STOCK, amount: 11}
+      - {kiot: DN_CU, code: SP0011, source: STOCK, amount: -2}
+    by: cu_moi
+    totals: {NEW: 47, OLD: -2}
+    total: 45
+  - id: E017
+    ref: Lỗi E017 §14 §6.4 C003 C006 C017 tất cả người thu mua
+    lines:
+      - {kiot: HN, code: X, source: PURCHASE, supplier: Hải, amount: 11}
+      - {kiot: HN, code: X, source: PURCHASE, supplier: Thiệp, amount: 21}
+      - {kiot: HN, code: Y, source: PURCHASE, amount: 1}
+      - {kiot: HN, code: dgd, source: PURCHASE, amount: 8}
+      - {kiot: HN, code: Z, source: PURCHASE, category: Bình-HN, amount: 6}
+    by: buyer_name
+    totals: {Hải: 11, Thiệp: 21, Chưa xác định: 1, Đồ gia dụng: 8, Bình: 6}
+    total: 47
+  - id: stock-year-labels
+    ref: §14 C008 C009 R20 phân biệt nhãn năm
+    lines:
+      - {kiot: DN_CU, code: H250826, amount: 14}
+      - {kiot: DN_CU, code: P-X, amount: -3}
+      - {kiot: DN_CU, code: dgd, amount: 2}
+      - {kiot: DN_CU, code: H030523, amount: 10, is_active: false, close_value: 10}
+    by: import_year_label
+    totals: {'2026': 14, 2026 - Hàng mới: -3, Không xác định: 2, Không còn KD: 10}
+    total: 23
+  - id: sale-return-pending
+    ref: §14 C010 R33 trả hàng âm và đơn chưa hoàn thành
+    lines:
+      - {kiot: DN_MOI, code: X, source: '02a', doc_code: HD1, amount: 15}
+      - {kiot: DN_MOI, code: X, source: '02a', doc_code: TH1, amount: -4}
+      - {kiot: DN_MOI, code: Y, source: '02b', doc_code: DH1, amount: 5}
+    by: status
+    totals: {COMPLETED: 11, PENDING: 5}
+    total: 16
+  - id: dynamic-sellers
+    ref: §8.3 R71 C011 tên nhân viên mới và dòng âm
+    lines:
+      - {kiot: QN, code: X, source: '02a', seller: An, amount: 13}
+      - {kiot: QN, code: Y, source: '02a', seller: An, amount: -3}
+      - {kiot: HN, code: Z, source: '02b', seller: Nhân viên mới, amount: 18}
+    by: seller
+    totals: {An: 10, Nhân viên mới: 18}
+    total: 28
+  - id: large-dn-purchase
+    ref: §14 C002 C017 gộp hai Kiot Đà Nẵng (có số vượt độ chính xác float)
+    lines:
+      - {kiot: DN_CU, code: H030423, source: PURCHASE, amount: 9007199254740993}
+      - {kiot: DN_MOI, code: PK, source: PURCHASE, amount: 2}
+      - {kiot: QN, code: X, source: PURCHASE, amount: -1}
+    by: branch_code
+    totals: {DN: 9007199254740995, QN: -1}
+    total: 9007199254740994
+ratios:
+  - {id: E024, ref: Lỗi E024 §14 §8.2 C022, numerator: 12, denominator: 0, expect: null}
+  - {id: missing-plan, ref: §8.2, numerator: 0, denominator: null, expect: null}
+
+workbooks:
+  - id: E006
+    ref: Lỗi E006 §5.3 R49 §14 C021
+    names: [~$kho.xlsx, mua.xlsx, ~$dang-nhap.xlsx, ban.xlsx]
+    readable: {mua.xlsx: true, ban.xlsx: true}
+    expect: {accepted: [mua.xlsx, ban.xlsx], skipped: [~$kho.xlsx, ~$dang-nhap.xlsx], blocked: null}
+  - id: E011
+    ref: Lỗi E011 §5.3 R49 §14 C021
+    names: [mua.xlsx, ~$kho.xlsx, kho-hong.xlsx, sau-loi.xlsx]
+    readable: {mua.xlsx: true, kho-hong.xlsx: false}
+    expect: {accepted: [], skipped: [~$kho.xlsx], blocked: kho-hong.xlsx}
+
+# Mỗi ô có dạng [khóa 1, ..., khóa n, số đồng]. Số liệu chuẩn độc lập với engine.
+reconciliations:
+  - id: E007
+    ref: Lỗi E007 §5.1 §6.3.1–2 §14 C001 C010 C017
+    lines:
+      - {kiot: DN_CU, source: '02b', code: SP000001, name: Ghế (Hàng mới 100%), amount: 11}
+      - {kiot: DN_MOI, source: '02b', code: H190625, name: H190625 Ghế, amount: 30}
+      - {kiot: DN_CU, source: '02b', code: pk, name: 05- Ghế, amount: 7}
+      - {kiot: DN_MOI, source: '02b', code: SP000001, name: Ghế, amount: 12}
+    total: 60
+    views:
+      - by: [kiot, status, kind]
+        cells: [[DN_CU, PENDING, OLD, 18], [DN_MOI, PENDING, NEW, 42]]
+      - by: [branch, status]
+        cells: [[DN, PENDING, 60]]
+  - id: E008
+    ref: Lỗi E008 §5.1 §5.2 §6.4 R32 §14 C001 C003 C005 C006
+    lines:
+      - {kiot: HN, source: PURCHASE, code: X, supplier: Hải, gross_value: 100, return_value: 10, net_value: 90}
+      - {kiot: HN, source: PURCHASE, code: X, supplier: Thiệp, gross_value: 35, return_value: 5, net_value: 30}
+      - {kiot: HN, source: PURCHASE, code: Y, supplier: Chung cả công ty, gross_value: 27, return_value: 7, net_value: 20}
+      - {kiot: DN_MOI, source: PURCHASE, code: SP001, supplier: NCC A, gross_value: 77, return_value: 7, net_value: 70}
+      - {kiot: DN_MOI, source: PURCHASE, code: SP001, supplier: NCC B, gross_value: 58, return_value: 8, net_value: 50}
+    total: 260
+    views:
+      - by: [kiot, source]
+        cells: [[HN, PURCHASE, 140], [DN_MOI, PURCHASE, 120]]
+      - by: [branch, supplier, kind]
+        cells: [[HN, Hải, OLD, 90], [HN, Thiệp, OLD, 30], [HN, Chung cả công ty, OLD, 20], [DN, NCC A, NEW, 70], [DN, NCC B, NEW, 50]]
+      - by: [branch, kind, buyer_or_supplier, year]
+        cells:
+          - [HN, OLD, Hải, Không xác định, 90]
+          - [HN, OLD, Thiệp, Không xác định, 30]
+          - [HN, OLD, Chưa xác định, Không xác định, 20]
+          - [DN, NEW, NCC A, Hàng mới, 70]
+          - [DN, NEW, NCC B, Hàng mới, 50]
+  - id: E016-subtotals
+    ref: Lỗi E016 §6.2 §6.5 §14 C020 C017
+    lines:
+      - {kiot: DN_CU, source: PURCHASE, code: TU080623, net_value: 10}
+      - {kiot: DN_CU, source: PURCHASE, code: T080624, net_value: -2}
+      - {kiot: DN_CU, source: PURCHASE, code: X, net_value: 3}
+      - {kiot: DN_CU, source: PURCHASE, code: Z, category: Minh Anh-DN, net_value: 7}
+    total: 18
+    views:
+      - by: [branch, kind, buyer, year]
+        cells: [[DN, OLD, Tùng, '2023', 10], [DN, OLD, Trung, '2024', -2], [DN, OLD, Chưa xác định, Không xác định, 3], [DN, OLD, Minh Anh, Không xác định, 7]]
+  - id: E018
+    ref: Lỗi E018 §6.4 §8.3 §14 C002 C003 C017
+    lines:
+      - {kiot: HN, source: PURCHASE, code: H020125, net_value: 100}
+      - {kiot: DN_CU, source: PURCHASE, code: H020126, net_value: 51}
+      - {kiot: DN_CU, source: PURCHASE, code: dgd, net_value: 9}
+      - {kiot: HN, source: PURCHASE, code: XYZ, net_value: 10}
+      - {kiot: QN, source: PURCHASE, code: L020124, net_value: -3}
+      - {kiot: QN, source: PURCHASE, code: Z, category: Mai An-QN, net_value: 11}
+    total: 178
+    views:
+      - by: [branch, kind]
+        cells: [[HN, OLD, 110], [DN, OLD, 60], [QN, OLD, 8]]
+      - by: [branch, buyer, year]
+        cells:
+          - [HN, Hải, '2025', 100]
+          - [DN, Hoàng, '2026', 51]
+          - [DN, Đồ gia dụng, Không xác định, 9]
+          - [HN, Chưa xác định, Không xác định, 10]
+          - [QN, Linh, '2024', -3]
+          - [QN, Mai An, Không xác định, 11]
+  - id: E019
+    ref: Lỗi E019 §5.1 §6.5 §14 C007 C008 C009 C017
+    lines:
+      - {kiot: HN, code: T010123, close_value: 8}
+      - {kiot: HN, code: H010124, close_value: 13, is_active: false}
+      - {kiot: DN_CU, code: H010125, close_value: 10}
+      - {kiot: DN_CU, code: P-K, close_value: -3}
+      - {kiot: DN_CU, code: dgd, close_value: 4}
+      - {kiot: QN, code: SP0099, close_value: 9}
+      - {kiot: QN, code: GHELE, close_value: 2}
+      - {kiot: QN, code: L010121, close_value: 0}
+    total: 43
+    views:
+      - by: [branch, kind]
+        cells: [[HN, OLD, 21], [DN, OLD, 11], [QN, OLD, 11]]
+      - by: [year]
+        cells: [['2023', 8], ['2024', 9], ['2025', 10], [Không còn KD, 13], [2026 - Hàng mới, -3], [Không xác định, 6]]
+      - by: [branch, year, buyer]
+        cells:
+          - [HN, '2023', Thiệp, 8]
+          - [HN, Không còn KD, Hải, 13]
+          - [DN, '2025', Hoàng, 10]
+          - [DN, 2026 - Hàng mới, Phúc, -3]
+          - [DN, Không xác định, Đồ gia dụng, 4]
+          - [QN, '2024', Chưa xác định, 9]
+          - [QN, Không xác định, Chưa xác định, 2]
+  - id: E020
+    ref: Lỗi E020 §14 C003 C016 C017
+    lines:
+      - {kiot: DN_CU, source: PURCHASE, code: H010125, net_value: 10}
+      - {kiot: DN_CU, source: PURCHASE, code: H010126, net_value: 20}
+      - {kiot: DN_CU, source: PURCHASE, code: HL010125, net_value: 30}
+      - {kiot: DN_CU, source: PURCHASE, code: HL010126, net_value: 40}
+    total: 100
+    views:
+      - by: [buyer]
+        cells: [[Hoàng, 30], [Hùng, 70]]
+      - by: [year]
+        cells: [['2025', 40], ['2026', 60]]
+      - by: [branch, buyer, year]
+        cells: [[DN, Hoàng, '2025', 10], [DN, Hoàng, '2026', 20], [DN, Hùng, '2025', 30], [DN, Hùng, '2026', 40]]
+        wrong: [[DN, Hoàng, '2025', 11], [DN, Hoàng, '2026', 19], [DN, Hùng, '2025', 29], [DN, Hùng, '2026', 41]]
+  - id: E020-stock
+    ref: Lỗi E020 §14 C008 C016 C017
+    lines:
+      - {kiot: DN_CU, code: H010125, close_value: -9}
+      - {kiot: DN_CU, code: HL010125, close_value: 20}
+      - {kiot: DN_CU, code: H010126, close_value: 30}
+      - {kiot: DN_CU, code: HL010126, close_value: 40}
+    total: 81
+    views:
+      - by: [branch, source, year, buyer]
+        cells: [[DN, STOCK, '2025', Hoàng, -9], [DN, STOCK, '2025', Hùng, 20], [DN, STOCK, '2026', Hoàng, 30], [DN, STOCK, '2026', Hùng, 40]]
+        wrong: [[DN, STOCK, '2025', Hoàng, -8], [DN, STOCK, '2025', Hùng, 19], [DN, STOCK, '2026', Hoàng, 29], [DN, STOCK, '2026', Hùng, 41]]
+  - id: E020-supplier
+    ref: Lỗi E020 §14 C005 C006 C016 C017
+    lines:
+      - {kiot: DN_CU, source: PURCHASE, code: H010125, supplier: NCC A, net_value: 5}
+      - {kiot: DN_MOI, source: PURCHASE, code: A, supplier: NCC A, net_value: 6}
+      - {kiot: DN_CU, source: PURCHASE, code: H010126, supplier: NCC B, net_value: 7}
+      - {kiot: DN_MOI, source: PURCHASE, code: B, supplier: NCC B, net_value: 8}
+    total: 26
+    views:
+      - by: [branch, supplier, kind]
+        cells: [[DN, NCC A, OLD, 5], [DN, NCC A, NEW, 6], [DN, NCC B, OLD, 7], [DN, NCC B, NEW, 8]]
+        wrong: [[DN, NCC A, OLD, 6], [DN, NCC A, NEW, 5], [DN, NCC B, OLD, 6], [DN, NCC B, NEW, 9]]
+  - id: E020-sales
+    ref: Lỗi E020 §14 C012 C016 C017
+    lines:
+      - {kiot: DN_CU, source: '02a', code: H010125, seller: An, amount: 1}
+      - {kiot: DN_MOI, source: '02b', code: X, seller: An, amount: 2}
+      - {kiot: DN_CU, source: '02a', code: H010125, seller: Bình, amount: 3}
+      - {kiot: DN_MOI, source: '02b', code: X, seller: Bình, amount: 4}
+    total: 10
+    views:
+      - by: [branch, seller, status, kind]
+        cells: [[DN, An, COMPLETED, OLD, 1], [DN, An, PENDING, NEW, 2], [DN, Bình, COMPLETED, OLD, 3], [DN, Bình, PENDING, NEW, 4]]
+        wrong: [[DN, An, COMPLETED, OLD, 2], [DN, An, PENDING, NEW, 1], [DN, Bình, COMPLETED, OLD, 2], [DN, Bình, PENDING, NEW, 5]]
+  - id: E023
+    ref: Lỗi E023 §6.4 §8.3 R71 §14 C006 C017
+    lines:
+      - {kiot: DN_CU, source: PURCHASE, code: X, net_value: 45}
+      - {kiot: DN_CU, source: PURCHASE, code: Z, category: Vân Anh-DN, net_value: 8}
+      - {kiot: DN_CU, source: PURCHASE, code: dgd, net_value: 12}
+      - {kiot: DN_CU, source: PURCHASE, code: dgd, net_value: -12}
+    total: 53
+    views:
+      - by: [buyer]
+        cells: [[Chưa xác định, 45], [Vân Anh, 8], [Đồ gia dụng, 0]]
+  - id: E025
+    ref: Lỗi E025 §5.1 §7 §8.2 §14 C010 C011 C012 C015 C017
+    lines:
+      - {kiot: DN_CU, code: H010125, source: '02a', doc_code: HD001, seller: An, amount: 100}
+      - {kiot: DN_CU, code: H010125, source: '02a', doc_code: TH001, seller: An, amount: -10}
+      - {kiot: DN_MOI, code: X, source: '02b', seller: An, amount: 40}
+      - {kiot: HN, code: T010124, source: '02a', seller: Bình, amount: 20}
+      - {kiot: HN, code: T010124, source: '02b', seller: Bình, amount: 7}
+      - {kiot: QN, code: L010125, source: '02a', doc_code: TH002, seller: Chi, amount: -3}
+      - {kiot: HCM, code: X, source: '02b', category: Hàng mới, seller: Dung, amount: 8}
+      - {kiot: DN_CU, code: H010125, source: '02a', seller: An, amount: 80, is_internal: true}
+      - {kiot: DN_MOI, code: X, source: '02b', seller: An, amount: 50, is_internal: true}
+    source_total: 292
+    total: 162
+    sales:
+      company: [107, 55, 162]
+      branches: {DN: [90, 40, 130], HN: [20, 7, 27], QN: [-3, 0, -3], HCM: [0, 8, 8]}
+    views:
+      - by: [branch, seller, status, kind]
+        cells:
+          - [DN, An, COMPLETED, OLD, 90]
+          - [DN, An, PENDING, NEW, 40]
+          - [HN, Bình, COMPLETED, OLD, 20]
+          - [HN, Bình, PENDING, OLD, 7]
+          - [QN, Chi, COMPLETED, OLD, -3]
+          - [HCM, Dung, PENDING, NEW, 8]
+      - by: [branch]
+        cells: [[DN, 130], [HN, 27], [QN, -3], [HCM, 8]]
