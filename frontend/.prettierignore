@@ -2,3 +2,6 @@
 coverage/
 next-env.d.ts
 pnpm-lock.yaml
+src/lib/schema.ts
+test-results/
+playwright-report/

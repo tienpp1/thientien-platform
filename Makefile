@@ -1,4 +1,5 @@
 .DEFAULT_GOAL := help
+export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
 
 COMPOSE := docker compose --env-file infra/.env -f infra/docker-compose.yml
 BACKEND := cd backend && uv run --locked
@@ -7,7 +8,7 @@ FRONTEND := cd frontend && pnpm
 .PHONY: help setup dev dev-backend dev-frontend migrate demo-seed lint lint-backend lint-frontend test test-backend test-frontend e2e api-client backup-test
 
 help:
-	@echo setup dev migrate demo-seed lint test e2e api-client backup-test
+	@echo setup dev migrate migrate-test demo-accounts demo-seed lint test e2e api-client backup-test
 
 setup:
 	cd backend && uv sync --locked
@@ -41,11 +42,27 @@ lint-frontend:
 
 test: test-backend test-frontend
 
-test-backend:
+.PHONY: migrate-test
+migrate-test:
+	$(BACKEND) alembic -x test upgrade head
+
+test-backend: migrate-test
 	$(BACKEND) pytest
 
 test-frontend:
 	$(FRONTEND) test
 
-demo-seed e2e api-client backup-test:
+api-client:
+	@mkdir -p data
+	$(BACKEND) python -c 'import json; from app.main import app; print(json.dumps(app.openapi()))' > ../data/openapi.json
+	$(FRONTEND) exec openapi-typescript ../data/openapi.json -o src/lib/schema.ts
+
+.PHONY: demo-accounts
+demo-accounts: migrate
+	$(BACKEND) python -m app.demo.accounts
+
+e2e:
+	$(FRONTEND) exec playwright test
+
+demo-seed backup-test:
 	@echo chưa làm

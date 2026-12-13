@@ -8,11 +8,25 @@ on:
 permissions:
   contents: read
 
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
 jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash infra/scripts/gitleaks.sh --log-opts=--all
+      - name: Kiểm tra cấu hình Compose
+        run: POSTGRES_PASSWORD="$(openssl rand -hex 24)" docker compose -f infra/docker-compose.prod.yml config -q
+
   backend:
     runs-on: ubuntu-latest
     services:
-      postgres:
+      postgres: &postgres
         image: postgres:16
         env:
           POSTGRES_USER: thientien
@@ -43,7 +57,11 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    services:
+      postgres: *postgres
     env:
+      APP_MODE: demo
+      DATABASE_URL: postgresql+psycopg://thientien@127.0.0.1:5432/thientien_test
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +73,18 @@ jobs:
           node-version: "20"
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: cd frontend && pnpm install --frozen-lockfile
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked --project backend
+      - run: make api-client && git diff --exit-code frontend/src/lib/schema.ts
       - run: make lint-frontend
       - run: make test-frontend
-      - run: pnpm --dir frontend build
+      - run: cd frontend && pnpm build
+      - run: cd frontend && pnpm exec playwright install chromium --only-shell
+      - name: Thử đăng nhập sáu tài khoản ảo
+        run: |
+          export DEMO_PASSWORD="$(openssl rand -hex 24)"
+          make demo-accounts e2e

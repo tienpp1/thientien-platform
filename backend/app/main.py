@@ -10,8 +10,11 @@ from starlette.exceptions import HTTPException
 
 from app.core.config import VERSION, Settings
 from app.core.db import create_db_engine, ping_db
-from app.core.errors import error_response
+from app.core.errors import ApiError, error_response
 from app.core.logging import RequestLoggingMiddleware
+from app.core.security.csrf import CsrfMiddleware
+from app.platform.auth.router import router as auth_router
+from app.platform.users.router import router as users_router
 
 
 class HealthResponse(BaseModel):
@@ -34,7 +37,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 engine.dispose()
 
     application = FastAPI(title="Thiên Tiến", version=VERSION, lifespan=lifespan)
+    application.state.config = config
+    application.add_middleware(CsrfMiddleware)
     application.add_middleware(RequestLoggingMiddleware)
+    application.include_router(auth_router)
+    application.include_router(users_router)
+
+    @application.exception_handler(ApiError)
+    async def api_error(_request: Request, exc: ApiError) -> Response:
+        return error_response(exc.status, exc.code, exc.message)
 
     @application.exception_handler(HTTPException)
     async def handle_http_error(_request: Request, exc: HTTPException) -> Response:

@@ -1,6 +1,12 @@
 repos:
   - repo: local
     hooks:
+      - id: gitleaks
+        name: Gitleaks
+        entry: bash infra/scripts/gitleaks.sh --pre-commit --staged
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: lint
         name: Kiểm tra định dạng, lint và kiểu dữ liệu
         entry: make lint
