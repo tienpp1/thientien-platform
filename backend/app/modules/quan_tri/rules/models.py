@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 type Kind = Literal["OLD", "NEW"]
 type Group = Literal["G1", "G2", "G3", "G4"]
@@ -20,6 +20,8 @@ GROUP_NAMES = {
 WARNING_NAMES = {
     "BUYER_CODE_NAME_MISMATCH": "Lệch tên thu mua Mã/Tên",
     "BUYER_UNKNOWN": "Chưa xác định người thu mua",
+    "YEAR_CODE_NAME_MISMATCH": "Lệch năm nhập Mã/Tên",
+    "INVALID_CODE_DATE": "Ngày trong mã không hợp lệ, dùng ngày trong tên",
     "FUTURE_YEAR": "Năm nhập lớn hơn năm hiện tại",
     "YEAR_FROM_LAST2": "Năm lấy từ 2 số cuối",
     "TEMP_CODE": "Mã tạm",
@@ -95,6 +97,9 @@ class RuleLine(Record):
     brand: str = ""
     source: Literal["PURCHASE", "02a", "02b", "STOCK", "PRODUCT"] = "STOCK"
     supplier: str = ""
+    gross_value: StrictInt | None = None
+    return_value: StrictInt | None = None
+    net_value: StrictInt | None = None
     is_active: bool = True
     discontinued: bool = False
     close_value: int = Field(default=0, strict=True)

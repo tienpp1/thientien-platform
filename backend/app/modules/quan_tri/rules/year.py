@@ -1,7 +1,7 @@
 """§6.5. Trả nhãn và ngày riêng, không biến năm ước tính thành ngày."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from .buyer import Buyer, Prefix
@@ -37,10 +37,8 @@ def parse_digits(digits: str, year: int, *, from_code: bool) -> Year:
     return Year(str(candidate), warnings=("YEAR_FROM_LAST2",), rule="R24")
 
 
-def extract(
-    row: RuleLine, branch: str, code: Prefix | None, name: Prefix | None, year: int
-) -> Year:
-    """R8, R37, R39. Mã trước tên. Không suy từ model hay số đo."""
+def _from_code(row: RuleLine, branch: str, code: Prefix | None, year: int) -> Year:
+    """R37, R39. Không suy từ model hay số đo."""
     if code:
         match = re.match(r"[0-9]{4,}", code.tail)
     elif branch in {"HN", "QN"}:
@@ -55,6 +53,10 @@ def extract(
     embedded = re.match(r"(?:CP|[A-Z]{2,3}-[A-Z]{1,2})([0-9]{6})(?![0-9])", clean(row.code).upper())
     if embedded:
         return parse_digits(embedded[1], year, from_code=True)
+    return Year()
+
+
+def _from_name(row: RuleLine, name: Prefix | None, year: int) -> Year:
     if name and (match := re.match(r"[0-9]{4,}", name.tail)):
         return parse_digits(match[0], year, from_code=False)
     # CP300626, HN-H300623, 110924. Loại chuỗi SP00 và kích thước.
@@ -64,6 +66,24 @@ def extract(
     if match and not match[0].strip().startswith("SP00"):
         return parse_digits(match[1], year, from_code=False)
     return Year()
+
+
+def extract(
+    row: RuleLine, branch: str, code: Prefix | None, name: Prefix | None, year: int
+) -> Year:
+    """§0.8, §6.5.1-5. Ưu tiên ngày rõ ràng trước khi suy năm từ hai số cuối."""
+    primary = _from_code(row, branch, code, year)
+    if primary.blocks:
+        return primary
+    secondary = _from_name(row, name, year)
+    if primary.label == UNKNOWN:
+        return secondary
+    if secondary.day:
+        if primary.day is None:
+            return replace(secondary, warnings=("INVALID_CODE_DATE",))
+        if primary.day.year != secondary.day.year:
+            return replace(primary, warnings=("YEAR_CODE_NAME_MISMATCH",))
+    return primary
 
 
 def resolve_year(

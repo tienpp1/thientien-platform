@@ -182,7 +182,7 @@ Nguồn: **"Bộ quy tắc cho công cụ báo cáo"** của khách (Rule Book, 
 
 Chuẩn hóa chuỗi trước khi so sánh: bỏ khoảng trắng thừa, so sánh không phân biệt hoa/thường; khi so khớp từ khóa dùng thêm bản **không dấu** (`đ→d`).
 
-### 6.2. Bảng tiền tố tên thu mua (cấu hình `buyer_prefix`, theo chi nhánh; **khớp tiền tố DÀI NHẤT trước**: HL trước H, TU trước T, HA trước H…)
+### 6.2. Bảng tiền tố tên thu mua (cấu hình `buyer_prefix`, theo chi nhánh; **khớp tiền tố DÀI NHẤT trước**: HL trước H, TU trước T (E016, C020), HA trước H…)
 | Chi nhánh | Tiền tố = Tên thu mua |
 |---|---|
 | Đà Nẵng | H=Hoàng · HL=Hùng · S=Sơn · P=Phúc · T=Trung · VT=Việt Tiến · G=Giang · L=Long · V=Vân · C=Phương · N=Na · K=Kho kiểm · HA=Hùng Anh · D=Duy IT · M=Mai (*cần xác nhận khi gặp → cảnh báo*) · TL=Thu Loan · VI=Vinh · TU=Tùng |
@@ -220,13 +220,13 @@ Chuỗi fallback: **Mã hàng → Tên hàng → (Mua: Tên nhà cung cấp) →
 - **Nhà cung cấp** (chỉ hàng mua): chỉ gán khi Tên NCC xác định được **một người thu mua hợp lệ** (vd NCC "Hoàng - Hàng Tỉnh" → Hoàng). Không lấy nhóm chung/NCC chung như "Chung cả công ty" làm tên (Rule 30, E015). HN: xác định người theo Mã → Tên → NCC **của chính dòng**, không gộp SKU trước (Rule 32).
 - **Nhóm hàng** là fallback cuối: nếu Nhóm hàng thể hiện rõ tên người (vd `Hải-HN` → Hải, `Thiệp-HN` → Thiệp, `Giang-HCM` → Giang) thì lấy (Rule 40, 45). Người có trong Nhóm hàng nhưng **không có trong bảng tiền tố**: giữ đúng tên, **không tự tạo tiền tố mới** (Rule 18, 19.0). Nhóm chung không phải tên người → không gán.
 - **Mã `dgd` (Đồ gia dụng):** sau toàn bộ chuỗi trên vẫn chưa có người → Tên thu mua = **`Đồ gia dụng`** (không phải Chưa xác định) (Rule 46, E022).
-- Chỉ ghi **`Chưa xác định`** khi đã thử hết chuỗi; dòng đó **vẫn nằm trong tổng** (E010, E016, E017).
+- Chỉ ghi **`Chưa xác định`** khi đã thử hết chuỗi; dòng đó **vẫn nằm trong tổng** (E010, E017, E018, E023).
 
 ### 6.5. Năm nhập (nhãn năm `import_year_label`)
 Giá trị hợp lệ: `"2018"…"<năm hiện tại>"`, `"2026 - Hàng mới"` (ngoại lệ DN), `"Hàng mới"` (mọi dòng Hàng mới trong TH tồn), `"Không xác định"`, `"Không còn KD"`. Hai nhãn `"2026"` và `"2026 - Hàng mới"` **không được gộp** (Rule 20, 23.0).
 1. Sau tiền tố người thu mua, chuỗi **DDMMYY** hợp lệ → `20YY` (vd `H190625…` → 2025). Lưu thêm **ngày nhập đầy đủ** `import_date` khi DDMMYY là ngày hợp lệ (dùng cho tuổi tồn, mục 9.2).
 2. Mã bắt đầu ngay bằng 6 số DDMMYY hợp lệ (HN, QN) → `20YY` (`310523ktb` → 2023) (Rule 39).
-3. Mã không cho năm → dò **Tên hàng** (`CP300626` → 2026; `110924` → 2024; `HN-H300623` → 2023) (Rule 8, 21.0, 37).
+3. Mã không cho ngày hợp lệ → dò **Tên hàng** (`CP300626` → 2026; `110924` → 2024; `HN-H300623` → 2023) (Rule 8, 21.0, 37). Theo §0.8 và ADR-018, nếu hai ngày hợp lệ khác năm, giữ ngày trong mã và cảnh báo `YEAR_CODE_NAME_MISMATCH`. Nếu ngày trong mã sai và có ngày hợp lệ trong tên, ưu tiên ngày trong tên trước bước 4 và cảnh báo `INVALID_CODE_DATE`. Quy tắc năm tương lai ở bước 5 vẫn chặn C019 khi tách từ mã.
 4. Chuỗi số sai/thiếu/dư ký tự nhưng nhận diện được → **2 số cuối** của chuỗi số làm năm nếu ≤ năm hiện tại (`C1808726` → 2026; `T8920` → 2020) (Rule 24, 25, 22.0).
 5. **Năm > năm hiện tại** → KHÔNG tự sửa, nhãn `Không xác định` + cảnh báo `FUTURE_YEAR` (mức BLOCK theo C019 nếu do tách mã) (Rule 6, 9, 4.0, E005).
 6. QN SP00 hàng cũ → `2024`. QN GHELE/BANLE/HANGHOA → `Không xác định`.
@@ -259,7 +259,7 @@ Trạng thái kỹ thuật **`PENDING` = CHỜ PHÂN LOẠI** (không phải nh�
 **C073 – Kiểm tra xung đột ngữ nghĩa (Rule 82):** sau phân nhóm, chạy kiểm tra độc lập giữa bản chất nhận diện từ Tên (từ điển: sofa/táp/kệ/bàn/ghế/giường → nội thất; tủ lạnh/tủ điện/máy tính/bàn mixer → thiết bị…) và nhóm cuối. Xung đột không thuộc ngoại lệ → đưa CHỜ PHÂN LOẠI + C073 BLOCK phần báo cáo phụ thuộc nhóm sản phẩm.
 
 ### 6.7. Cảnh báo (`warnings[]`, mã cố định, hiển thị tiếng Việt)
-`BUYER_CODE_NAME_MISMATCH` Lệch tên thu mua Mã/Tên · `BUYER_UNKNOWN` Chưa xác định người thu mua · `FUTURE_YEAR` Năm nhập lớn hơn năm hiện tại · `YEAR_FROM_LAST2` Năm lấy từ 2 số cuối · `TEMP_CODE` Mã tạm · `BRANCH_TRANSFER_PREFIX` Tiền tố chuyển chi nhánh · `PREFIX_NEEDS_CONFIRM` Tiền tố cần xác nhận (vd M=Mai) · `BUYER_NOT_IN_PREFIX_TABLE` Người ngoài bảng tiền tố · `PRICE_NOT_FOUND` Không tìm thấy mã trong DS sản phẩm · `COST_MISSING` Giá vốn 0/thiếu · `DUPLICATE_CODE_PRICE` Trùng mã khác giá · `PRODUCT_GROUP_PENDING` Chờ phân loại · `SEMANTIC_CONFLICT` (C073) · `HCM_RULE_UNCONFIRMED` · `INTERNAL_TRANSFER` Điều chuyển nội bộ · `NO_IMAGE` Chưa có ảnh.
+`BUYER_CODE_NAME_MISMATCH` Lệch tên thu mua Mã/Tên · `BUYER_UNKNOWN` Chưa xác định người thu mua · `YEAR_CODE_NAME_MISMATCH` Lệch năm nhập Mã/Tên · `INVALID_CODE_DATE` Ngày trong mã không hợp lệ, dùng ngày trong tên · `FUTURE_YEAR` Năm nhập lớn hơn năm hiện tại · `YEAR_FROM_LAST2` Năm lấy từ 2 số cuối · `TEMP_CODE` Mã tạm · `BRANCH_TRANSFER_PREFIX` Tiền tố chuyển chi nhánh · `PREFIX_NEEDS_CONFIRM` Tiền tố cần xác nhận (vd M=Mai) · `BUYER_NOT_IN_PREFIX_TABLE` Người ngoài bảng tiền tố · `PRICE_NOT_FOUND` Không tìm thấy mã trong DS sản phẩm · `COST_MISSING` Giá vốn 0/thiếu · `DUPLICATE_CODE_PRICE` Trùng mã khác giá · `PRODUCT_GROUP_PENDING` Chờ phân loại · `SEMANTIC_CONFLICT` (C073) · `HCM_RULE_UNCONFIRMED` · `INTERNAL_TRANSFER` Điều chuyển nội bộ · `NO_IMAGE` Chưa có ảnh.
 **Tra giá (Rule 28):** chỉ tra **đúng Mã hàng**; không thấy/giá 0/trùng mã khác giá → **giữ dòng** + cảnh báo; không lấy mã gần giống. Mọi dòng bán có giá trị ≠ 0 đều giữ (Rule 33).
 
 ---
@@ -407,7 +407,10 @@ Mỗi lần chạy (1 Ngày dữ liệu) ghi `check_result(run_id, code, level, 
 | W003 | Dữ liệu Kiot nào đó cũ hơn 24 giờ / đồng bộ lỗi | WARN (BLOCK nếu thiếu cả ngày) |
 | G001 | (giai đoạn kết nối thật) V1 từ API = V1 từ Excel cùng Ngày dữ liệu, từng Kiot × phân hệ | BLOCK khi đang chạy song song |
 
-**Ca lỗi hồi quy E001–E025** (mô tả gốc ở Rule Book sheet "Lỗi") → mỗi ca là một test trong `tests/golden/rule_cases.yaml` (đầu vào: kiot, nguồn, mã, tên, nhóm hàng, NCC, thương hiệu; kỳ vọng: cũ/mới, tên thu mua, nhãn năm, cảnh báo). Bổ sung các ví dụ trong Rule Book (`H190625`, `T8920`, `C1808726`, `A16018xv0`+`L050523`, `K260826`+`H260826`, `SP000009`+`VD160526`, `310523ktb`, `HN-H300623`, `CP300626`, `N-dnKSV02`, `112BHTEG`, `pk`, `TU…`, `dgd`, `GHELE`…). Ca tổng hợp (E017–E019, E023, E025) là test trên **bộ dữ liệu nhỏ dựng sẵn** kiểm subtotal.
+**Ca lỗi hồi quy E001–E025** (mô tả gốc ở Rule Book sheet "Lỗi") → mỗi ca là một test trong `tests/golden/rule_cases.yaml` (đầu vào: kiot, nguồn, mã, tên, nhóm hàng, NCC, thương hiệu; kỳ vọng: cũ/mới, tên thu mua, nhãn năm, cảnh báo). Bổ sung các ví dụ trong Rule Book (`H190625`, `T8920`, `C1808726`, `A16018xv0`+`L050523`, `K260826`+`H260826`, `SP000009`+`VD160526`, `310523ktb`, `HN-H300623`, `CP300626`, `N-dnKSV02`, `112BHTEG`, `pk`, `TU…`, `dgd`, `GHELE`…). Ca tổng hợp E007, E008, E016–E020, E023, E025 dùng **bộ dữ liệu nhỏ dựng sẵn**. E020 kiểm tra từng tổ hợp khóa kể cả khi tổng các chiều khớp. E006 và E011 kiểm tra C021 bằng metadata và kết quả đọc mô phỏng. Xem [bảng truy vết](docs/rule-coverage.md).
+
+**Hồi quy nội bộ** theo §0.8 và §6.5 gồm E026 (mã và tên khác năm) và E027 (ngày sai trong mã, ngày hợp lệ trong tên). Hai mã này do dự án bổ sung sau 25 lỗi gốc.
+
 **Quy trình khi gặp lỗi mới** (sheet "Quy trình TEST & SỬA LỖI"): phát hiện → ghi ca lỗi mới `E0xx` (mô tả, số tiền/dòng ảnh hưởng, quy tắc đúng) → viết test tái hiện (đỏ) → sửa **nguyên nhân gốc** (không vá theo mã/người/ngày) → chạy toàn bộ hồi quy → cập nhật file này + `docs/rulebook-changelog.md` → phát hành.
 
 ---
@@ -677,6 +680,7 @@ Chi tiết từng ngày và prompt cho từng mốc nằm trong tài liệu "K�
 | ADR-015 | 11/12/2026 | Làm bản demo dữ liệu ảo đầy đủ chức năng trước khi kết nối thật | Khách yêu cầu test trước; giảm rủi ro hiểu sai nghiệp vụ |
 | ADR-016 | 11/12/2026 | Quyết định mặc định cho 6 điểm mở (trả NCC, kiểm đếm, ảnh, nội bộ, màu/kế hoạch, tồn theo ngày) — mục 5.5, 7, 8.4, 10 | Khách không có thời gian trả lời; đều cấu hình được |
 | ADR-017 | 11/12/2026 | Mã tạm: năm nhập mặc định = năm hiện tại (cấu hình được) | Hai sheet Rule Book mâu thuẫn; chọn bản quy tắc chi tiết |
+| ADR-018 | 13/12/2026 | Ưu tiên ngày hợp lệ, cảnh báo chênh năm Mã/Tên, giữ C019 | §0.8 và §6.5, hồi quy nội bộ E026, E027 |
 
 ---
 

@@ -42,10 +42,10 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github
 - Bộ quy tắc thuần nhận cấu hình, ngày báo cáo, Kiot và dữ kiện dòng. Kết quả gồm cũ/mới, người và nguồn thu mua, nhãn năm, ngày nhập, nhóm, họ sản phẩm, dịch vụ, trạng thái bán, cảnh báo và dấu vết quy tắc. Tra giá bằng khóa Kiot và mã đã chuẩn hóa. Không lấy giá gần đúng. Giá trùng mâu thuẫn trả trống trường bị ảnh hưởng.
 - C013 dừng lô khi dữ kiện cũ/mới mâu thuẫn sau khi đã bổ sung trường thiếu từ danh mục. R32 xét NCC từng dòng. C019 chặn năm tương lai tách từ mã. C073 chuyển về CHỜ và chặn phần báo cáo phụ thuộc nhóm. M3 tiếp nhận tín hiệu để ghi kết quả kiểm tra.
 - Migration `0003` tạo `rule_config_version`, `product_group_rule` và `product_classification`. Seed cấu hình 1. Chỉ một phiên bản hoạt động. [Hướng dẫn sử dụng](../../backend/app/modules/quan_tri/rules/config/README.md).
-- Đã viết [golden](../../backend/tests/golden/rule_cases.yaml) trước logic. Lần đầu pytest báo thiếu mô-đun M2. SHA-256 trước và sau triển khai cùng là `8db431d99ac76d9d3b8089563e9d3f2fa04f1c308889884f443f13833c12e947`. Hai ca “Vật tư” ban đầu sai do trùng từ sau bỏ dấu. Đã sửa nhận diện và thêm hồi quy cho trường hợp chồng chéo, giữ nguyên kỳ vọng.
+- Đã viết [golden](../../backend/tests/golden/rule_cases.yaml) trước logic. Lần đầu pytest báo thiếu mô-đun M2. Ở lần triển khai đầu, SHA-256 trước và sau cùng là `8db431d99ac76d9d3b8089563e9d3f2fa04f1c308889884f443f13833c12e947`. Hai ca “Vật tư” ban đầu sai do trùng từ sau bỏ dấu. Đã sửa nhận diện và thêm hồi quy cho trường hợp chồng chéo, giữ nguyên kỳ vọng.
 - Khi đẩy nhánh, GitHub báo hai cảnh báo Dependabot trên `main` cùng thuộc `GHSA-g6cj-pr64-35w5` trong `backend/pyproject.toml` và `backend/uv.lock`. Đã nâng cùng thư viện `cryptography` từ 49.0.0 lên 50.0.2, yêu cầu từ 50.0.0 đến trước 51. Kiểm tra lại cảnh báo trên nhánh mặc định sau merge.
 
-### Bằng chứng M2
+### Bằng chứng M2 trước đối chiếu tại `3bf95e9`
 
 | Kiểm tra | Kết quả |
 |---|---|
@@ -58,12 +58,31 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github
 | `gh pr checks 4 --watch` | PASS [ba job trên ee41e4a](https://github.com/tienpp1/thientien-platform/actions/runs/49073990920). Kiểm tra [CI của commit mới nhất](https://github.com/tienpp1/thientien-platform/pull/4/checks) trước khi merge. |
 | Sau cập nhật `cryptography` | PASS `uv lock --check`, phiên bản cài 50.0.2, `make lint test` (363 pytest, gồm TOTP và chặn dùng lại mã, 6 Vitest), build frontend, Compose, Gitleaks, kiểm tra migration trên DB tạm và Playwright 6/6 trong 15,6 giây. |
 
+### M2 sau đối chiếu Rule Book trên PR #4 · 13/12/2026
+
+- Vẫn làm việc trên `feat/m2-rule-engine`. PR #4 mở và trỏ đến `3bf95e9` khi bắt đầu. Không tạo PR mới. Chưa bắt đầu M3.
+- [Bảng truy vết](../rule-coverage.md) và [nhật ký quy tắc](../rulebook-changelog.md) ghi 9 mã sai tình huống cùng E007 thiếu phạm vi. So sánh đa tập dữ kiện YAML với `git show 3bf95e9:backend/tests/golden/rule_cases.yaml`, bung từng tên và chỉ bỏ `id`, `ref`. Giữ nguyên **289/289** ca, thêm 21. Tổng 310 gồm 133 dòng, 156 tên, 6 bộ phân loại, 2 phép chia, 2 bộ metadata file, 11 bộ đối chiếu.
+- Viết kiểm thử trước logic. E026 và E027 thất bại trước sửa. Đã sửa hai tình huống năm nhập theo [ADR-018](../adr/ADR-018.md). Thêm quyết định C021, chọn tiền đúng cột, đối chiếu theo nhiều chiều, tính tổng doanh thu và tách nội bộ theo §7 bằng hàm thuần. Không đổi kiến trúc, cấu hình v1, migration, API hoặc giao diện.
+- E020 phát hiện 4/4 ô sai ở mỗi tập mua, tồn, NCC và bán khi tổng các chiều vẫn khớp. Các tổng lần lượt là 100, 81, 26 và 10. Thử thiếu, thừa, chuyển 1 đồng và ±1 đồng trên từng khóa. E023 phát hiện mất Đồ gia dụng ngay khi nhóm có tổng 0. E025 tổng nguồn 292, hoàn thành 107, chờ 55, dự kiến 162 sau khi loại nội bộ 130.
+
+| Lệnh kiểm tra sau đối chiếu | Kết quả trên Ubuntu WSL2 và PostgreSQL 16 Docker tạm, tách biệt |
+|---|---|
+| `make lint` | PASS Ruff, định dạng, mypy strict 82 tệp, ESLint, Prettier và TypeScript. |
+| `make test` | PASS 401 pytest (39,61 giây), gồm 315 kiểm thử trong thư mục golden, 10 tích hợp PostgreSQL, 9 phân quyền, 67 đơn vị. PASS 6 Vitest. Còn cảnh báo Starlette về TestClient dùng HTTPX. |
+| `cd backend && uv run --locked --offline pytest tests/golden -q` và chạy lại với `-v` | PASS 315 gồm 310 ca và 5 kiểm tra trình chạy. Đối chiếu danh sách ID pytest báo PASS với YAML, khớp 310/310, không trùng. |
+| `cd backend && uv run --locked --offline alembic -x test check` | PASS sau khi nâng từ DB trống, không phát hiện chênh lệch schema. |
+| `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` rồi `(cd frontend && pnpm build)` | PASS build Next.js. |
+| `make demo-accounts e2e` | PASS 6/6 tài khoản, đăng nhập và phân quyền hiện có, 30,9 giây. |
+| `docker compose -f infra/docker-compose.prod.yml config -q`, `bash infra/scripts/gitleaks.sh --log-opts=--all`, `git diff --check` | PASS cấu hình, không phát hiện bí mật trong lịch sử quét, không lỗi khoảng trắng. |
+| `gh pr checks 4 --watch` | [Theo dõi CI trên commit mới nhất của PR #4](https://github.com/tienpp1/thientien-platform/pull/4/checks). Chỉ bàn giao sau khi ba job thành công đúng commit. |
+
 ### Điểm cần đối chiếu và bước tiếp theo
 
 - ⚠️ TODO(verify) §6.2 và §25.1, 7–9. HCM dùng bảng Đà Nẵng sau khi bỏ HCM, có xét thương hiệu và bật cảnh báo. M ở Đà Nẵng tạm là Mai. Nhãn năm hàng mới trong nguồn cũ dùng năm báo cáo. Mã tạm dùng năm báo cáo, có chế độ không xác định. Mã thiếu trong danh mục đang kinh doanh và còn giá trị tồn mặc định là Không còn KD.
-- ⚠️ TODO(verify) Thiếu sheet “Lỗi” trong repo. E006, E008, E011, E020 dùng liên hệ tạm với ví dụ của §6. Các tập tổng hợp theo §14 cần đối chiếu chi tiết gốc. Xem [bảng đối chiếu](../rulebook-changelog.md). Chưa nghiệm thu theo dữ liệu khách hàng.
+- ⚠️ TODO(verify) §7, §25.6 và ADR-018. Mặc định loại nhập nội bộ khỏi Thu mua. Xác nhận cách ưu tiên ngày nhập khi mã và tên mâu thuẫn.
+- M3 còn đối chiếu nguồn với V1, ánh xạ ảnh và đối tác nội bộ, ghi kết quả, chặn phát hành và giữ bản hợp lệ trước. M4 kiểm tra V1 với báo cáo CEO, giao diện, PDF và Excel. Giai đoạn B kiểm thử đọc workbook thật và quy tắc header, file tạm và file hỏng.
 - Chưa có pipeline, V1, giao diện quản lý quy tắc hay báo cáo. Chưa xác nhận checklist cuối giai đoạn. Không có thay đổi giao diện tại M2.
-- Khi nhận “tiếp tục”, đọc lại AGENTS.md và tài liệu này, kiểm tra Git, PR, CI. Chỉ sau khi PR M2 đã merge, kiểm tra cây làm việc sạch, chạy `git checkout main`, `git pull --ff-only` rồi tạo `feat/m3-demo-data`. M3 dùng §5.2, §7, §14, §15, §18 để triển khai SourceBundle, dữ liệu ảo 01/10–10/12/2026, V1, kiểm tra lệch 1 đồng và bảo toàn báo cáo đã phát hành. Mỗi mốc một PR chính thức và chờ chủ repo merge.
+- Khi nhận “tiếp tục”, đọc lại AGENTS.md và tài liệu này, kiểm tra Git, PR, CI. Đang dừng tại M2 theo yêu cầu của chủ repo. Chỉ khi được yêu cầu chuyển sang M3 và PR M2 đã merge, kiểm tra cây làm việc sạch, chạy `git checkout main`, `git pull --ff-only` rồi tạo `feat/m3-demo-data`. M3 dùng §5.2, §7, §14, §15, §18 để triển khai SourceBundle, dữ liệu ảo 01/10–10/12/2026, V1, kiểm tra lệch 1 đồng và bảo toàn báo cáo đã phát hành. Mỗi mốc một PR chính thức và chờ chủ repo merge.
 
 ### Quy trình sau khi khôi phục phiên
 
