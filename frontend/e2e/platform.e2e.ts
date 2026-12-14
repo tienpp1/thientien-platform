@@ -40,7 +40,9 @@ for (const account of [
       page.getByRole("heading", { name: "Tổng quan" }),
     ).toBeVisible();
     await expect(page.getByText(account, { exact: true })).toBeVisible();
-    const menu = page.getByRole("navigation").getByRole("link");
+    const menu = page
+      .getByRole("navigation", { name: "Điều hướng" })
+      .getByRole("link");
     const allowed = ["admin.demo", "ceo.demo", "qlcn.danang.demo"].includes(
       account,
     );

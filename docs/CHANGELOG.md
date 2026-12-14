@@ -1,6 +1,13 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M4.1
+## Chưa phát hành · M4.2
+
+- Hoàn thiện Dashboard CEO sau M4.1. Đánh dấu mục đang xem khi cuộn, thêm phím điều hướng và nút cuộn hai chiều riêng cho mục và bảng. Giữ bộ lọc khi đang tải và bỏ qua phản hồi cũ.
+- Phân biệt kế hoạch trống, bằng 0, thiếu thành phần và thực hiện bằng 0. Giữ màu §8.4, làm rõ tiến độ ngày, doanh thu hoàn thành và dự kiến.
+- Đồng bộ tên bảng trên web, bản in và tệp xuất. Nêu phạm vi W001/C073, số tồn hợp lệ, nhãn năm ở Đà Nẵng, dòng con và tồn âm. Giữ nguyên số tiền, dữ liệu mẫu, lịch sử, quyền, schema và cổng phát hành.
+- Thêm đối chiếu đầu ra, kiểm thử biên, trình duyệt và số đo. [Xem bằng chứng và giới hạn](m4-2-nghiem-thu.md).
+
+## M4.1 · PR #7
 
 - Cảnh báo có tóm tắt và chi tiết theo quyền. Làm rõ W001, C073, bản bị chặn và bản đang xem. So sánh tổng giao cho nhân viên với kế hoạch của chi nhánh theo §10.
 - Bổ sung chênh lệch theo Ngày dữ liệu, chú thích tiến độ, nhãn phân cấp tồn kho và nút cuộn trong bảng. Thu gọn thanh tài khoản và thao tác xuất trên điện thoại.

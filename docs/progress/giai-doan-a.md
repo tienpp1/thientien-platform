@@ -256,9 +256,18 @@ Bằng chứng cục bộ trong `data/m4/resume/`, ảnh trong `data/m4/screens/
 - Đã đọc lại PDF 24 trang, Excel 9 trang tính, bản in 22 trang. 7 chỉ tiêu khớp. P90 của 30 lượt mở Dashboard là 1.440 ms, đổi ngày 1.395 ms. Xem [phân tích trước và sau](../reports-ceo.md#m41--hiệu-năng-ngày-15122026). Có 23 ảnh trong `data/m4/refinement/screens/`.
 - ⚠️ TODO(verify) §25.5, §25.6, §25.10 giữ theo M4. Lưới kế hoạch và xác nhận phân loại thuộc M5, chưa triển khai.
 
+## M4.2 · Hoàn thiện Dashboard và báo cáo CEO trước M5
+
+[PR #7](https://github.com/tienpp1/thientien-platform/pull/7) đã merge vào main tại `2ba6440`, cây mã trùng `e97a9be`. Mốc bổ sung M4.2 dùng nhánh `fix/m4-2-ceo-dashboard-polish`. Xem [PR của nhánh](https://github.com/tienpp1/thientien-platform/pulls?q=head%3Afix%2Fm4-2-ceo-dashboard-polish) và [ma trận nghiệm thu, số liệu, ảnh và giới hạn](../m4-2-nghiem-thu.md).
+
+- Làm rõ kế hoạch trống, bằng 0 và kế hoạch từng phần. Giữ màu của cả hai tỷ lệ theo §8.4, nhấn tiến độ ngày. Điều hướng bám theo nội dung, hỗ trợ vuốt và bàn phím. Bảng nhóm giải thích nguyên nhân chặn trong phạm vi quyền. Thống nhất thuật ngữ, chú thích tồn âm và nhãn năm, phân cấp dòng tổng và chi tiết.
+- Không sửa dữ liệu giả lập, Rule Engine, V1, cổng kiểm tra, bản đã phát hành, quyền, công thức hay schema. Đối chiếu 71 ngày × 5 phạm vi với M4.1, API và trình duyệt, đủ 57.283 dòng và 544.672 ô. Kiểm tra riêng W001 trên bộ chuẩn và 4 nhóm trên DB cách ly, bản nháp lệch 1 đ không thay thế bản hợp lệ.
+- Cục bộ đạt `make lint test` với 479 pytest, 19 Vitest, hợp đồng API, Alembic, Compose, Gitleaks và bản dựng production. Playwright qua 10 kịch bản chuẩn và 2 phân nhóm. Có 44 ảnh mới trong `data/m4/refinement-v2/screens/`, giữ SHA-256 của 37 ảnh trước. P90 mở Dashboard 896 ms, đổi ngày 641 ms trên WSL2.
+- Các phần liên quan trong AGENTS.md là §0, §6–8, §10, §13–14, §18, §23 và §25. Giữ mặc định chờ xác nhận của anh Huỳnh. M5–M8 chưa bắt đầu.
+
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M4.1 đã merge và có yêu cầu tiếp tục mới làm M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M4.2 đã merge và có yêu cầu tiếp tục mới làm M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.

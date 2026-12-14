@@ -227,7 +227,10 @@ def report(
                 )
                 group_reasons.append(row.code + " · " + reason + ".")
                 action = "Rà soát nhóm theo tên và quy tắc phân loại." if can_manage else ask
-                impact = "Tạm dừng bảng tồn theo nhóm. Tổng tồn, năm và người thu mua vẫn xem được."
+                impact = (
+                    "Chỉ chặn bảng nhóm. Tổng tồn kho, tồn theo năm nhập và theo người thu mua "
+                    "vẫn xem được ở các ngày có bản chụp hợp lệ."
+                )
             else:
                 reason = WARN[row.code].rstrip(".")
                 action = "Kiểm tra nguồn trước khi chạy lại." if publisher(ctx) else ask
@@ -238,7 +241,10 @@ def report(
                 )
             issues.append(Issue(code=row.code, summary=reason, impact=impact, action=action))
     if day in unavailable and group_reasons:
-        tables[-1].note = " ".join(group_reasons) + " Tổng tồn vẫn được tính đầy đủ."
+        tables[-1].note = " ".join(group_reasons) + (
+            " Chỉ chặn bảng nhóm. Xem tổng tồn kho, tồn theo năm nhập và theo người thu mua "
+            "ở các ngày có bản chụp hợp lệ."
+        )
 
     if day not in daily:
         warnings.append("Không có bản chụp tồn ngày đã chọn.")
@@ -251,7 +257,7 @@ def report(
             )
         )
     if not plans and "plan" in sections:
-        warnings.append("Không có kế hoạch trong phạm vi này.")
+        warnings.append("Chưa có kế hoạch tháng trong phạm vi này.")
         issues.append(
             Issue(
                 code="§10",
@@ -268,7 +274,8 @@ def report(
             Issue(
                 code="§10",
                 summary=f"Kế hoạch nhân viên chưa khớp tại {len(affected)} chi nhánh",
-                impact="KPI theo chi nhánh. Bán gồm cũ và mới, thu mua cá nhân chỉ so hàng cũ.",
+                impact="KPI theo kế hoạch chi nhánh. Chênh lệch bằng tổng phân bổ nhân viên "
+                "trừ kế hoạch chi nhánh. Bán gồm cũ và mới, thu mua cá nhân chỉ so hàng cũ.",
                 action="Đối chiếu phân bổ với kế hoạch chi nhánh."
                 if can_plan
                 else "Trao đổi với người phụ trách kế hoạch.",

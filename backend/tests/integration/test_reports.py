@@ -55,7 +55,7 @@ def test_not_double_count_and_history(platform_db: Platform) -> None:
     assert "W001" in r.warnings[0]
     assert "C073" not in r.tables[-1].note and "W001" in r.tables[-1].note
     for table, caption in zip(
-        r.tables[5:7], ("Nhãn năm · Hàng mới", "Không tách người thu mua"), strict=True
+        r.tables[5:7], ("Chi tiết hàng mới", "Không chia theo người"), strict=True
     ):
         assert any(
             row.label == "Hàng mới" and row.level == 2 and not row.caption for row in table.rows

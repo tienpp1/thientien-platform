@@ -1,3 +1,4 @@
+import { paper } from "./paper";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Schema } from "../src/lib/api";
@@ -12,8 +13,9 @@ if (process.env.M41_GROUP === "1") {
       "Bản hợp lệ có đủ bốn nhóm sau BLOCK · " + account,
       async ({ page }) => {
         test.setTimeout(90000);
-        const path = "../data/m4/refinement/";
-        mkdirSync(path + "screens", { recursive: true });
+        const path = "../data/m4/refinement-v2/exports/";
+        mkdirSync(path, { recursive: true });
+        mkdirSync(path + "../screens", { recursive: true });
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.name));
         page.on("console", (m) => {
@@ -39,7 +41,9 @@ if (process.env.M41_GROUP === "1") {
         const load = page.waitForResponse((r) =>
           r.url().endsWith("/api/reports/ceo"),
         );
-        await page.getByRole("link", { name: "Báo cáo CEO" }).click();
+        await page
+          .getByRole("link", { name: "Báo cáo CEO", exact: true })
+          .click();
         const report: Schema["Report"] = await (await load).json();
         await expect(page.locator(".blocked")).toContainText(
           "Báo cáo mới chưa thể phát hành",
@@ -48,8 +52,16 @@ if (process.env.M41_GROUP === "1") {
         await expect(page.locator(".blocked")).toContainText(
           /BLOCK.*C015.*C022/,
         );
-        if (file === "group-ready")
-          await page.screenshot({ path: path + "screens/blocked.png" });
+        await expect(page.locator(".track b, .legend .target")).toHaveCount(0);
+        await expect(page.locator(".delta").first()).toContainText(
+          "Chưa có kế hoạch",
+        );
+        if (file === "group-ready") {
+          await page.screenshot({ path: path + "../screens/blocked.png" });
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.screenshot({ path: path + "../screens/blocked-390.png" });
+          await page.setViewportSize({ width: 1440, height: 900 });
+        }
         await page.getByText("Xem nguyên nhân").click();
         const table = report.tables.find((t) => t.key === "group")!;
         expect(table.rows.length).toBeGreaterThan(0);
@@ -68,7 +80,7 @@ if (process.env.M41_GROUP === "1") {
         );
         writeFileSync(path + file + "-ui.json", JSON.stringify(ui));
         writeFileSync(path + file + ".json", JSON.stringify(report));
-        await page.screenshot({ path: path + "screens/" + file + ".png" });
+        await page.screenshot({ path: path + "../screens/" + file + ".png" });
         for (const [name, kind] of [
           ["Xuất PDF", "pdf"],
           ["Xuất Excel", "xlsx"],
@@ -77,6 +89,7 @@ if (process.env.M41_GROUP === "1") {
           await page.getByRole("button", { name }).click();
           await (await wait).saveAs(path + file + "." + kind);
         }
+        await paper(page, path + file + "-print.pdf");
         expect(errors).toEqual([]);
       },
     );

@@ -19,7 +19,7 @@ function summary(input: number[]) {
 if (process.env.MEASURE_REPORT === "1") {
   test("Đo báo cáo trên bản production", async ({ page }) => {
     test.setTimeout(1200000);
-    const path = "../data/m4/refinement/";
+    const path = "../data/m4/refinement-v2/benchmarks/";
     mkdirSync(path, { recursive: true });
     const password = process.env.DEMO_PASSWORD;
     if (!password) throw Error("Cần cấu hình demo");
@@ -34,11 +34,29 @@ if (process.env.MEASURE_REPORT === "1") {
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
     await page.waitForURL("**/tong-quan");
+    // Đợi phiên và thông báo tải xong trước lần điều hướng đầu tiên.
+    await expect(page.getByText(/Đã phát hành ngày dữ liệu/)).toBeVisible();
+    let requests = 0;
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.name));
+    page.on("request", (r) => {
+      if (r.url().includes("/api/reports/ceo")) requests++;
+    });
+    page.on("requestfailed", (r) => {
+      if (r.url().includes("/api/")) errors.push(new URL(r.url()).pathname);
+    });
+    page.on("response", (r) => {
+      if (r.status() >= 400) errors.push(String(r.status()));
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const memory = [];
     const samples: Record<
       string,
       { api: number[]; screen: number[]; before: number[]; after: number[] }
     > = {};
     async function measure(name: string, act: () => Promise<unknown>) {
+      const previous = requests;
       const request = page.waitForResponse(
         (r) => r.url().includes("/api/reports/ceo") && r.status() === 200,
       );
@@ -70,6 +88,7 @@ if (process.env.MEASURE_REPORT === "1") {
       );
       result.api.push(timing.responseEnd);
       result.screen.push(elapsed);
+      expect(requests - previous).toBe(1);
     }
     for (let i = 0; i < 30; i++) {
       await measure("open", () =>
@@ -87,6 +106,18 @@ if (process.env.MEASURE_REPORT === "1") {
           .getByRole("combobox", { name: "Ngày dữ liệu" })
           .selectOption("2026-11-30"),
       );
+      const { metrics } = await cdp.send("Performance.getMetrics");
+      memory.push({
+        round: i + 1,
+        dom: await page.locator("*").count(),
+        ...Object.fromEntries(
+          metrics
+            .filter((m) =>
+              ["JSHeapUsedSize", "Nodes", "JSEventListeners"].includes(m.name),
+            )
+            .map((m) => [m.name, m.value]),
+        ),
+      });
       writeFileSync(path + "raw.json", JSON.stringify(samples));
     }
     const ref = await page.request.get("/api/reports/ceo");
@@ -120,10 +151,23 @@ if (process.env.MEASURE_REPORT === "1") {
     const stats = Object.fromEntries(
       Object.entries(samples).map(([key, s]) => [
         key,
-        { api: summary(s.api), screen: summary(s.screen) },
+        {
+          api: summary(s.api),
+          screen: summary(s.screen),
+          before: summary(s.before),
+          after: summary(s.after),
+        },
       ]),
     );
     writeFileSync(path + "metrics.json", JSON.stringify(stats, null, 2));
+    writeFileSync(
+      path + "diagnostics.json",
+      JSON.stringify({ requests, errors, memory }, null, 2),
+    );
+    expect(errors).toEqual([]);
+    expect(requests).toBe(210);
+    for (const kind of Object.values(exports))
+      expect(summary(kind).p90).toBeLessThan(3000);
     for (const row of Object.values(stats))
       expect(Math.max(row.api.p90, row.screen.p90)).toBeLessThanOrEqual(3000);
   });

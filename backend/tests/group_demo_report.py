@@ -18,7 +18,7 @@ from app.modules.quan_tri.reports.models import Report
 from app.modules.quan_tri.rules.models import GROUP_NAMES
 from app.modules.quan_tri.sources.demo import END, DemoSource
 
-ROOT = Path(__file__).resolve().parents[2] / "data/m4/refinement"
+ROOT = Path(__file__).resolve().parents[2] / "data/m4/refinement-v2/exports"
 
 
 def prepare(db: Session, cfg: Settings) -> None:
@@ -69,7 +69,11 @@ def verify(db: Session, key: str) -> None:
     sheet = load_workbook(prefix.with_suffix(".xlsx")).worksheets[-1]
     cells = list(sheet.values)[-len(rows) :]
     pages = PdfReader(prefix.with_suffix(".pdf")).pages
-    pdf = " ".join(p.extract_text() for p in pages if "Tồn theo nhóm sản phẩm" in p.extract_text())
+    pdf = " ".join(p.extract_text() for p in pages if data.tables[-1].title in p.extract_text())
+    paper = PdfReader(ROOT / (key + "-print.pdf"))
+    printed = " ".join(" ".join(p.extract_text() for p in paper.pages).split())
+    assert "Báo cáo mới chưa thể phát hành" in printed and "Chưa có kế hoạch" in printed
+    assert data.tables[-1].title in printed
     ui = json.loads((ROOT / (key + "-ui.json")).read_text())
     assert len(ui) == len(rows)
     seen = set()
@@ -95,11 +99,12 @@ def verify(db: Session, key: str) -> None:
         money = f"{row.values[0]:,}".replace(",", ".")
         assert ui[i] == [row.label, money + " đ"]
         assert cells[i][:2] == (row.label, row.values[0])
+        assert money in printed and row.label in printed
         assert money in pdf and row.label in " ".join(pdf.split())
     assert len(seen) == len(branch_names) * 2 * 4
     if key == "group-dn":
         for n in ("Hà Nội", "Quy Nhơn", "Hồ Chí Minh", "Tổng công ty"):
-            assert n not in pdf and n not in str(cells)
+            assert n not in pdf and n not in str(cells) and n not in printed
     print(key, "PASS", len(rows), "rows", rows[0].values[0])
 
 

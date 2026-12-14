@@ -38,3 +38,12 @@ export function valueText(
     (n < 0 ? "-" : "") + digits.slice(0, -2) + (tail ? "," + tail : "") + "%"
   );
 }
+
+// Tôn trọng màu do máy chủ xác định trước khi làm tròn tỷ lệ.
+export function paceLabel(m: Schema["Metric"], missing = "Chưa có kế hoạch") {
+  if (m.plan === null) return missing;
+  if (m.pace === null || m.variance === null) return "Kế hoạch bằng 0";
+  if (m.variance.startsWith("-"))
+    return m.pace_tone === "red" ? "Chậm tiến độ" : "Đang bám sát tiến độ";
+  return rounded(m.variance, 8) === BigInt(0) ? "Đúng tiến độ" : "Vượt tiến độ";
+}
