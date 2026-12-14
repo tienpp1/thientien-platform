@@ -9,10 +9,33 @@ from pypdf import PdfReader
 
 from app.modules.quan_tri.reports.models import Report
 
-ROOT = Path(__file__).resolve().parents[2] / "data" / "m4"
+ROOT = Path(__file__).resolve().parents[2] / "data" / "m4" / "refinement"
+
+
+def verify_allocations() -> None:
+    for key in ("report", "2026-10-01", "2026-11-30", "filtered"):
+        api_file = "api" if key == "report" else key
+        report = Report.model_validate_json((ROOT / (api_file + ".json")).read_text())
+        book = load_workbook(ROOT / (key + ".xlsx"), read_only=True)
+        sheet = " ".join(str(r[0]) for r in book.worksheets[0].values)
+        pdf = " ".join(PdfReader(ROOT / (key + ".pdf")).pages[0].extract_text().split())
+        for text in (sheet, pdf):
+            assert f"Báo cáo tháng {report.data_date:%m/%Y}" in text
+            if not report.allocations:
+                assert "Không có kế hoạch" in text and "Chênh " not in text
+            for a in report.allocations:
+                if not a.difference:
+                    continue
+                label = "Bán hàng" if a.segment == "SALE" else "Mua hàng cũ"
+                assert (
+                    f"{a.branch} · {label} · Chi nhánh {a.target:,} · Nhân viên {a.assigned:,}"
+                    f" · Chênh {a.difference:,} đ"
+                ).replace(",", ".") in text, (key, a.branch, a.segment)
+        print(key, len(report.allocations), "allocations PASS")
 
 
 def verify() -> None:
+    verify_allocations()
     api = Report.model_validate_json((ROOT / "api.json").read_text())
     grid = json.loads((ROOT / "ui.json").read_text())
     book = load_workbook(ROOT / "report.xlsx")
@@ -37,7 +60,7 @@ def verify() -> None:
             continue
         cells = list(sheet.values)[-len(table.rows) :]
         for result, line in zip(cells, table.rows, strict=True):
-            assert result[0] == line.label
+            assert result[0] == (line.caption or line.label)
             assert all(x is None for x in result[1 + len(table.columns) :])
             for value, col, x in zip(
                 line.values, table.columns, result[1 : 1 + len(table.columns)], strict=True

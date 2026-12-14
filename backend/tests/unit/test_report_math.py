@@ -96,3 +96,35 @@ def test_branch_plan_differs_from_staff_allocation() -> None:
     assert not plan_warnings(plans, {"B": "Miền Nam"})
     alerts = plan_warnings(plans, {"A": "Miền Bắc"})
     assert len(alerts) == 1 and "bán" in alerts[0] and "mua cũ" in alerts[0]
+
+
+def test_gap_vs_exact_daily_target() -> None:
+    day = date(2026, 12, 10)
+    for actual, expected in [(10887256770, "-2.215.392.449"), (11455912670, "-1.646.736.549")]:
+        value = metric(day, actual, 40618212579, LIMITS)
+        assert display(value.variance, "vnd") == expected
+    assert metric(day, 3, None, LIMITS).variance is None
+    assert metric(day, 45, 124, LIMITS).variance == 5
+    assert metric(day, 40, 124, LIMITS).variance == 0
+
+
+def test_allocations_preserve_monthly_scope_and_sign() -> None:
+    from app.modules.quan_tri.reports.ceo import allocations
+
+    rows = allocations(
+        {
+            ("A", "BRANCH", "BUY_NEW", ""): 555,
+            ("A", "BRANCH", "BUY_OLD", ""): 60,
+            ("A", "BUYER", "BUY", "Hà"): 59,
+            ("A", "BRANCH", "SALE_NEW", ""): 70,
+            ("A", "BRANCH", "SALE_OLD", ""): 30,
+            ("A", "SELLER", "SALE", "Bình"): 101,
+            ("B", "SELLER", "SALE", "Trà"): 999,
+            ("B", "BRANCH", "SALE_OLD", ""): 10,
+        },
+        {"A": "Một", "B": "Hai"},
+    )
+    assert [(r.branch, r.segment, r.target, r.assigned, r.difference) for r in rows] == [
+        ("Một", "SALE", Decimal(100), Decimal(101), Decimal(1)),
+        ("Một", "BUY", Decimal(60), Decimal(59), Decimal(-1)),
+    ]

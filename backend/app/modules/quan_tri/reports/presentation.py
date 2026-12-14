@@ -9,7 +9,7 @@ FILLS = ["D6E8FD", "E2F2F2", "F0F5FA", "FFFFFF"]
 
 def heading(r: Report) -> list[str]:
     return [
-        f"Báo cáo tháng {r.data_date:%Y-%m} · Lũy kế đến {r.data_date:%d/%m/%Y}",
+        f"Báo cáo tháng {r.data_date:%m/%Y} · Lũy kế đến {r.data_date:%d/%m/%Y}",
         f"{r.scope}  |  Ngày báo cáo {r.report_date:%d/%m/%Y}  |  Bản #{r.run_id} · Đã phát hành",
         ("DỮ LIỆU GIẢ LẬP  |  " if r.demo else "")
         + f"Thời gian {r.data_date.day}/{r.days} · {display(r.elapsed, 'ratio')}"
@@ -50,5 +50,12 @@ def notes(r: Report) -> list[str]:
     return [
         "Nguồn · " + ", ".join(r.sources),
         *r.warnings,
+        *[
+            f"{a.branch} · {'Bán hàng' if a.segment == 'SALE' else 'Mua hàng cũ'}"
+            f" · Chi nhánh {display(a.target, 'vnd')} · Nhân viên {display(a.assigned, 'vnd')}"
+            f" · Chênh {display(a.difference, 'vnd')} đ"
+            for a in r.allocations
+            if a.difference
+        ],
         *["BLOCK · " + b + " · Giữ bản hợp lệ." for b in r.blocked],
     ]

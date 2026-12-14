@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { api, message, type Schema } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { Icon } from "@/components/icon";
+import { Alerts } from "./alerts";
 import { Charts } from "./charts";
 import { Section } from "./tables";
 
@@ -11,10 +12,10 @@ const buttons = { print: "In", pdf: "Xuất PDF", xlsx: "Xuất Excel" };
 const links = {
   detail: "I. Mua bán",
   purchase: "II. Thu mua",
-  sales: "III. Sales",
+  sales: "III. Bán hàng",
   year: "IV. Tồn kho",
-  buyer: "Theo người",
-  group: "Theo nhóm",
+  buyer: "Theo người thu mua",
+  group: "Theo nhóm sản phẩm",
 };
 const icons = { print: "print", pdf: "file", xlsx: "sheet" } as const;
 type Query = { day?: string; branch?: string };
@@ -139,6 +140,24 @@ export default function Dashboard() {
       </div>
     );
   const date = data.data_date;
+  const actions = (
+    <>
+      {(Object.keys(buttons) as (keyof typeof buttons)[]).map((k) => (
+        <button
+          key={k}
+          disabled={busy}
+          onClick={(event) => {
+            event.currentTarget.closest("details")?.removeAttribute("open");
+            void output(k);
+          }}
+          className={k === "xlsx" ? "button" : "secondary"}
+        >
+          <Icon name={icons[k]} size={16} />
+          {buttons[k]}
+        </button>
+      ))}
+    </>
+  );
   return (
     <article
       className={printing ? "printing" : ""}
@@ -148,7 +167,7 @@ export default function Dashboard() {
       <div className="title-line">
         <div>
           <h1>
-            Báo cáo tháng {date.slice(0, 7)}{" "}
+            Báo cáo tháng {formatDate(date).slice(3)}{" "}
             <span>· Lũy kế đến {formatDate(date)}</span>
           </h1>
           <p>
@@ -197,42 +216,25 @@ export default function Dashboard() {
           <Icon name="check" size={15} />
           Đã phát hành #{data.run_id}
         </span>
-        <span>Đồng bộ {data.synced_at}</span>
-        <details>
-          <summary>Nguồn và cảnh báo ({data.warnings.length})</summary>
-          <p>{data.sources.join(" · ")}</p>
-          {data.warnings.map((w) => (
-            <p key={w}>{w}</p>
-          ))}
+        <details className="sources">
+          <summary>
+            Nguồn <span>· Đồng bộ {data.synced_at}</span>
+          </summary>
+          <p>
+            {data.sources.join(" · ")} · Đồng bộ {data.synced_at}
+          </p>
         </details>
         {data.can_export && (
-          <div className="outputs">
-            {(Object.keys(buttons) as (keyof typeof buttons)[]).map((k) => (
-              <button
-                key={k}
-                disabled={busy}
-                onClick={() => output(k)}
-                className={k === "xlsx" ? "button" : "secondary"}
-              >
-                <Icon name={icons[k]} size={16} />
-                {buttons[k]}
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="outputs">{actions}</div>
+            <details className="mobile-menu">
+              <summary>Xuất báo cáo</summary>
+              <div>{actions}</div>
+            </details>
+          </>
         )}
       </div>
-      {data.blocked.map((b) => (
-        <div className="notice blocked" role="alert" key={b}>
-          BLOCK · {b}. Không phát hành lần xử lý lỗi. Đang xem bản hợp lệ #
-          {data.run_id}.
-        </div>
-      ))}
-      {data.warnings.length > 0 && (
-        <div className="notice">
-          <Icon name="info" size={16} />
-          <span>{data.warnings.join(" ")}</span>
-        </div>
-      )}
+      <Alerts data={data} printing={printing} />
       {busy && <p role="status">Đang xử lý…</p>}
       {notice && <p role="status">{notice}</p>}
       <Charts data={data} />

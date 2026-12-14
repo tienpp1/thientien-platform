@@ -110,7 +110,7 @@ def render(report: Report) -> bytes:
                 ):
                     size -= 1
                     pdf.set_font("Roboto", style, size)
-                label = wrapped(pdf, row.label, widths[0] - indent - 2)
+                label = wrapped(pdf, row.caption or row.label, widths[0] - indent - 2)
                 height = max(6, 2 + len(label) * 3.2)
                 if pdf.y + height > pdf.h - 10:
                     page(table, indices, wide)

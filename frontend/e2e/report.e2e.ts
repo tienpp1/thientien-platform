@@ -4,14 +4,14 @@ import { parseEnv } from "node:util";
 import { valueText } from "../src/lib/report";
 import type { Schema } from "../src/lib/api";
 
-const path = "../data/m4/screens";
+const path = "../data/m4/refinement/screens";
 const file = "../infra/.env";
 const password =
   process.env.DEMO_PASSWORD ||
   (existsSync(file) ? parseEnv(readFileSync(file, "utf8")).DEMO_PASSWORD : "");
 if (!password) throw Error("Cần cấu hình demo.");
 test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(480000);
   mkdirSync(path, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.name));
@@ -46,6 +46,46 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   const article = page.locator("[data-run]");
   await expect(article).toBeVisible({ timeout: 20000 });
   await expect(article).toContainText("W001");
+  await expect(page.locator("#group")).toContainText("W001");
+  await expect(page.locator("#group")).not.toContainText("C073");
+  const issues = page.locator(".issues summary");
+  await expect(issues).toContainText("Có " + data.issues.length + " vấn đề");
+  await expect(page.locator(".delta").first()).toContainText("2.215.392.449 đ");
+  await expect(page.locator(".delta").nth(1)).toContainText("1.646.736.549 đ");
+  await expect(page.locator(".track .forecast").first()).toHaveCSS(
+    "position",
+    "absolute",
+  );
+  expect(
+    await page
+      .locator(".track .forecast")
+      .first()
+      .evaluate((e) => e.clientWidth),
+  ).toBeGreaterThan(5);
+  async function checkPlans(report: Schema["Report"]) {
+    await issues.click();
+    const assigned = report.allocations.filter((a) => a.difference !== "0");
+    const visible = page.locator(".allocation");
+    await expect(visible).toHaveCount(assigned.length);
+    expect(
+      await visible.evaluateAll((rows) =>
+        rows.map((r) =>
+          Array.from(r.querySelectorAll("b"), (b) => b.textContent),
+        ),
+      ),
+    ).toEqual(
+      assigned.map((a) => [
+        a.branch + " · " + (a.segment === "SALE" ? "Bán hàng" : "Mua hàng cũ"),
+        valueText(a.target),
+        valueText(a.assigned),
+        (a.difference.startsWith("-") ? "" : "+") + valueText(a.difference),
+      ]),
+    );
+    if (report.data_date === data.data_date)
+      await page.screenshot({ path: path + "/warnings.png" });
+    await issues.click();
+  }
+  await checkPlans(data);
   if (process.env.M4_DISPOSABLE === "1") {
     await expect(page.locator(".notice.blocked")).toContainText(
       /BLOCK.*C015.*C022/,
@@ -70,13 +110,13 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
       .filter((t) => t.rows.length > 0)
       .map((t) =>
         t.rows.map((row) => [
-          row.label,
+          row.caption ?? row.label,
           ...row.values.map((v, i) => valueText(v, t.columns[i].unit)),
         ]),
       ),
   );
-  writeFileSync("../data/m4/ui.json", JSON.stringify(ui));
-  writeFileSync("../data/m4/api.json", JSON.stringify(data));
+  writeFileSync("../data/m4/refinement/ui.json", JSON.stringify(ui));
+  writeFileSync("../data/m4/refinement/api.json", JSON.stringify(data));
   for (const [width, height] of [
     [1366, 768],
     [1920, 1080],
@@ -99,6 +139,65 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
       }
     }
     await page.screenshot({ path: path + "/ceo-" + width + ".png" });
+    if (width === 390) {
+      expect(
+        await page
+          .locator(".kpi")
+          .first()
+          .evaluate((e) => e.getBoundingClientRect().bottom),
+      ).toBeLessThan(height);
+      await page.getByText("Xuất báo cáo", { exact: true }).click();
+      for (const name of ["In", "Xuất PDF", "Xuất Excel"])
+        await expect(
+          page.getByRole("button", { name, exact: true }),
+        ).toBeVisible();
+      await page.getByText("Xuất báo cáo", { exact: true }).click();
+      await page.locator(".sidebar summary").click();
+      await expect(
+        page.getByRole("button", { name: "Đăng xuất" }),
+      ).toBeVisible();
+      await page.locator(".sidebar summary").click();
+    }
+    if (width <= 820) {
+      for (const id of ["detail", "purchase", "year"]) {
+        const section = page.locator("#" + id);
+        await section.evaluate((e) => e.scrollIntoView());
+        const box = section.locator(".sheet");
+        const corner = box.locator("thead th").first();
+        const position = await corner.boundingBox();
+        const overflow = await box.evaluate(
+          (e) => e.scrollWidth > e.clientWidth + 1,
+        );
+        if (overflow) await expect(section.getByRole("button")).toBeVisible();
+        await box.evaluate((e) => {
+          e.scrollLeft = 200;
+          const rows = e.querySelectorAll("tbody tr");
+          if (rows.length > 4)
+            e.scrollTop =
+              rows[4].getBoundingClientRect().top -
+              rows[0].getBoundingClientRect().top;
+        });
+        expect(
+          await box.evaluate((e) => {
+            const [fixed, ...cells] = Array.from(
+              e.querySelectorAll("thead th"),
+              (c) => c.getBoundingClientRect(),
+            );
+            const right = e.getBoundingClientRect().right;
+            return cells
+              .filter((c) => c.right > fixed.right + 1 && c.left < right - 1)
+              .every((c) => c.left >= fixed.right - 1 && c.right <= right + 1);
+          }),
+          id + " " + width,
+        ).toBe(true);
+        expect(await corner.boundingBox()).toEqual(position);
+        if (overflow)
+          expect(await box.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+        await page.screenshot({ path: path + "/" + id + "-" + width + ".png" });
+        await box.evaluate((e) => e.scrollTo(0, 0));
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
   }
   for (const id of ["detail", "purchase", "sales", "year", "buyer", "group"]) {
     await page.locator('a[href="#' + id + '"]').click();
@@ -112,7 +211,7 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   ]) {
     const down = page.waitForEvent("download", { timeout: 40000 });
     await page.getByRole("button", { name }).click();
-    await (await down).saveAs("../data/m4/report." + kind);
+    await (await down).saveAs("../data/m4/refinement/report." + kind);
   }
   await page.evaluate(() => {
     window.print = () => {
@@ -124,32 +223,50 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   await page.getByRole("button", { name: "In", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-printed", /^[1-9]/);
   await page.pdf({
-    path: "../data/m4/print.pdf",
+    path: "../data/m4/refinement/print.pdf",
     preferCSSPageSize: true,
     printBackground: true,
   });
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   const day = page.getByRole("combobox", { name: "Ngày dữ liệu" });
   const branch = page.getByRole("combobox", { name: "Chi nhánh" });
-  for (const d of [
-    "2026-10-01",
-    "2026-10-31",
-    "2026-11-01",
-    "2026-11-13",
-    "2026-11-30",
-    "2026-12-01",
-    "2026-12-03",
-    "2026-12-10",
-  ]) {
+  for (const d of [...data.dates].reverse()) {
+    const resp = page.waitForResponse(
+      (r) => r.url().includes("/api/reports/ceo?") && r.status() === 200,
+    );
     await day.selectOption(d);
+    const historical: Schema["Report"] = await (await resp).json();
+    expect(historical.data_date).toBe(d);
     await expect(day).toHaveValue(d, { timeout: 12000 });
+    await checkPlans(historical);
+    if (d.startsWith("2026-10"))
+      await expect(page.locator(".delta").first()).toContainText("—");
+    if (["2026-10-01", "2026-11-30"].includes(d)) {
+      const base = "../data/m4/refinement/" + d;
+      writeFileSync(base + ".json", JSON.stringify(historical));
+      for (const [name, kind] of [
+        ["Xuất PDF", "pdf"],
+        ["Xuất Excel", "xlsx"],
+      ]) {
+        const download = page.waitForEvent("download", { timeout: 40000 });
+        await page.getByRole("button", { name }).click();
+        await (await download).saveAs(base + "." + kind);
+      }
+    }
     if (["2026-11-13", "2026-12-03"].includes(d)) {
       await expect(page.locator("#year tbody td").first()).toBeEmpty();
       await page.screenshot({ path: path + "/gap-" + d + ".png" });
     }
   }
   for (const code of Object.keys(data.branches)) {
+    const changed = page.waitForResponse(
+      (r) => r.url().includes("/api/reports/ceo?") && r.status() === 200,
+    );
     await branch.selectOption(code);
+    const scoped: Schema["Report"] = await (await changed).json();
+    expect(
+      scoped.allocations.every((a) => a.branch === data.branches[code]),
+    ).toBe(true);
     await expect(branch).toHaveValue(code, { timeout: 12000 });
     await expect(article).not.toContainText("Tổng công ty");
   }
@@ -162,14 +279,17 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   const filtered: Schema["Report"] = await (await request).json();
   await expect(day).toHaveValue("2026-11-30");
   await expect(branch).toHaveValue("DN");
-  writeFileSync("../data/m4/filtered.json", JSON.stringify(filtered));
+  writeFileSync(
+    "../data/m4/refinement/filtered.json",
+    JSON.stringify(filtered),
+  );
   for (const [name, kind] of [
     ["Xuất PDF", "pdf"],
     ["Xuất Excel", "xlsx"],
   ]) {
     const download = page.waitForEvent("download", { timeout: 40000 });
     await page.getByRole("button", { name }).click();
-    await (await download).saveAs("../data/m4/filtered." + kind);
+    await (await download).saveAs("../data/m4/refinement/filtered." + kind);
   }
   const route = "**/api/reports/ceo";
   for (const q of ["day=2025-01-01", "day=invalid"]) {

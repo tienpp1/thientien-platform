@@ -40,6 +40,7 @@ class Metric(BaseModel):
     target: Decimal | None
     month: Decimal | None
     pace: Decimal | None
+    variance: Decimal | None
     month_tone: Tone
     pace_tone: Tone
 
@@ -54,6 +55,7 @@ def metric(day: date, actual: int, plan: int | None, limits: Colors) -> Metric:
         actual=Decimal(actual),
         plan=None if plan is None else Decimal(plan),
         target=target,
+        variance=None if plan is None else Decimal(actual * days - plan * day.day) / days,
         month=month,
         pace=pace,
         month_tone=color(month, limits),
@@ -74,7 +76,23 @@ class Column(BaseModel):
     highlight: bool = False
 
 
+class Allocation(BaseModel):
+    branch: str
+    segment: Literal["BUY", "SALE"]
+    target: Decimal
+    assigned: Decimal
+    difference: Decimal
+
+
+class Issue(BaseModel):
+    code: str
+    summary: str
+    impact: str
+    action: str
+
+
 class Row(BaseModel):
+    caption: str | None = None
     label: str
     level: int
     values: list[Decimal | None]
@@ -112,6 +130,8 @@ class Report(BaseModel):
     progress: list[Progress]
     tables: list[Table]
     warnings: list[str]
+    issues: list[Issue]
+    allocations: list[Allocation]
     blocked: list[str]
     can_publish: bool
     can_export: bool

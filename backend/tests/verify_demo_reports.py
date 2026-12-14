@@ -15,7 +15,44 @@ from app.platform.auth.dependencies import load_context
 from app.platform.models import Branch, User
 
 
+def check_seed_targets(db: Session) -> None:
+    """Tái lập độc lập kế hoạch mẫu từ V1 bằng phép phân nhóm PostgreSQL."""
+    different = db.scalar(
+        text("""
+      WITH dates AS (
+        SELECT id,data_date AS d,date_trunc('month',data_date)::date AS month
+        FROM report_run WHERE status='PUBLISHED' AND data_date IN ('2026-11-30','2026-12-10')
+      ), lines AS (
+        SELECT month,d,branch_code,'SALE' AS op,cu_moi,seller_name AS person,amount AS money
+        FROM v1_sale JOIN dates ON dates.id=run_id WHERE NOT is_internal AND status='COMPLETED'
+        UNION ALL
+        SELECT month,d,branch_code,'BUY',cu_moi,buyer_name,net_value
+        FROM v1_purchase JOIN dates ON dates.id=run_id WHERE NOT is_internal
+      ), targets AS (
+        SELECT month,d,branch_code,'BRANCH' AS level,op||'_'||cu_moi AS segment,
+               '' AS key_name,sum(money) AS amount
+        FROM lines GROUP BY 1,2,3,5
+        UNION ALL
+        SELECT month,d,branch_code,CASE WHEN op='SALE' THEN 'SELLER' ELSE 'BUYER' END,
+               op,person,sum(money)
+        FROM lines WHERE op='SALE' OR cu_moi='OLD' GROUP BY 1,2,3,4,5,6
+      ), numbered AS (
+        SELECT *,row_number() OVER (PARTITION BY month
+                  ORDER BY level,branch_code,segment,key_name) AS pos
+        FROM targets
+      ) SELECT count(*) FROM numbered n FULL JOIN plan_month p
+          USING(month,branch_code,level,segment,key_name)
+        WHERE n.pos IS NULL OR p.amount IS DISTINCT FROM greatest(1,
+          floor(n.amount * extract(day from n.month+interval '1 month - 1 day') *
+            (CASE n.pos % 3 WHEN 1 THEN 90 WHEN 2 THEN 110 ELSE 145 END)
+            / (100 * extract(day from n.d))))
+    """)
+    )
+    assert different == 0, different
+
+
 def verify(db: Session) -> None:
+    check_seed_targets(db)
     user = db.scalar(select(User).where(User.username == "ceo.demo"))
     assert user
     ctx = load_context(db, user)
@@ -44,6 +81,37 @@ def verify(db: Session) -> None:
         r = report(db, ctx, True, d)
         assert r.run_id == run and r.data_date == d and len(r.progress) == len(names) + 1
         tables = {t.key: t for t in r.tables}
+        planned = db.execute(
+            text("""
+          SELECT branch_code,
+            sum(amount) FILTER (WHERE segment IN ('SALE_NEW','SALE_OLD')),
+            sum(amount) FILTER (WHERE level='SELLER'),
+            sum(amount) FILTER (WHERE segment='BUY_OLD'),
+            sum(amount) FILTER (WHERE level='BUYER'),
+            sum(amount) FILTER (WHERE segment IN ('BUY_OLD','BUY_NEW'))
+          FROM plan_month WHERE month=:month GROUP BY branch_code
+        """),
+            {"month": d.replace(day=1)},
+        ).all()
+        assert len(planned) == (0 if d.month == 10 else 4)
+        expected_allocations = {
+            (b, segment): (goal, assigned, assigned - goal)
+            for b, sale, sellers, old, buyers, _ in planned
+            for segment, goal, assigned in (("SALE", sale, sellers), ("BUY", old, buyers))
+        }
+        assert len(r.allocations) == len(expected_allocations)
+        assert {
+            (names[a.branch], a.segment): (a.target, a.assigned, a.difference)
+            for a in r.allocations
+        } == expected_allocations
+        for pos, kpi in enumerate(r.progress):
+            selected = [v for v in planned if not pos or names[kpi.label] == v[0]]
+            assert (
+                kpi.completed.plan
+                == kpi.forecast.plan
+                == (sum(v[1] for v in selected) if selected else None)
+            )
+            assert kpi.purchase.plan == (sum(v[5] for v in selected) if selected else None)
 
         def rows(sql: str, current: int = run) -> list[Any]:
             return list(db.execute(text(sql), {"i": current}))

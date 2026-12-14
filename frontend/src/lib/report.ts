@@ -15,7 +15,7 @@ export function reportsAllowed(user: Schema["AuthContext"]) {
 }
 
 // Decimal từ API. Dịch dấu phẩy bằng số nguyên, rồi làm tròn nửa lên.
-function rounded(text: string, places: number) {
+export function rounded(text: string, places: number) {
   const [mantissa, exp] = text.toLowerCase().split("e");
   const [integer, fraction = ""] = mantissa.replace("-", "").split(".");
   const digits = BigInt(integer + fraction);

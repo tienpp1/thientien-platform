@@ -15,9 +15,9 @@ from app.platform.permissions.policy import AuthContext, scope_filter
 
 from ..checks.registry import BLOCK
 from ..pipeline import tables as t
-from .ceo import Period, Plans, plan_warnings
+from .ceo import Period, Plans, allocations, plan_warnings
 from .inventory import inventory
-from .models import Report
+from .models import Issue, Report
 from .snapshot import Part, Stock
 
 ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -197,7 +197,13 @@ def report(
         if codes != parts.keys():
             daily.pop(d)
     tables.extend(inventory(period, daily, unavailable))
+    issues: list[Issue] = []
     warnings = []
+    group_reasons = []
+    can_manage = ctx.allows("quan_tri", "manage_rules")
+    can_plan = ctx.allows("quan_tri", "manage_plans")
+    ask = "Liên hệ quản trị viên để kiểm tra."
+
     for row in db.execute(
         select(t.checks)
         .where(t.checks.c.run_id == run, t.checks.c.status.in_(["FAIL", "WARN"]))
@@ -208,11 +214,66 @@ def report(
             if row.code == "W001" and len(chosen) == len(branches) and scope == "Tổng công ty":
                 prefix += f" · {row.detail['differences']} mã"
             warnings.append(prefix + " · " + WARN[row.code])
+            grouping = row.code in ("C073", "W001")
+            if grouping:
+                reason = (
+                    "Xung đột giữa tên và nhóm sản phẩm"
+                    if row.code == "C073"
+                    else (
+                        f"{row.detail['differences']} sản phẩm đang chờ phân loại"
+                        if scope == "Tổng công ty"
+                        else "Bản phát hành còn sản phẩm chờ phân loại"
+                    )
+                )
+                group_reasons.append(row.code + " · " + reason + ".")
+                action = "Rà soát nhóm theo tên và quy tắc phân loại." if can_manage else ask
+                impact = "Tạm dừng bảng tồn theo nhóm. Tổng tồn, năm và người thu mua vẫn xem được."
+            else:
+                reason = WARN[row.code].rstrip(".")
+                action = "Kiểm tra nguồn trước khi chạy lại." if publisher(ctx) else ask
+                impact = (
+                    "Giá trị thu mua có thể thay đổi."
+                    if row.code == "W002"
+                    else "Kiểm tra thời gian đồng bộ trước khi sử dụng số liệu."
+                )
+            issues.append(Issue(code=row.code, summary=reason, impact=impact, action=action))
+    if day in unavailable and group_reasons:
+        tables[-1].note = " ".join(group_reasons) + " Tổng tồn vẫn được tính đầy đủ."
+
     if day not in daily:
         warnings.append("Không có bản chụp tồn ngày đã chọn.")
-    if not plans:
+        issues.append(
+            Issue(
+                code="§8.3 IV",
+                summary="Thiếu bản chụp tồn ngày đã chọn",
+                impact="Cột ngày này để trống.",
+                action="Chọn ngày khác có bản chụp.",
+            )
+        )
+    if not plans and "plan" in sections:
         warnings.append("Không có kế hoạch trong phạm vi này.")
-    warnings.extend(plan_warnings(plans, chosen))
+        issues.append(
+            Issue(
+                code="§10",
+                summary="Chưa có kế hoạch tháng trong phạm vi này",
+                impact="Chưa tính được tỷ lệ và tiến độ.",
+                action="Kiểm tra kế hoạch tháng." if can_plan else ask,
+            )
+        )
+    assigned = allocations(plans, chosen)
+    affected = {r.branch for r in assigned if r.difference}
+    if affected:
+        warnings.extend(plan_warnings(plans, chosen))
+        issues.append(
+            Issue(
+                code="§10",
+                summary=f"Kế hoạch nhân viên chưa khớp tại {len(affected)} chi nhánh",
+                impact="KPI theo chi nhánh. Bán gồm cũ và mới, thu mua cá nhân chỉ so hàng cũ.",
+                action="Đối chiếu phân bổ với kế hoạch chi nhánh."
+                if can_plan
+                else "Trao đổi với người phụ trách kế hoạch.",
+            )
+        )
     days = monthrange(day.year, day.month)[1]
     return Report(
         run_id=run,
@@ -229,6 +290,8 @@ def report(
         progress=progress,
         tables=tables,
         warnings=warnings,
+        issues=issues,
+        allocations=assigned,
         blocked=list(dict.fromkeys(blocked(db, day) + blocked(db))),
         can_publish=publisher(ctx),
         can_export=ctx.allows("quan_tri", "export_data"),

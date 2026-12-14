@@ -19,7 +19,7 @@ function summary(input: number[]) {
 if (process.env.MEASURE_REPORT === "1") {
   test("Đo báo cáo trên bản production", async ({ page }) => {
     test.setTimeout(1200000);
-    const path = "../data/m4/";
+    const path = "../data/m4/refinement/";
     mkdirSync(path, { recursive: true });
     const password = process.env.DEMO_PASSWORD;
     if (!password) throw Error("Cần cấu hình demo");
@@ -34,12 +34,16 @@ if (process.env.MEASURE_REPORT === "1") {
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
     await page.waitForURL("**/tong-quan");
-    const samples: Record<string, { api: number[]; screen: number[] }> = {};
+    const samples: Record<
+      string,
+      { api: number[]; screen: number[]; before: number[]; after: number[] }
+    > = {};
     async function measure(name: string, act: () => Promise<unknown>) {
       const request = page.waitForResponse(
         (r) => r.url().includes("/api/reports/ceo") && r.status() === 200,
       );
       const start = performance.now();
+      const epoch = Date.now();
       await act();
       const resp = await request;
       await resp.finished();
@@ -53,7 +57,17 @@ if (process.env.MEASURE_REPORT === "1") {
       const elapsed = performance.now() - start;
       const timing = resp.request().timing();
       expect(timing.responseEnd).toBeGreaterThan(0);
-      const result = (samples[name] ??= { api: [], screen: [] });
+      const result = (samples[name] ??= {
+        api: [],
+        screen: [],
+        before: [],
+        after: [],
+      });
+      // Trình duyệt và Node chạy cùng máy. Giữ cả thời gian điều hướng và đợi vẽ.
+      result.before.push(timing.startTime - epoch);
+      result.after.push(
+        elapsed - (timing.startTime - epoch) - timing.responseEnd,
+      );
       result.api.push(timing.responseEnd);
       result.screen.push(elapsed);
     }

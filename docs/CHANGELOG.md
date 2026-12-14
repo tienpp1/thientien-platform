@@ -1,6 +1,12 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M4
+## Chưa phát hành · M4.1
+
+- Cảnh báo có tóm tắt và chi tiết theo quyền. Làm rõ W001, C073, bản bị chặn và bản đang xem. So sánh tổng giao cho nhân viên với kế hoạch của chi nhánh theo §10.
+- Bổ sung chênh lệch theo Ngày dữ liệu, chú thích tiến độ, nhãn phân cấp tồn kho và nút cuộn trong bảng. Thu gọn thanh tài khoản và thao tác xuất trên điện thoại.
+- Đồng bộ thuật ngữ trên màn hình, in, PDF và Excel. Bổ sung kiểm thử phân bổ và bảng tồn đã phân nhóm trên database riêng. Không đổi dữ liệu mẫu, công thức, quyền hoặc schema PostgreSQL.
+
+## M4 · PR #6
 
 - Bổ sung [báo cáo quản trị CEO](reports-ceo.md) có bộ lọc ngày và chi nhánh, ba KPI, tiến độ bán và mua, chi tiết mua bán, thu mua, Sales, nội bộ và lịch sử tồn. Có in A4, PDF nhúng phông và Excel chín trang tính.
 - Migration `0005` tạo `report_snapshot_part` và cấu hình báo cáo. Kiểm tra C015–C017 trên bản chụp trước khi phát hành. Các nguồn vẫn qua cùng cổng kiểm tra M3. W001 hoặc C073 giới hạn riêng bảng tồn theo nhóm.

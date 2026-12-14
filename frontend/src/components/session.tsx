@@ -101,6 +101,18 @@ export function Workspace({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
+          <details className="mobile-menu">
+            <summary aria-label="Tài khoản">
+              <Icon name="users" size={21} />
+            </summary>
+            <div>
+              <strong>{user.full_name}</strong>
+              <span>{roles[user.role]}</span>
+              <button className="secondary" onClick={logout}>
+                Đăng xuất
+              </button>
+            </div>
+          </details>
         </aside>
         <div className="min-w-0">
           <header className="topbar">

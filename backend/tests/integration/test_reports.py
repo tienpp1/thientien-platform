@@ -53,6 +53,17 @@ def test_not_double_count_and_history(platform_db: Platform) -> None:
     )
     assert r.tables[-1].rows == []
     assert "W001" in r.warnings[0]
+    assert "C073" not in r.tables[-1].note and "W001" in r.tables[-1].note
+    for table, caption in zip(
+        r.tables[5:7], ("Nhãn năm · Hàng mới", "Không tách người thu mua"), strict=True
+    ):
+        assert any(
+            row.label == "Hàng mới" and row.level == 2 and not row.caption for row in table.rows
+        )
+        assert any(
+            row.label == "Hàng mới" and row.level == 3 and row.caption == caption
+            for row in table.rows
+        )
     assert "Đồ gia dụng" in {row.label for row in r.tables[1].rows}
     assert "Không xác định" in {row.label for row in r.tables[5].rows}
     assert p.client.get(URL, params={"day": "2025-12-01"}).status_code == 404
@@ -189,6 +200,7 @@ def test_custom_flags_and_excel_text(platform_db: Platform) -> None:
     r = Report.model_validate(platform_db.client.get(URL).json())
     assert r.sources == ["DN_CU · demo"]
     assert all(p.completed.plan is None for p in r.progress)
+    assert not r.allocations and not any(i.code == "§10" for i in r.issues)
     assert all(c.title != "LNG" for c in r.tables[1].columns)
     assert not r.can_export
     for kind in ("print", "xlsx", "pdf"):
@@ -254,6 +266,9 @@ def test_group_block_and_warnings(platform_db: Platform) -> None:
         any(code in warning for warning in r.warnings) for code in ["C073", "W001", "W002", "W003"]
     )
     assert not r.tables[-1].rows and r.tables[-2].rows[0].values[0] is not None
+    assert {"W001", "W002", "W003", "C073"} <= {i.code for i in r.issues}
+    assert "C073" in r.tables[-1].note and "W001" in r.tables[-1].note
+    assert "Xung đột" in r.tables[-1].note
 
 
 def test_published_plan_and_rule_history(platform_db: Platform) -> None:
