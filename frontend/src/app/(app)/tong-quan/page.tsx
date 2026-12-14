@@ -1,10 +1,27 @@
 "use client";
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { reportsAllowed } from "@/lib/report";
+import { formatDate } from "@/lib/format";
+import { api, can } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { useUser } from "@/components/session";
 import { roles, modules, flags, type Schema } from "@/lib/api";
 
 export default function Overview() {
-  const { full_name, role, scope, username } = useUser();
+  const user = useUser();
+  const { full_name, role, scope, username } = user;
+  const [info, setInfo] = useState<Schema["Notice"]>();
+  const show = reportsAllowed(user) || can(user, "view_status");
+  useEffect(() => {
+    if (!show) return;
+    const controller = new AbortController();
+    api
+      .GET("/api/reports/notice", { signal: controller.signal })
+      .then(({ data }) => setInfo(data))
+      .catch(() => setInfo(undefined));
+    return () => controller.abort();
+  }, [show]);
   const list = (items?: string[] | null) =>
     items === null ? "Tất cả" : items?.join(", ") || "Chưa được cấp";
   const grants = Object.entries(flags)
@@ -15,6 +32,26 @@ export default function Overview() {
   return (
     <>
       <h1 className="text-2xl font-bold">Tổng quan</h1>
+      {show && info && (
+        <Card className="mt-4 p-4">
+          {info.failures.map((msg) => (
+            <p className="notice blocked" role="alert" key={msg}>
+              BLOCK · {msg}
+            </p>
+          ))}
+          {reportsAllowed(user) && (
+            <Link
+              href="/quan-tri/bao-cao-ceo"
+              className="font-semibold text-blue-800"
+            >
+              Báo cáo CEO ·{" "}
+              {info.date
+                ? "Đã phát hành ngày dữ liệu " + formatDate(info.date)
+                : "Chưa có bản phát hành"}
+            </Link>
+          )}
+        </Card>
+      )}
       <Card className="mt-6 overflow-hidden">
         <div className="bg-teal-900 px-6 py-7 text-white">
           <p className="text-sm text-teal-100">{roles[role]}</p>

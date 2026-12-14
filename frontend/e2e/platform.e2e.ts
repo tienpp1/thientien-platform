@@ -41,14 +41,46 @@ for (const account of [
     ).toBeVisible();
     await expect(page.getByText(account, { exact: true })).toBeVisible();
     const menu = page.getByRole("navigation").getByRole("link");
-    await expect(menu).toHaveCount(account === "admin.demo" ? 3 : 1);
+    const allowed = ["admin.demo", "ceo.demo", "qlcn.danang.demo"].includes(
+      account,
+    );
+    await expect(menu).toHaveCount(
+      account === "admin.demo" ? 4 : allowed ? 2 : 1,
+    );
+    await expect(menu.filter({ hasText: "Báo cáo CEO" })).toHaveCount(
+      allowed ? 1 : 0,
+    );
+    await page.goto("/quan-tri/bao-cao-ceo");
+    if (allowed) {
+      await expect(page.locator("[data-run]")).toBeVisible({ timeout: 20000 });
+      await expect(page.getByRole("button", { name: "Chạy lại" })).toHaveCount(
+        account === "admin.demo" ? 1 : 0,
+      );
+      if (account === "qlcn.danang.demo") {
+        await expect(
+          page.getByRole("combobox", { name: "Chi nhánh" }),
+        ).toBeDisabled();
+        await expect(page.locator("article")).not.toContainText(
+          /Hà Nội|Tổng công ty/,
+        );
+        const denied = await page.request.get("/api/reports/ceo?branch=HN");
+        expect(denied.status()).toBe(403);
+      }
+    } else {
+      await expect(page.locator("main [role=alert]")).toContainText(
+        "không có quyền",
+      );
+      const forbidden = await page.request.get("/api/reports/ceo");
+      expect(forbidden.status()).toBe(403);
+    }
+
     if (account === "admin.demo") {
-      await menu.nth(1).click();
+      await menu.nth(2).click();
       const row = page.getByRole("row").filter({ hasText: "sales.demo" });
       await row.getByRole("button", { name: "Phân quyền" }).click();
       await expect(page.getByLabel("Giá vốn")).not.toBeChecked();
       await page.getByRole("button", { name: "Hủy" }).click();
-      await menu.nth(2).click();
+      await menu.nth(3).click();
       await expect(
         page.getByRole("cell", { name: "Đăng nhập", exact: true }).first(),
       ).toBeVisible();

@@ -13,6 +13,7 @@ from app.core.db import create_db_engine, ping_db
 from app.core.errors import ApiError, error_response
 from app.core.logging import RequestLoggingMiddleware
 from app.core.security.csrf import CsrfMiddleware
+from app.modules.quan_tri.router import router as report_router
 from app.platform.auth.router import router as auth_router
 from app.platform.users.router import router as users_router
 
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_middleware(RequestLoggingMiddleware)
     application.include_router(auth_router)
     application.include_router(users_router)
+    application.include_router(report_router)
 
     @application.exception_handler(ApiError)
     async def api_error(_request: Request, exc: ApiError) -> Response:

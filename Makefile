@@ -17,8 +17,10 @@ setup:
 
 dev:
 	$(COMPOSE) up -d --wait postgres
-	@echo worker: chưa làm
-	$(MAKE) -j2 dev-backend dev-frontend
+	$(MAKE) -j3 dev-backend dev-frontend worker
+.PHONY: worker
+worker:
+	$(BACKEND) python -m app.worker
 
 dev-backend:
 	$(BACKEND) uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log

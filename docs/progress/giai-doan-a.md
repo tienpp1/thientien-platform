@@ -215,13 +215,34 @@ Các mã khác có 0 lượt trên V1 chuẩn. [Phạm vi từng mã](../rule-co
 
 Đối chiếu bổ sung trực tiếp bằng SQL trên PostgreSQL cách ly cho thấy cả 71 ngày tồn đều lưu đúng cảnh báo của từng mã E026 và E027. Giá trị nhập nội bộ loại 2.850.000 đồng được lấy từ `sum(net_value) FILTER (WHERE is_internal)` khi nối mua với lần chạy đúng ngày chứng từ. `count(DISTINCT snap_date)` và `count(*)` trên `snap_stock_daily` xác nhận số ngày và số dòng.
 
-### Tiếp tục sau M3
+## M4 · Dashboard và báo cáo CEO
 
-Chờ chủ repo merge PR #5 của M3. Chỉ khi được yêu cầu tiếp tục, đọc lại AGENTS.md và tài liệu tiến độ, kiểm tra GitHub, CI, working tree, cập nhật main fast-forward rồi tạo `feat/m4-ceo-report`. M4 lấy V1 đã phát hành, đối chiếu các khối, màu, chỉ tiêu, UI, bản in và xuất PDF/Excel. Bản chụp M3 lưu tổng theo chi nhánh, loại và trạng thái. M4 sẽ mở rộng cho báo cáo đầy đủ. M5 xử lý giao diện kế hoạch, hàng hóa, phân loại và gợi ý đối tác. M7 nhập 20 DOCX mẫu có 24 phiên bản vào kho. M8 thêm nút mô phỏng ngày tiếp theo. Chưa đánh dấu hoàn thành nghiệm thu cuối giai đoạn.
+[PR #5](https://github.com/tienpp1/thientien-platform/pull/5) đã merge vào main tại `68ad5b7`. Nhánh `feat/m4-ceo-report`. Migration 0005 và ADR-019 bổ sung bản chụp theo Kiot, kế hoạch, cấu hình và tham chiếu ngày tồn. API, màn hình, in A4, PDF và Excel dùng chung bảng sau phân quyền.
+
+- Đã đối chiếu M3 qua SQL độc lập. Hai lần `make demo-seed` từ DB M4 trống và chạy lại mất 8 phút 42,324 giây và 4 phút 59,341 giây. Cả hai thống kê trùng SHA-256 M3. Có 355 phần chi tiết và 200 phần kế hoạch, tháng 10 không có kế hoạch.
+- `cd backend && uv run --locked python tests/verify_demo_reports.py` qua 71/71 ngày. W001 chặn riêng tồn theo nhóm, giữ nguyên tổng, các cột trống 13/11 và 03/12. Tệp đối chiếu cục bộ trong `data/m4`.
+- Sau gián đoạn đã kiểm tra lại nhánh M4, không có PR trùng. Đã sửa C015 ở phần kiểm tra bảng hiển thị. Khóa từ M3 có thứ tự chi nhánh, trạng thái, loại. Đọc nhầm hai chiều cuối gây 17 lỗi giả. Giữ nguyên dữ liệu, quy tắc và kỳ vọng.
+- Tạo PostgreSQL 16 cách ly mới. Lần tạo đầu sau sửa C015 nhận SIGTERM sau 59 ngày đã chốt. Xác minh database còn nguyên đến 28/11 rồi tiếp tục cùng generator từ 29/11 qua 10/12. Thống kê 71 ngày trùng M3. Sequence có khoảng trống sau giao dịch dở dang. Không dùng số thứ tự ID để suy số ngày.
+- Ba ca hồi quy mới thất bại trước sửa. Khi có BLOCK sau sai lệch ±1 đồng, thao tác xác nhận cảnh báo qua API từng chạy lại bản hợp lệ và trả 200. Đã yêu cầu trả 409, chỉ cho chạy lại có kiểm tra. Khi chạy lại ngày cũ, thông báo từng lùi về ngày cũ theo ID. Đã dùng cùng bộ lọc quyền, trạng thái và thứ tự ngày dữ liệu với báo cáo.
+- [Báo cáo CEO](../reports-ceo.md) có đối chiếu từng mục §8, hướng dẫn, API, công thức và các điểm ⚠️. Các lần chạy lại bị dừng bởi SIGTERM đã được tiếp tục theo ngày còn thiếu. Thống kê sau chạy lại trùng khớp từng byte với thống kê lần đầu và M3.
+
+### Bằng chứng M4 trên bản cục bộ
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `make lint`, `make api-client`, `pnpm build` trong frontend sau khi đặt `COREPACK_ENABLE_DOWNLOAD_PROMPT=0` | PASS, mypy strict 117 tệp. SHA-256 hợp đồng TypeScript giữ nguyên khi sinh lại. |
+| `make test`, kiểm riêng `pytest tests/golden -q` | PASS 468 pytest, 9 Vitest. 329 ca YAML và 5 kiểm thử trình chạy đã tính trong pytest. Còn cảnh báo Starlette về HTTPX trong TestClient. |
+| Alembic `upgrade head`, `check`, `-x test check` | PASS, không có khác biệt schema trên hai database tách biệt. |
+| `make demo-seed`, `app.demo.stats`, SQL và `tests/verify_demo_reports.py` | Đủ 71/71 ngày, 1.349 kết quả BLOCK đạt, 355 phần chi tiết, 200 phần kế hoạch. C073 đạt 71, W001 cảnh báo 71. Không thay đổi seed hoặc dữ liệu M3. |
+| `make e2e`, `tests/verify_exports.py` trên DB chuẩn và bản sao có BLOCK | PASS 7/7 mỗi lượt, 6 tài khoản, 5 kích thước, 8 ngày trọng điểm. Không lệch 7 chỉ tiêu, đúng quyền, không có HTTP 500 hay lỗi JS ngoài dự kiến. |
+| `tests/measure_reports.py` và `MEASURE_REPORT=1` với Playwright | PASS. Mở báo cáo p90 SQL 20,6 ms, API 279 ms, giao diện 1.091 ms. Đổi ngày p90 giao diện 1.199 ms. [Chi tiết đo](../reports-ceo.md#thời-gian-đo-ngày-14122026). |
+| Compose production `config -q`, Gitleaks lịch sử và `git diff --check` | PASS. Chưa triển khai lên máy chủ. |
+
+Bằng chứng cục bộ trong `data/m4/resume/`, ảnh trong `data/m4/screens/`. M5 còn trang Hàng hóa, xử lý 27 mã chờ phân loại, nhập kế hoạch và quản trị cấu hình. Dừng ở M4 chờ chủ repo quyết định merge.
 
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Sau khi M3 được merge, tiếp tục tuần tự M4 `feat/m4-ceo-report`, M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M4 đã merge và có yêu cầu tiếp tục mới làm M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.

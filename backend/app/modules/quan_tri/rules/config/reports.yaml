@@ -1,0 +1,5 @@
+version: 1
+color_thresholds:
+  amber: "0.85"
+  green: "1"
+show_stock_sales_forecast: false

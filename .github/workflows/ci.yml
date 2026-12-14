@@ -87,10 +87,16 @@ jobs:
       - run: make test-frontend
       - run: cd frontend && pnpm build
       - run: cd frontend && pnpm exec playwright install chromium --only-shell
-      - name: Thử đăng nhập sáu tài khoản ảo
+      - name: Kiểm tra sáu tài khoản, báo cáo, BLOCK và tệp xuất trên PostgreSQL tạm
         run: |
           export DEMO_PASSWORD="$(openssl rand -hex 24)"
-          make demo-accounts e2e
+          export UV_OFFLINE=1 M4_DISPOSABLE=1
+          make demo-seed
+          (cd backend && uv run --locked python tests/block_demo_report.py)
+          make e2e
+          (cd backend && uv run --locked python tests/verify_exports.py)
+          (cd frontend && MEASURE_REPORT=1 pnpm exec playwright test measure.e2e.ts)
+          cat data/m4/metrics.json
 
   demo:
     runs-on: ubuntu-latest
@@ -116,3 +122,4 @@ jobs:
           time make demo-seed
           (cd backend && uv run --locked python -m app.demo.stats) | tee data/second.json
           cmp data/first.json data/second.json
+          cd backend && uv run --locked python tests/verify_demo_reports.py
