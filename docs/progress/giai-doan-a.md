@@ -242,7 +242,7 @@ Bằng chứng cục bộ trong `data/m4/resume/`, ảnh trong `data/m4/screens/
 
 ## M4.1 · Hoàn thiện sau nghiệm thu Dashboard và báo cáo CEO
 
-[PR #6](https://github.com/tienpp1/thientien-platform/pull/6) đã merge vào main tại `d23b6d7`. Tiếp tục trên `fix/m4-dashboard-refinement`. Không đổi pipeline, quy tắc phân loại, ngưỡng màu, dữ liệu mẫu hoặc schema PostgreSQL. Không có migration mới.
+[PR #6](https://github.com/tienpp1/thientien-platform/pull/6) đã merge vào main tại `d23b6d7`. Nhánh `fix/m4-dashboard-refinement` có [PR #7](https://github.com/tienpp1/thientien-platform/pull/7) vào `main`, commit triển khai `382a3db`. Xem [kiểm tra trên commit cuối](https://github.com/tienpp1/thientien-platform/pull/7/checks). Không đổi pipeline, quy tắc phân loại, ngưỡng màu, dữ liệu mẫu hoặc schema PostgreSQL. Không có migration mới.
 
 - Đã bổ sung API phân bổ kế hoạch và chênh lệch đến Ngày dữ liệu. Mở chi tiết cảnh báo để xem từng chi nhánh, chiều nghiệp vụ và chênh lệch có dấu. Phần chi nhánh có cùng bộ lọc quyền như báo cáo.
 - Bản gốc có hai dòng “Hàng mới” vì dòng loại hàng có một dòng con cùng giá trị. Đã phân biệt nhãn năm và trường hợp không tách người thu mua ở cả màn hình, bản in và tệp xuất. Giữ nguyên nhãn gốc để đối chiếu.
