@@ -4,6 +4,7 @@ from sqlalchemy import make_url
 from app.core.config import Settings
 from app.core.db import Base, create_db_engine
 from app.modules.quan_tri.classification import models as classification_models  # noqa: F401
+from app.modules.quan_tri.pipeline import tables  # noqa: F401
 from app.platform import models  # noqa: F401
 
 if context.is_offline_mode():

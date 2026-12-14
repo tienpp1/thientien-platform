@@ -64,5 +64,10 @@ demo-accounts: migrate
 e2e:
 	$(FRONTEND) exec playwright test
 
-demo-seed backup-test:
+demo-seed:
+	$(BACKEND) python -m app.demo.generator --check-mode
+	$(MAKE) migrate
+	$(BACKEND) python -m app.demo.generator --seed 2026 --from 2026-10-01 --to 2026-12-10
+
+backup-test:
 	@echo chưa làm

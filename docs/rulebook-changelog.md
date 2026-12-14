@@ -1,5 +1,12 @@
 # Nhật ký bộ quy tắc Quản trị
 
+## M3 · Tích hợp cấu hình 1 · 14/12/2026
+
+Giữ nguyên đặc tả M2, 329 golden và quyết định R22 trong ADR-018. E026 và E027 đi qua cả ba bảng V1. Xem [đối chiếu theo mã](rule-coverage.md#kiểm-tra-m3-trên-postgresql).
+
+- R28, R33 và C013. Lượt kiểm thử đầu của `test_sales_without_sku_keep_distinct_source_rows` trả BLOCKED cho hai dòng bán HN trống mã. Cổng nguồn đã coi ô mã trống là lỗi chung, trước cả khi tra giá. Nay giữ hai tham chiếu độc lập, bảo toàn tiền, chạy M2 riêng cho từng dòng, báo PRICE_NOT_FOUND và để trống vốn. Chạy lại PASS với hai kết quả cũ và mới khác nhau. Với mã có giá trị, khóa dùng chung vẫn là Kiot và mã chuẩn hóa.
+- C001 giữ cả giao dịch nội bộ. Đối tác được nhận dạng theo Kiot, loại, mã và xác nhận. ⚠️ TODO(verify) §25.6 mặc định không cộng nhập nội bộ. E020 đối chiếu đa biến cả trước và sau ghi PostgreSQL. C019 chặn toàn ngày. C073, W001 chỉ chặn phần phụ thuộc nhóm.
+
 ## M2 · Cấu hình 1 · 13/12/2026
 
 ### Đối chiếu lại sheet “Lỗi” trên PR #4

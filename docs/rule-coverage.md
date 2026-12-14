@@ -1,8 +1,8 @@
-# Truy vết Rule Book · M2 · PR #4
+# Truy vết Rule Book · M2 và M3
 
 Căn cứ vào AGENTS.md v2.1 và danh mục sheet “Lỗi” do chủ dự án đối chiếu ngày 13/12/2026. Chỉ dùng dữ liệu giả lập. [Dữ kiện và kỳ vọng](../backend/tests/golden/rule_cases.yaml) được kiểm tra bởi [backend/tests/golden/test_rules.py](../backend/tests/golden/test_rules.py). Cột tệp ghi tên tệp và hàm xử lý của `test_golden[ID]`. C018 áp dụng cho toàn bộ bảng.
 
-Chạy `cd backend && uv run --locked pytest tests/golden -v` để xem từng ID. CI chạy qua `make test-backend`. **PASS chỉ áp dụng cho phạm vi M2 ghi trên cùng dòng.** Phần chờ M3 gồm đối chiếu nguồn với V1 và lưu kết quả chặn. M4 đối chiếu báo cáo, giao diện và bản xuất. Giai đoạn B kiểm thử adapter Excel.
+Chạy `cd backend && uv run --locked pytest tests/golden -v` để xem từng ID. CI chạy qua `make test-backend`. **Hai bảng M2 giữ phạm vi kiểm tra tại thời điểm PR #4.** Xem [kết quả tích hợp M3](#kiểm-tra-m3-trên-postgresql) để tra cứu phần đã thực hiện tiếp. M4 đối chiếu báo cáo, giao diện và bản xuất. Giai đoạn B kiểm thử adapter Excel.
 
 ## 25 lỗi gốc
 
@@ -80,10 +80,46 @@ Quy tắc 22 ở dòng 24 sheet “Tách tên thu mua và năm trên mã” áp 
 | ⚠️ §25.11 | r22-same-year, r22-same-year-config | PASS mặc định lấy ngày trong mã, tùy chọn lấy ngày trong tên, cùng báo DATE_CODE_NAME_MISMATCH |
 | ⚠️ §25.11 | r22-invalid-name, r22-not-leap, r22-year-only, r22-code-year-only | PASS ngày sai trong tên không đổi người, năm đứng riêng không tạo ngày, giữ ngày đầy đủ cùng năm nếu có |
 
-[Hypothesis](../backend/tests/unit/test_rule_properties.py) kiểm tra lựa chọn ngày với các cặp ngày hợp lệ từ năm 2018 đến ngày báo cáo. [Kiểm thử PostgreSQL](../backend/tests/integration/test_rule_repository.py) kiểm tra ngày, người, nguồn, cảnh báo và dấu vết R22 trong danh mục, sau đó phân loại dòng mua, bán và tồn thiếu tên. Kiểm tra trên các bảng V1 và các chỉ tiêu báo cáo còn chờ M3 và M4.
+[Hypothesis](../backend/tests/unit/test_rule_properties.py) kiểm tra lựa chọn ngày với các cặp ngày hợp lệ từ năm 2018 đến ngày báo cáo. [Kiểm thử PostgreSQL](../backend/tests/integration/test_rule_repository.py) kiểm tra ngày, người, nguồn, cảnh báo và dấu vết R22 trong danh mục, sau đó phân loại dòng mua, bán và tồn thiếu tên. M3 kiểm tra ba bảng V1. Các chỉ tiêu báo cáo chờ M4.
 
 ## Bằng chứng bổ sung
 
 - E020 có các ô Hoàng 2025, 2026 và Hùng 2025, 2026 lần lượt 10, 20, 30, 40. Đổi thành 11, 19, 29, 41 vẫn cho tổng người 30 và 70, tổng năm 40 và 60, tổng chung 100. So sánh theo khóa phát hiện cả bốn sai lệch theo hai chiều. Các tập tồn, NCC và bán cũng giữ tổng 81, 26 và 10.
-- [Kiểm thử đơn vị](../backend/tests/unit/test_reconciliation.py) giữ nguyên các dòng bán thiếu giá, thiếu giá vốn, không có ảnh hoặc trùng giá, kể cả tiền âm, 0 và trên 2⁵³. [Kiểm thử thuộc tính](../backend/tests/unit/test_rule_properties.py) xác nhận tra chính xác, độc lập theo Kiot và cảnh báo INTERNAL_TRANSFER, NO_IMAGE. M3 còn nhận diện đối tác đã xác nhận và ánh xạ danh sách ảnh từ nguồn.
+- [Kiểm thử đơn vị](../backend/tests/unit/test_reconciliation.py) giữ nguyên các dòng bán thiếu giá, thiếu giá vốn, không có ảnh hoặc trùng giá, kể cả tiền âm, 0 và trên 2⁵³. [Kiểm thử thuộc tính](../backend/tests/unit/test_rule_properties.py) xác nhận tra chính xác, độc lập theo Kiot và cảnh báo INTERNAL_TRANSFER, NO_IMAGE. M3 nhận diện đối tác đã xác nhận và ánh xạ danh sách ảnh từ nguồn.
 - [E026 và E027](adr/ADR-018.md) là hai hồi quy nội bộ đã PASS trong `test_rules.py`. Đã tái hiện riêng từng lỗi trước khi sửa. Xem [nhật ký](rulebook-changelog.md) và [lệnh nghiệm thu](progress/giai-doan-a.md).
+
+
+## Kiểm tra M3 trên PostgreSQL
+
+[Đọc nguồn](../backend/app/modules/quan_tri/pipeline/source_gate.py) → [chiếu qua Rule Engine](../backend/app/modules/quan_tri/pipeline/build_v1.py) → [đọc lại V1](../backend/app/modules/quan_tri/pipeline/gate.py) → [các hàm kiểm tra thuần](../backend/app/modules/quan_tri/checks/registry.py) → [phát hành](../backend/app/modules/quan_tri/pipeline/publish.py). Với 71 ngày chuẩn, C001–C017, C019, C022 và C073 đều đạt 71/71. W001 cảnh báo 71/71. W002 và W003 đạt 71/71. Dữ liệu chưa kiểm tra mang trạng thái `NOT_RUN` khi lô đã lỗi từ đầu.
+
+| Mã | Phép đối chiếu trong M3 | Ca kiểm tra hoặc giới hạn |
+|---|---|---|
+| C001 | So số dòng và đồng theo Kiot, nguồn 01, 02a, 02b, 03. Gồm nội bộ, bỏ tồn cuối kỳ 0 | E007, E008, E012, E019, E025. Sửa 1 đồng tại nguồn và V1, bỏ dòng thuần 0 |
+| C002 | Mua theo chi nhánh và loại | E018, E020 giữ nguyên tổng này khi sửa bốn ô |
+| C003 | Mua cũ theo chi nhánh, người, năm | E016–E018, E020 chặn bốn ô sai |
+| C004 | Mọi cột mua theo Kiot và tham chiếu | E015, E026, E027 kiểm người, ngày, cảnh báo và phiên bản |
+| C005 | Mua mới theo từng NCC | E008 dùng giá trị thuần, gồm cả NCC mới |
+| C006 | Người hoặc NCC theo chi nhánh, loại | E010, E022, E023 giữ Chưa xác định và Đồ gia dụng |
+| C007 | Tồn theo chi nhánh và loại | E019 giữ giá trị âm |
+| C008 | Tồn cũ theo chi nhánh, năm và người | E019, E020 giữ cả nhãn đặc biệt, phát hiện sai phân bổ |
+| C009 | Từng tham chiếu tồn khác 0 | E019, E021 giữ Không còn KD, Không xác định và nhãn ngoại lệ Đà Nẵng |
+| C010 | Từng dòng và tiền bán theo chi nhánh, trạng thái, loại | E007, E012, E025 giữ trả hàng âm và đơn chưa hoàn thành. R28 và R33 giữ cả dòng bán trống mã theo tham chiếu |
+| C011 | Bán theo nhân viên và trạng thái | Tên đã tách điện thoại |
+| C012 | Tiền bán theo tổ hợp bốn chiều | E020, E025. Chờ M4 so với khối báo cáo |
+| C013 | Kiot và mã chuẩn hóa có cùng loại qua ba phân hệ | E001–E004, E009, E013, E014. Thử xung đột danh mục và sửa V1 trực tiếp |
+| C014 | Người và năm của mua cũ so với tồn cũ | Giữ ngoại lệ R32 và nhãn ngừng kinh doanh, thử đổi sai người |
+| C015 | Số mua, tồn, bán theo chi nhánh và loại, bán theo trạng thái | E025. M4 đối chiếu các chỉ tiêu tính thêm |
+| C016 | Người và năm, tồn theo năm và người, NCC theo loại, nhân viên theo trạng thái và loại | E020. M4 đối chiếu V1 với các khối hiển thị và bản xuất |
+| C017 | Gộp mọi tổ hợp con về từng tổng cha, gồm toàn công ty | E017–E020, E023, E025. Chờ M4 kiểm từng khối |
+| C018 | CI, 329 golden và 5 test trình chạy | Không ghi kết quả giả cho từng ngày |
+| C019 | Lỗi năm tương lai từ mã trong danh mục hoặc dòng nguồn | E005 chặn phát hành |
+| C020 | CI, tiền tố dài nhất | E016 và Hypothesis, không chạy theo ngày |
+| C021 | Không áp dụng cho DemoSource | E006, E011 chỉ kiểm metadata ở M2. Giai đoạn B kiểm Excel thật |
+| C022 | Chặn khi thiếu nguồn hoặc có BLOCK toàn cục | E024 đã có kiểm thử phép chia. M4 kiểm NaN, Infinity và lỗi hiển thị |
+| C073 | Xung đột trả về CHỜ và chặn phần tồn theo nhóm | Thử gán ghế vào G2. Các số liệu khác vẫn phát hành |
+| W001 | Họ chờ phân loại trong danh mục hoặc dữ liệu | `group_stock_available=false`, M4 áp dụng khi trình bày |
+| W002 | Nguồn chưa bù trả NCC | Cảnh báo khi `returns_complete=false` |
+| W003 | Nguồn cũ, thiếu Kiot, thiếu tham chiếu phân hệ, sai ngày | Nguồn cũ cảnh báo, thiếu nguồn chặn cả ngày |
+
+[Kiểm thử tích hợp](../backend/tests/integration/test_pipeline.py) chèn sai lệch vào PostgreSQL, xác nhận trạng thái và nội dung bản chụp. [Kiểm thử nguồn](../backend/tests/unit/test_demo_source.py) kiểm ngày, tháng, chuyển động tồn, đơn và tài liệu. [Bằng chứng theo kỳ](progress/giai-doan-a.md) ghi số lần chạy và kết quả thực tế. Kiểm thử file thật, nguồn API và G001 chờ giai đoạn B và C.

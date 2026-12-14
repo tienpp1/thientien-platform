@@ -91,3 +91,28 @@ jobs:
         run: |
           export DEMO_PASSWORD="$(openssl rand -hex 24)"
           make demo-accounts e2e
+
+  demo:
+    runs-on: ubuntu-latest
+    services:
+      postgres: *postgres
+    env:
+      APP_MODE: demo
+      DATABASE_URL: postgresql+psycopg://thientien@127.0.0.1:5432/thientien_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked --project backend
+      - name: Kiểm tra 71 ngày trên PostgreSQL trống và khi chạy lại
+        run: |
+          set -euo pipefail
+          export DEMO_PASSWORD="$(openssl rand -hex 24)"
+          export UV_OFFLINE=1
+          time make demo-seed
+          (cd backend && uv run --locked python -m app.demo.stats) | tee data/first.json
+          time make demo-seed
+          (cd backend && uv run --locked python -m app.demo.stats) | tee data/second.json
+          cmp data/first.json data/second.json

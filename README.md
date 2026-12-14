@@ -1,6 +1,6 @@
 # Phần mềm quản lý Thiên Tiến
 
-M1 cung cấp đăng nhập, quản lý người dùng, phân quyền và nhật ký. [AGENTS.md](AGENTS.md) mô tả kiến trúc và nghiệp vụ. Xem [tiến độ Giai đoạn A](docs/progress/giai-doan-a.md) để biết các tính năng đã kiểm thử.
+Nền ứng dụng hỗ trợ đăng nhập, quản lý người dùng, phân quyền và nhật ký. M2 và M3 bổ sung bộ quy tắc và dữ liệu Quản trị đã kiểm tra trong PostgreSQL. [AGENTS.md](AGENTS.md) mô tả kiến trúc và nghiệp vụ. Xem [tiến độ Giai đoạn A](docs/progress/giai-doan-a.md) để biết các tính năng đã kiểm thử.
 
 ## Chạy demo cục bộ
 
@@ -8,10 +8,28 @@ Dùng WSL2 Ubuntu, Git, GNU Make, Docker Compose, uv với Python 3.12, Node.js 
 
 1. Chạy `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trong terminal. Nếu chưa có `infra/.env`, sao chép `infra/.env.example` thành `infra/.env`, đặt quyền 600. Giữ `APP_MODE=demo`. Tạo riêng mật khẩu PostgreSQL và `DEMO_PASSWORD`, mỗi mật khẩu dài và ngẫu nhiên. Không đưa tệp này vào Git.
 2. Điền `DATABASE_URL` và `TEST_DATABASE_URL` theo dạng `postgresql+psycopg://thientien:<mật-khẩu-đã-mã-hóa-URL>@127.0.0.1:<cổng>/<tên-db>`. Dùng cùng cổng và mật khẩu với Compose. Tên DB lần lượt là `thientien` và `thientien_test`.
-3. Chạy `make setup` rồi `make dev`. Trong terminal thứ hai chạy `make demo-accounts` để nâng schema và tạo sáu tài khoản ở §18. Chạy lại giữ nguyên mật khẩu và quyền hiện có. M1 chưa sinh giao dịch.
+3. Chạy `make setup` rồi `make dev`. Trong terminal thứ hai chạy `make demo-seed` để nâng schema, tạo sáu tài khoản ở §18 và xử lý giao dịch. Lệnh `make demo-accounts` chỉ tạo tài khoản và dữ liệu nền. Chạy lại giữ nguyên mật khẩu và quyền hiện có.
 4. Mở [Đăng nhập](http://localhost:3000/dang-nhap) với một trong các tên `ceo.demo`, `admin.demo`, `qlcn.danang.demo`, `thumua.hoang.demo`, `sales.demo`, `nhanvien.demo`. Dùng `DEMO_PASSWORD` từ lần tạo tài khoản đầu tiên. Chỉ admin có menu Người dùng và quyền và Nhật ký trong sáu tài khoản này.
 
 Cookie phiên dùng Secure. Trình duyệt phải hỗ trợ Secure trên localhost hoặc truy cập qua HTTPS. API [kiểm tra sức khỏe](http://127.0.0.1:8000/health) trả 200 khi PostgreSQL đáp ứng. Mỗi phản hồi API mang `X-Request-ID` tương ứng với log JSON.
+
+## Dữ liệu demo M3
+
+Dùng database PostgreSQL 16 riêng dành cho demo. `make demo-seed` kiểm tra chế độ demo và mật khẩu, nâng schema tới `0004` rồi chạy `python -m app.demo.generator --seed 2026 --from 2026-10-01 --to 2026-12-10` qua uv trong backend. Lệnh sinh 71 ngày lũy kế theo tháng và 20 tài liệu DOCX mẫu có 24 phiên bản trong `data/demo-documents/`. Tài liệu sẽ được nhập vào kho ở M7. Ảnh mẫu SVG nằm ở `frontend/public/demo/`.
+
+Để nghiệm thu từ DB trống, đặt `DATABASE_URL` trỏ tới database mới và chạy từ gốc repo sau khi thiết lập môi trường ở trên.
+
+```bash
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+time make demo-seed
+(cd backend && uv run --locked python -m app.demo.stats)
+time make demo-seed
+(cd backend && uv run --locked python -m app.demo.stats)
+```
+
+Lệnh thống kê dùng cho database nghiệm thu sạch. Lệnh kiểm tra có đúng một lần chạy và một bản chụp mỗi ngày, đủ kết quả BLOCK, đúng hai ngày thiếu ảnh chụp tồn theo thiết kế. Số giao dịch chỉ tính ngày chứng từ, số dòng V1 tính cả lũy kế. CI so sánh hai kết quả. Có thể chạy lại sau gián đoạn. Nguồn và quy tắc không đổi sẽ dùng lại lần phát hành cũ sau khi đối chiếu V1. Khi nguồn thay đổi, phiên bản mới chỉ thay thế bản hiện hành sau khi vượt cổng kiểm tra.
+
+Truy vấn lịch sử bằng `report_run` và `check_result` theo `run_id`. Khi lấy số liệu, lọc `status='PUBLISHED'` theo một Ngày dữ liệu, đọc `report_snapshot.payload` để xem các chỉ tiêu đã chốt. C073 và W001 giới hạn bảng tồn theo nhóm. Xem [phạm vi kiểm tra](docs/rule-coverage.md). Giao diện báo cáo thuộc M4.
 
 ## Xác thực hai bước
 

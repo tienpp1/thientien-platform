@@ -42,6 +42,12 @@ def save_catalog(db: Session, engine: RuleEngine, products: Sequence[RuleLine]) 
     if any(item.source != "PRODUCT" for item in products):
         raise ValueError("C013: Danh mục chỉ nhận dòng sản phẩm.")
     catalog = engine.classify_catalog(products)
+    persist_catalog(db, catalog)
+    return catalog
+
+
+def persist_catalog(db: Session, catalog: Catalog) -> None:
+    """Ghi lại đúng kết quả M2 đã dùng cho V1 khi cổng kiểm tra cho phép."""
     for batch in batched(catalog.items(), 1000):
         rows = [
             {
@@ -69,4 +75,3 @@ def save_catalog(db: Session, engine: RuleEngine, products: Sequence[RuleLine]) 
                 set_=changes | {"updated_at": func.now(), "classified_at": func.now()},
             )
         )
-    return catalog
