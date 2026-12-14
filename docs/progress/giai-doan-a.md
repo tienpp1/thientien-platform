@@ -217,7 +217,7 @@ Các mã khác có 0 lượt trên V1 chuẩn. [Phạm vi từng mã](../rule-co
 
 ## M4 · Dashboard và báo cáo CEO
 
-[PR #5](https://github.com/tienpp1/thientien-platform/pull/5) đã merge vào main tại `68ad5b7`. Nhánh `feat/m4-ceo-report`. Migration 0005 và ADR-019 bổ sung bản chụp theo Kiot, kế hoạch, cấu hình và tham chiếu ngày tồn. API, màn hình, in A4, PDF và Excel dùng chung bảng sau phân quyền.
+[PR #5](https://github.com/tienpp1/thientien-platform/pull/5) đã merge vào main tại `68ad5b7`. Nhánh `feat/m4-ceo-report`, [PR #6](https://github.com/tienpp1/thientien-platform/pull/6) vào `main`, commit triển khai `dff277f`. Xem [kiểm tra trên commit cuối](https://github.com/tienpp1/thientien-platform/pull/6/checks). Migration 0005 và ADR-019 bổ sung bản chụp theo Kiot, kế hoạch, cấu hình và tham chiếu ngày tồn. API, màn hình, in A4, PDF và Excel dùng chung bảng sau phân quyền.
 
 - Đã đối chiếu M3 qua SQL độc lập. Hai lần `make demo-seed` từ DB M4 trống và chạy lại mất 8 phút 42,324 giây và 4 phút 59,341 giây. Cả hai thống kê trùng SHA-256 M3. Có 355 phần chi tiết và 200 phần kế hoạch, tháng 10 không có kế hoạch.
 - `cd backend && uv run --locked python tests/verify_demo_reports.py` qua 71/71 ngày. W001 chặn riêng tồn theo nhóm, giữ nguyên tổng, các cột trống 13/11 và 03/12. Tệp đối chiếu cục bộ trong `data/m4`.
