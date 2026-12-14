@@ -10,6 +10,9 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api, can, message, type Schema } from "@/lib/api";
+import { Icon } from "./icon";
+import { reportsAllowed } from "@/lib/report";
+import { roles } from "@/lib/api";
 import { Brand } from "@/components/brand";
 
 const Session = createContext<Schema["AuthContext"] | null>(null);
@@ -20,16 +23,24 @@ export function useUser() {
 }
 
 const pages = [
-  { url: "/tong-quan", title: "Tổng quan" },
+  { url: "/tong-quan", title: "Tổng quan", icon: "home" },
+  { url: "/quan-tri/bao-cao-ceo", title: "Báo cáo CEO", icon: "report" },
   {
     url: "/cai-dat/nguoi-dung",
     title: "Người dùng và quyền",
     flag: "manage_users",
+    icon: "users",
   },
-  { url: "/cai-dat/nhat-ky", title: "Nhật ký", flag: "view_audit" },
+  {
+    url: "/cai-dat/nhat-ky",
+    title: "Nhật ký",
+    flag: "view_audit",
+    icon: "history",
+  },
 ] as const;
 
 export function Workspace({ children }: { children: ReactNode }) {
+  const [collapsed, toggle] = useState(false);
   const pathname = usePathname();
   const [user, setUser] = useState<Schema["AuthContext"]>();
   const [error, setError] = useState("");
@@ -65,43 +76,82 @@ export function Workspace({ children }: { children: ReactNode }) {
         {error || "Đang tải…"}
       </main>
     );
-  const menu = pages.filter(
-    (page) => !("flag" in page) || can(user, page.flag),
+  const menu = pages.filter((page) =>
+    page.icon === "report"
+      ? reportsAllowed(user)
+      : !("flag" in page) || can(user, page.flag),
   );
   const allowed = menu.some((page) => page.url === pathname);
   return (
     <Session.Provider value={user}>
-      <header className="border-b border-border bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-5 py-4">
+      <div className={collapsed ? "workspace compact" : "workspace"}>
+        <aside className="sidebar">
           <Brand />
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="hidden sm:inline">{user.full_name}</span>
-            <button className="secondary" onClick={logout}>
+          <nav aria-label="Điều hướng">
+            {menu.map((page) => (
+              <Link
+                key={page.url}
+                href={page.url}
+                aria-label={page.title}
+                title={page.title}
+                aria-current={pathname === page.url ? "page" : undefined}
+              >
+                <Icon name={page.icon} size={19} />
+                <span>{page.title}</span>
+              </Link>
+            ))}
+          </nav>
+        </aside>
+        <div className="min-w-0">
+          <header className="topbar">
+            <button
+              className="hidden md:block cursor-pointer"
+              onClick={() => toggle(!collapsed)}
+              aria-label="Thu gọn điều hướng"
+              aria-expanded={!collapsed}
+            >
+              <Icon name="menu" />
+            </button>
+            <span className="hidden md:block text-slate-500">
+              Quản lý Thiên Tiến　/　
+              <strong className="text-slate-800">
+                {menu.find((p) => p.url === pathname)?.title}
+              </strong>
+            </span>
+            <span className="ml-auto leading-tight text-right">
+              <b>{user.full_name}</b>
+              {user.full_name !== roles[user.role] && (
+                <small className="block text-slate-500">
+                  {roles[user.role]}
+                </small>
+              )}
+            </span>
+            <button
+              className="secondary flex gap-2 items-center"
+              onClick={logout}
+            >
+              <Icon name="logout" size={15} />
               Đăng xuất
             </button>
-          </div>
+          </header>
+          <main
+            className={
+              pathname === "/quan-tri/bao-cao-ceo"
+                ? "report-shell"
+                : "mx-auto w-full max-w-6xl px-5 py-8"
+            }
+          >
+            {error && <p role="alert">{error}</p>}
+            {allowed ? (
+              children
+            ) : (
+              <p role="alert">
+                Tài khoản của bạn không có quyền xem trang này.
+              </p>
+            )}
+          </main>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-5 overflow-auto px-5 text-sm font-semibold text-slate-600">
-          {menu.map((page) => (
-            <Link
-              key={page.url}
-              href={page.url}
-              aria-current={pathname === page.url ? "page" : undefined}
-              className="whitespace-nowrap border-b-2 border-transparent py-3 hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800"
-            >
-              {page.title}
-            </Link>
-          ))}
-        </nav>
-      </header>
-      <main className="mx-auto w-full max-w-6xl grow px-5 py-8">
-        {error && <p role="alert">{error}</p>}
-        {allowed ? (
-          children
-        ) : (
-          <p role="alert">Tài khoản của bạn không có quyền xem trang này.</p>
-        )}
-      </main>
+      </div>
     </Session.Provider>
   );
 }

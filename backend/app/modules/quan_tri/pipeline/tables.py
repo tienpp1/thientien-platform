@@ -238,3 +238,12 @@ discontinued = table(
     *strings("source"),
     Column("imported_at", timestamp, nullable=False, server_default=func.now()),
 )
+
+part = table(
+    "report_snapshot_part",
+    run_key(),
+    Column("kiot_code", String, primary_key=True),
+    Column("section", String, primary_key=True),
+    *strings("branch_code"),
+    Column("payload", JSONB, nullable=False),
+)

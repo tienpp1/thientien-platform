@@ -141,6 +141,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/ceo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ceo */
+        get: operations["ceo_api_reports_ceo_get"];
+        put?: never;
+        /** Run */
+        post: operations["run_api_reports_ceo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/ceo/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download */
+        get: operations["download_api_reports_ceo__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notice */
+        get: operations["notice_api_reports_notice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -211,6 +263,32 @@ export interface components {
             full_name: string;
             role: components["schemas"]["Role"];
             scope: components["schemas"]["Scope"];
+        };
+        /** Column */
+        Column: {
+            /** Title */
+            title: string;
+            unit: components["schemas"]["Unit"];
+            /**
+             * Highlight
+             * @default false
+             */
+            highlight: boolean;
+        };
+        /** Command */
+        Command: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "rerun" | "accept";
         };
         /** CreateUser */
         CreateUser: {
@@ -305,11 +383,106 @@ export interface components {
              */
             db: "ok" | "unavailable" | "unconfigured";
         };
+        /** Job */
+        Job: {
+            /** Run Id */
+            run_id: number;
+            /** Status */
+            status: string;
+            /** Failed */
+            failed: string[];
+        };
+        /** Metric */
+        Metric: {
+            /** Actual */
+            actual: string;
+            /** Plan */
+            plan: string | null;
+            /** Target */
+            target: string | null;
+            /** Month */
+            month: string | null;
+            /** Pace */
+            pace: string | null;
+            month_tone: components["schemas"]["Tone"];
+            pace_tone: components["schemas"]["Tone"];
+        };
         /** @enum {string} */
         Module: "quan_tri" | "mo_chuoi" | "kiem_dem" | "admin";
+        /** Notice */
+        Notice: {
+            /** Date */
+            date: string | null;
+            /** Failures */
+            failures: string[];
+        };
         People: ("ALL" | "SELF") | string[];
+        /** Progress */
+        Progress: {
+            /** Label */
+            label: string;
+            completed: components["schemas"]["Metric"];
+            forecast: components["schemas"]["Metric"];
+            purchase: components["schemas"]["Metric"];
+        };
+        /** Report */
+        Report: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Data Date
+             * Format: date
+             */
+            data_date: string;
+            /**
+             * Report Date
+             * Format: date
+             */
+            report_date: string;
+            /** Synced At */
+            synced_at: string;
+            /** Scope */
+            scope: string;
+            /** Sources */
+            sources: string[];
+            /** Demo */
+            demo: boolean;
+            /** Days */
+            days: number;
+            /** Elapsed */
+            elapsed: string;
+            /** Progress */
+            progress: components["schemas"]["Progress"][];
+            /** Tables */
+            tables: components["schemas"]["Table"][];
+            /** Warnings */
+            warnings: string[];
+            /** Blocked */
+            blocked: string[];
+            /** Can Publish */
+            can_publish: boolean;
+            /** Can Export */
+            can_export: boolean;
+            /** Branches */
+            branches: {
+                [key: string]: string;
+            };
+            /** Dates */
+            dates: string[];
+        };
         /** @enum {string} */
         Role: "ceo" | "admin" | "branch_manager" | "buyer" | "sales" | "staff" | "tech_admin";
+        /** Row */
+        Row: {
+            /** Label */
+            label: string;
+            /** Level */
+            level: number;
+            /** Values */
+            values: (string | null)[];
+            /** Tones */
+            tones: components["schemas"]["Tone"][];
+        };
         /** Scope */
         Scope: {
             /** Modules */
@@ -333,11 +506,33 @@ export interface components {
              */
             status: "active" | "locked";
         };
+        /** Table */
+        Table: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Heading */
+            heading: string;
+            /** Columns */
+            columns: components["schemas"]["Column"][];
+            /** Rows */
+            rows: components["schemas"]["Row"][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** Token */
         Token: {
             /** Token */
             token: string;
         };
+        /** @enum {string} */
+        Tone: "green" | "amber" | "red" | "neutral";
+        /** @enum {string} */
+        Unit: "vnd" | "ratio" | "day";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -598,6 +793,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ceo_api_reports_ceo_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                branch?: string | null;
+                run_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_api_reports_ceo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_reports_ceo__kind__get: {
+        parameters: {
+            query: {
+                run_id: number;
+                day: string;
+                branch?: string | null;
+            };
+            header?: never;
+            path: {
+                kind: "pdf" | "xlsx" | "print";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notice_api_reports_notice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notice"];
                 };
             };
         };

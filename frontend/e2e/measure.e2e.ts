@@ -1,0 +1,116 @@
+import { test, expect } from "@playwright/test";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { performance } from "node:perf_hooks";
+
+function summary(input: number[]) {
+  const samples = [...input].sort((a, b) => a - b);
+  const rank = (p: number) =>
+    Math.round(samples[Math.ceil(samples.length * p) - 1]);
+  return {
+    n: samples.length,
+    first: Math.round(input[0]),
+    mean: Math.round(samples.reduce((a, b) => a + b, 0) / samples.length),
+    p50: rank(0.5),
+    p90: rank(0.9),
+    p95: rank(0.95),
+    max: rank(1),
+  };
+}
+if (process.env.MEASURE_REPORT === "1") {
+  test("Đo báo cáo trên bản production", async ({ page }) => {
+    test.setTimeout(1200000);
+    const path = "../data/m4/";
+    mkdirSync(path, { recursive: true });
+    const password = process.env.DEMO_PASSWORD;
+    if (!password) throw Error("Cần cấu hình demo");
+    await page.route("**/*", (r) =>
+      new URL(r.request().url()).origin === "http://localhost:3000"
+        ? r.continue()
+        : r.abort(),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/dang-nhap");
+    await page.getByLabel("Tên đăng nhập").fill("ceo.demo");
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await page.waitForURL("**/tong-quan");
+    const samples: Record<string, { api: number[]; screen: number[] }> = {};
+    async function measure(name: string, act: () => Promise<unknown>) {
+      const request = page.waitForResponse(
+        (r) => r.url().includes("/api/reports/ceo") && r.status() === 200,
+      );
+      const start = performance.now();
+      await act();
+      const resp = await request;
+      await resp.finished();
+      await page.locator("[data-run] #year").waitFor({ state: "attached" });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      const elapsed = performance.now() - start;
+      const timing = resp.request().timing();
+      expect(timing.responseEnd).toBeGreaterThan(0);
+      const result = (samples[name] ??= { api: [], screen: [] });
+      result.api.push(timing.responseEnd);
+      result.screen.push(elapsed);
+    }
+    for (let i = 0; i < 30; i++) {
+      await measure("open", () =>
+        page.goto("/quan-tri/bao-cao-ceo", { waitUntil: "commit" }),
+      );
+      for (const branch of ["DN", "HN", "QN", "HCM", ""]) {
+        await measure(branch || "company", () =>
+          page
+            .getByRole("combobox", { name: "Chi nhánh" })
+            .selectOption(branch),
+        );
+      }
+      await measure("date", () =>
+        page
+          .getByRole("combobox", { name: "Ngày dữ liệu" })
+          .selectOption("2026-11-30"),
+      );
+      writeFileSync(path + "raw.json", JSON.stringify(samples));
+    }
+    const ref = await page.request.get("/api/reports/ceo");
+    expect(ref.ok()).toBeTruthy();
+    const { run_id, data_date } = await ref.json();
+    const exports: Record<string, number[]> = { pdf: [], xlsx: [] };
+    for (let i = 0; i < 10; i++) {
+      for (const kind of Object.keys(exports)) {
+        const start = performance.now();
+        const download = await page.request.get(
+          `/api/reports/ceo/${kind}?day=${data_date}&run_id=${run_id}`,
+        );
+        expect(download.ok()).toBeTruthy();
+        await download.body();
+        exports[kind].push(performance.now() - start);
+        await download.dispose();
+      }
+    }
+    writeFileSync(
+      path + "exports.json",
+      JSON.stringify(
+        {
+          pdf: summary(exports.pdf),
+          xlsx: summary(exports.xlsx),
+          samples: exports,
+        },
+        null,
+        2,
+      ),
+    );
+    const stats = Object.fromEntries(
+      Object.entries(samples).map(([key, s]) => [
+        key,
+        { api: summary(s.api), screen: summary(s.screen) },
+      ]),
+    );
+    writeFileSync(path + "metrics.json", JSON.stringify(stats, null, 2));
+    for (const row of Object.values(stats))
+      expect(Math.max(row.api.p90, row.screen.p90)).toBeLessThanOrEqual(3000);
+  });
+}

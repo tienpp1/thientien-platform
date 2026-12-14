@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { version } from "../../package.json";
 import "./globals.css";
+import "./reports.css";
 
 export const metadata: Metadata = {
   title: "Phần mềm quản lý Thiên Tiến",
@@ -21,7 +22,7 @@ export default async function RootLayout({
     <html lang="vi">
       <body className="flex min-h-dvh flex-col">
         {isDemo && (
-          <div className="border-b border-amber-200 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+          <div className="demo-strip">
             DỮ LIỆU GIẢ LẬP — chỉ để thử chức năng
           </div>
         )}

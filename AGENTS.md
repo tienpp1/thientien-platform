@@ -682,6 +682,7 @@ Chi tiết từng ngày và prompt cho từng mốc nằm trong tài liệu "K�
 | ADR-016 | 11/12/2026 | Quyết định mặc định cho 6 điểm mở (trả NCC, kiểm đếm, ảnh, nội bộ, màu/kế hoạch, tồn theo ngày) — mục 5.5, 7, 8.4, 10 | Khách không có thời gian trả lời; đều cấu hình được |
 | ADR-017 | 11/12/2026 | Mã tạm: năm nhập mặc định = năm hiện tại (cấu hình được) | Hai sheet Rule Book mâu thuẫn; chọn bản quy tắc chi tiết |
 | ADR-018 | 13/12/2026 | Đính chính E026, ưu tiên mã đầu tên đủ căn cứ khi lệch người hoặc năm, giữ C019 | Quy tắc 22 dòng 24 thay cách diễn giải cũ, §0.8, §6.4, §6.5 |
+| [ADR-019](docs/adr/ADR-019.md) | 14/12/2026 | Phần chi tiết bất biến theo Kiot và PDF ngoại tuyến bằng fpdf2, Roboto | Lọc quyền trước tổng hợp, giữ lịch sử và in tiếng Việt |
 
 ---
 

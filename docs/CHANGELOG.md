@@ -1,6 +1,13 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M3
+## Chưa phát hành · M4
+
+- Bổ sung [báo cáo quản trị CEO](reports-ceo.md) có bộ lọc ngày và chi nhánh, ba KPI, tiến độ bán và mua, chi tiết mua bán, thu mua, Sales, nội bộ và lịch sử tồn. Có in A4, PDF nhúng phông và Excel chín trang tính.
+- Migration `0005` tạo `report_snapshot_part` và cấu hình báo cáo. Kiểm tra C015–C017 trên bản chụp trước khi phát hành. Các nguồn vẫn qua cùng cổng kiểm tra M3. W001 hoặc C073 giới hạn riêng bảng tồn theo nhóm.
+- API áp dụng quyền xem, phạm vi, cột, in, tải và phát hành ở máy chủ. Bổ sung thông báo, chạy lại, xác nhận cảnh báo và lịch 06:00. Từ chối xác nhận WARN khi lần xử lý mới nhất của ngày đã bị chặn.
+- Thêm đối chiếu PostgreSQL 71 ngày, kiểm thử phân quyền, Playwright, đọc lại bản in, PDF, Excel và đo thời gian báo cáo. Không đổi quy tắc M2 hoặc dữ liệu nguồn M3.
+
+## M3
 
 - Thêm `SourceBundle`, `DemoSource` và lệnh `make demo-seed` dùng lại bộ quy tắc M2 trên dữ liệu ảo. Có kế hoạch tháng 11 và 12, tài khoản demo, SVG và DOCX mẫu.
 - Migration `0004` lưu nguồn, V1, cấu hình đối tác nội bộ, danh sách hàng ngừng kinh doanh, hàng chờ phân loại, kế hoạch, ảnh chụp tồn, lần xử lý, kết quả đối chiếu và bản chụp phát hành bất biến.

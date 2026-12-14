@@ -15,6 +15,7 @@ from app.core.db import create_db_engine
 from app.modules.quan_tri.pipeline import tables as t
 from app.modules.quan_tri.pipeline.build_v1 import CatalogCache
 from app.modules.quan_tri.pipeline.run import process
+from app.modules.quan_tri.reports.snapshot import freeze_plans
 from app.modules.quan_tri.sources.base import Source
 from app.modules.quan_tri.sources.demo import END, SIZES, START, DemoSource
 from app.platform.models import Kiot, User
@@ -112,6 +113,15 @@ def generate(config: Settings, seed: int, start: date, end: date) -> None:
                     result = process(db, day, bundles, cache)
                     if result.status == "PUBLISHED" and day in (date(2026, 11, 30), END):
                         plans(db, day, result.id)
+                        ids = list(
+                            db.scalars(
+                                select(t.run.c.id).where(
+                                    t.run.c.status == "PUBLISHED",
+                                    t.run.c.data_date.between(day.replace(day=1), day),
+                                )
+                            )
+                        )
+                        freeze_plans(db, day, ids)
                 if result.status != "PUBLISHED":
                     raise SystemExit(f"{day} BLOCKED {sorted(result.failed)}")
                 print(

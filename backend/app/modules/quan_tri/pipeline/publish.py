@@ -11,6 +11,8 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from ..checks.registry import Gate
 from ..classification.repository import persist_catalog
+from ..reports import snapshot
+from ..reports.checks import check_output
 from ..rules.prices import product_key
 from ..sources.base import SourceBundle
 from . import tables as t
@@ -95,6 +97,7 @@ def publish(db: Session, draft: Draft) -> Result:
         != expected
     ):
         raise ValueError("Chỉ phát hành bản nháp.")
+    parts = {}
     if draft.error:
         gate = Gate(missing_source=draft.error == "W003")
         gate.errors[draft.error] = 1
@@ -106,10 +109,29 @@ def publish(db: Session, draft: Draft) -> Result:
     else:
         assert draft.output is not None
         gate = check(db, draft.id, draft.bundles, draft.output, draft.cache.catalog, draft.internal)
+        if "C022" not in gate.failed:
+            existing = {}
+            if draft.recheck:
+                existing = {
+                    row.kiot_code: snapshot.Part.model_validate(row.payload)
+                    for row in db.execute(
+                        select(t.part).where(
+                            t.part.c.run_id == draft.id, t.part.c.section == "detail"
+                        )
+                    )
+                }
+            if existing:
+                snapshot.reconcile(existing, draft.output, gate)
+                check_output(gate, draft.day, existing)
+            else:
+                parts = snapshot.prepare(db, draft.id, draft.day, draft.bundles, gate, draft.output)
+                check_output(gate, draft.day, parts)
         records = gate.records(draft.id)
     if draft.recheck:
         # Đọc lại V1 để phát hiện sai lệch kể cả khi nguồn không đổi.
         if "C022" not in gate.failed:
+            if parts:
+                snapshot.save(db, draft.id, draft.day, parts)
             return Result(draft.id, "PUBLISHED", set())
         previous = draft.id
         draft.id = db.execute(
@@ -131,6 +153,7 @@ def publish(db: Session, draft: Draft) -> Result:
     if "C022" in gate.failed:
         db.execute(stmt.values(status="BLOCKED"))
         return Result(draft.id, "BLOCKED", gate.failed)
+    snapshot.save(db, draft.id, draft.day, parts)
     save_public_data(db, draft)
     db.execute(update(t.run).where(published(draft.day)).values(status="SUPERSEDED"))
     db.execute(stmt.values(status="PUBLISHED", published_at=func.now()))
