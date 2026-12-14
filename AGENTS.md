@@ -293,12 +293,12 @@ Trạng thái kỹ thuật **`PENDING` = CHỜ PHÂN LOẠI** (không phải nh�
 - Mọi phép chia an toàn: mẫu số 0/trống → "—" (E024). Làm tròn chỉ khi hiển thị (tiền: đồng; %: 2 chữ số thập phân, bỏ số 0 thừa: `24,4%`, `107,5%`).
 
 ### 8.3. Các khối (thứ tự như mẫu)
-0. **Tiêu đề:** "Báo cáo tháng YYYY-MM · Lũy kế đến dd/MM/yyyy" + Ngày báo cáo + trạng thái dữ liệu (nguồn, lần đồng bộ cuối, cảnh báo) + nhãn **"DỮ LIỆU GIẢ LẬP"** khi chạy demo.
+0. **Tiêu đề:** "Báo cáo tháng MM/YYYY · Lũy kế đến dd/MM/yyyy" + Ngày báo cáo + trạng thái dữ liệu (nguồn, lần đồng bộ cuối, cảnh báo) + nhãn **"DỮ LIỆU GIẢ LẬP"** khi chạy demo.
 1. **Thẻ KPI (3 thẻ):** Doanh thu hoàn thành · Doanh thu dự kiến · Thu mua; mỗi thẻ: giá trị, Kế hoạch tháng + % đạt, Cần đạt đến hiện tại + % đạt (tô màu).
 2. **Tiến độ bán** (Tổng công ty + 4 chi nhánh; thanh Hoàn thành và Dự kiến so kế hoạch, vạch "cần đạt đến hiện tại") và **Tiến độ mua** (Hoàn thành).
 3. **I. Chi tiết mua bán:** Tổng công ty → từng chi nhánh; mỗi phạm vi có A. MẢNG BÁN HÀNG (Hàng cũ, Hàng mới) và B. MẢNG MUA HÀNG (Hàng cũ, Hàng mới). Cột: Kế hoạch tháng · Cần đạt đến hiện tại · Tổng DT (nếu hoàn thành) · Đơn hàng chưa hoàn thành · Tính doanh thu · % DT dự kiến so KH tháng · % DT hoàn thành so KH tháng · % DT dự kiến so thời gian · % DT hoàn thành so thời gian. (Mảng mua: Đơn chưa hoàn thành = 0, chỉ một cột kết quả.)
 4. **II. Mua hàng** (`LNG = (Tổng bán − Tổng nhập) / Tổng bán`): Tổng công ty → Hàng mới / Hàng cũ → từng chi nhánh → Hàng mới, Hàng cũ → **từng người thu mua** (danh sách động, gồm Chưa xác định, Đồ gia dụng…). Cột: Kế hoạch tháng · Cần đạt · Tiền mua · Tiền bán (dự kiến) · LNG · % so KH tháng · % so thời gian.
-5. **III. Kết quả Sales:** Tổng công ty → chi nhánh → **từng nhân viên bán** (động). Cột như khối I + "Doanh thu bán tồn kho dự kiến" (⚠️ chưa rõ công thức → ẩn mặc định, cấu hình `show_stock_sales_forecast=false`). Sau đó bảng **Điều chuyển nội bộ đã loại khỏi doanh thu** (mục 7).
+5. **III. Kết quả bán hàng:** Tổng công ty → chi nhánh → **từng nhân viên bán** (động). Cột như khối I + "Doanh thu bán tồn kho dự kiến" (⚠️ chưa rõ công thức → ẩn mặc định, cấu hình `show_stock_sales_forecast=false`). Sau đó bảng **Điều chuyển nội bộ đã loại khỏi doanh thu** (mục 7).
 6. **IV. Báo cáo tồn kho theo ngày:** hàng = Tổng công ty → chi nhánh → Hàng mới, Hàng cũ, rồi các **nhãn năm** thực có trong V1 (2022…2026, 2026 - Hàng mới, Không còn KD, Không xác định); cột = các ngày trong tháng (mới nhất bên trái), ngày không có dữ liệu để trống. Thêm 2 bảng theo Rule 69, 70: **Tồn theo người thu mua** và **Tồn theo nhóm sản phẩm** (4 tên đầy đủ, tách Hàng mới/Hàng cũ).
 - **Danh sách động** cho người thu mua, nhân viên, nhãn năm (Rule 71, E023). Không giới hạn số dòng mẫu.
 - **Xuất:** nút "In / Xuất PDF" (stylesheet in A4 dọc, khối IV A4 ngang, như mẫu) và "Xuất Excel" (mỗi khối một sheet).
@@ -682,7 +682,7 @@ Chi tiết từng ngày và prompt cho từng mốc nằm trong tài liệu "K�
 | ADR-016 | 11/12/2026 | Quyết định mặc định cho 6 điểm mở (trả NCC, kiểm đếm, ảnh, nội bộ, màu/kế hoạch, tồn theo ngày) — mục 5.5, 7, 8.4, 10 | Khách không có thời gian trả lời; đều cấu hình được |
 | ADR-017 | 11/12/2026 | Mã tạm: năm nhập mặc định = năm hiện tại (cấu hình được) | Hai sheet Rule Book mâu thuẫn; chọn bản quy tắc chi tiết |
 | ADR-018 | 13/12/2026 | Đính chính E026, ưu tiên mã đầu tên đủ căn cứ khi lệch người hoặc năm, giữ C019 | Quy tắc 22 dòng 24 thay cách diễn giải cũ, §0.8, §6.4, §6.5 |
-| [ADR-019](docs/adr/ADR-019.md) | 14/12/2026 | Phần chi tiết bất biến theo Kiot và PDF ngoại tuyến bằng fpdf2, Roboto | Lọc quyền trước tổng hợp, giữ lịch sử và in tiếng Việt |
+| [ADR-019](docs/adr/ADR-019.md) | 14/12/2026 | Phần chi tiết bất biến theo Kiot và PDF ngoại tuyến bằng fpdf2, Roboto | Lọc quyền trước tổng hợp, giữ lịch sử và in tiếng Việt. M4.1 dùng MM/YYYY và “Bán hàng” ở §8.3 theo phản hồi nghiệm thu ngày 15/12/2026, giữ nguyên khóa dữ liệu |
 
 ---
 

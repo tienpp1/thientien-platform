@@ -4,10 +4,11 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 from app.core.money import safe_ratio
 
-from .models import Column, Metric, Progress, Table, metric
+from .models import Allocation, Column, Metric, Progress, Table, metric
 from .snapshot import Part, Purchase, Sale
 
 type Plans = dict[tuple[str, str, str, str], int]
@@ -42,21 +43,42 @@ def partition[T](items: Iterable[T], key: Callable[[T], str]) -> dict[str, list[
     return dict(sorted(groups.items()))
 
 
-def plan_warnings(plans: Plans, branches: dict[str, str]) -> list[str]:
-    """§10. Cảnh báo phân bổ, giữ đúng mục tiêu chi nhánh cho KPI."""
-    mismatches = []
+def allocations(plans: Plans, branches: dict[str, str]) -> list[Allocation]:
+    """§10. Phân bổ trừ chỉ tiêu cùng phạm vi. Thu mua cá nhân chỉ có hàng cũ."""
+    rows = []
     for code, name in branches.items():
-        for role, segment, kinds, label in (
-            ("SELLER", "SALE", ("SALE_OLD", "SALE_NEW"), "bán"),
-            ("BUYER", "BUY", ("BUY_OLD",), "mua cũ"),
+        for role, segment, kinds in (
+            ("SELLER", "SALE", ("SALE_OLD", "SALE_NEW")),
+            ("BUYER", "BUY", ("BUY_OLD",)),
         ):
             target = total(plans.get((code, "BRANCH", kind, "")) for kind in kinds)
             people = [v for (b, r, s, _), v in plans.items() if (b, r, s) == (code, role, segment)]
-            if people and target is not None and sum(people) != target:
-                mismatches.append(f"{name} ({label})")
-    if not mismatches:
-        return []
-    return ["Kế hoạch nhân viên khác kế hoạch chi nhánh ở " + ", ".join(mismatches) + "."]
+            if people and target is not None:
+                assigned = sum(people)
+                rows.append(
+                    Allocation(
+                        branch=name,
+                        segment="BUY" if role == "BUYER" else "SALE",
+                        target=Decimal(target),
+                        assigned=Decimal(assigned),
+                        difference=Decimal(assigned - target),
+                    )
+                )
+    return rows
+
+
+def plan_warnings(plans: Plans, branches: dict[str, str]) -> list[str]:
+    """§10. Cảnh báo phân bổ, giữ đúng mục tiêu chi nhánh cho KPI."""
+    differences = [
+        f"{row.branch} ({'bán' if row.segment == 'SALE' else 'mua cũ'})"
+        for row in allocations(plans, branches)
+        if row.difference
+    ]
+    return (
+        ["Kế hoạch nhân viên khác kế hoạch chi nhánh ở " + ", ".join(differences) + "."]
+        if differences
+        else []
+    )
 
 
 @dataclass
@@ -76,7 +98,7 @@ class Period:
             "Kế hoạch tháng",
             "Cần đạt",
             "DT dự kiến",
-            "Đơn chưa xong",
+            "Đơn chưa hoàn thành",
             "Hoàn thành",
             "% dự kiến / KH",
             "% đạt / KH",
@@ -102,7 +124,7 @@ class Period:
         extra = ["DT bán tồn kho dự kiến"] if opts.show_stock_sales_forecast else []
         sales = Table(
             key="sales",
-            title="III. Kết quả Sales",
+            title="III. Kết quả bán hàng",
             heading="Nhân viên bán hàng",
             columns=columns(*names, *extra),
             rows=[],
@@ -111,8 +133,8 @@ class Period:
         transfers = Table(
             key="transfers",
             title="Điều chuyển nội bộ đã loại khỏi doanh thu",
-            heading="Nơi chuyển · Sales · Nơi nhận",
-            columns=columns("Hoàn thành", "Đơn chưa xong", "DT dự kiến"),
+            heading="Nơi chuyển · Nhân viên · Nơi nhận",
+            columns=columns("Hoàn thành", "Đơn chưa hoàn thành", "DT dự kiến"),
             rows=[],
         )
         incoming = Table(

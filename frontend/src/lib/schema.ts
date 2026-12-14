@@ -230,6 +230,22 @@ export interface components {
             status: "active" | "locked";
             scope: components["schemas"]["AssignedScope"];
         };
+        /** Allocation */
+        Allocation: {
+            /** Branch */
+            branch: string;
+            /**
+             * Segment
+             * @enum {string}
+             */
+            segment: "BUY" | "SALE";
+            /** Target */
+            target: string;
+            /** Assigned */
+            assigned: string;
+            /** Difference */
+            difference: string;
+        };
         /** AssignedScope */
         AssignedScope: {
             /** Modules */
@@ -383,6 +399,17 @@ export interface components {
              */
             db: "ok" | "unavailable" | "unconfigured";
         };
+        /** Issue */
+        Issue: {
+            /** Code */
+            code: string;
+            /** Summary */
+            summary: string;
+            /** Impact */
+            impact: string;
+            /** Action */
+            action: string;
+        };
         /** Job */
         Job: {
             /** Run Id */
@@ -404,6 +431,8 @@ export interface components {
             month: string | null;
             /** Pace */
             pace: string | null;
+            /** Variance */
+            variance: string | null;
             month_tone: components["schemas"]["Tone"];
             pace_tone: components["schemas"]["Tone"];
         };
@@ -457,6 +486,10 @@ export interface components {
             tables: components["schemas"]["Table"][];
             /** Warnings */
             warnings: string[];
+            /** Issues */
+            issues: components["schemas"]["Issue"][];
+            /** Allocations */
+            allocations: components["schemas"]["Allocation"][];
             /** Blocked */
             blocked: string[];
             /** Can Publish */
@@ -474,6 +507,8 @@ export interface components {
         Role: "ceo" | "admin" | "branch_manager" | "buyer" | "sales" | "staff" | "tech_admin";
         /** Row */
         Row: {
+            /** Caption */
+            caption?: string | null;
             /** Label */
             label: string;
             /** Level */

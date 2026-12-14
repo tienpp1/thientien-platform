@@ -141,3 +141,12 @@ Quy tắc 22 ở dòng 24 sheet “Tách tên thu mua và năm trên mã” áp 
 | E026, E027 | Duy trì ngày 20/06/2026 và 19/06/2025 trên V1. | `test_rule_book_pipeline` và đối chiếu 71 ngày |
 
 Lượt kiểm tra trên PostgreSQL cách ly sau sửa thứ tự C015 đạt 71/71 ngày cho từng mã C001–C017, C019 và C022. C073, W002 và W003 đạt 71/71. W001 cảnh báo 71 ngày theo thiết kế. Đã thử 17 trường hợp tích hợp báo cáo, cả cho phép lẫn từ chối thao tác. Xem [số liệu và giới hạn nghiệm thu](reports-ceo.md#đối-chiếu-demo-ngày-10122026).
+
+### M4.1 · Phân bổ và tồn theo nhóm
+
+| Phạm vi | Đối chiếu | Kết quả cục bộ |
+|---|---|---|
+| §8.2, §10 | `tests/verify_demo_reports.py` dựng mục tiêu từ V1 bằng SQL độc lập, so với từng khóa trong `plan_month` và bản chụp từng ngày. `test_allocations_preserve_monthly_scope_and_sign` kiểm tra cả hai dấu, thiếu kế hoạch và phạm vi. | PASS 71/71 ngày, tháng 10 trống, 8 phép so sánh mỗi ngày tháng 11 và 12. |
+| C015–C017, C022, E020 | `test_one_dong_preserves_views_and_exports` và `test_e020_compensated_errors` trong PostgreSQL. | PASS cả ±1 đồng và bù trừ. Bản nháp sai bị chặn. |
+| C073, W001 | `test_group_block_and_warnings` phân biệt xung đột ngữ nghĩa và thiếu nhóm. `group_demo_report.py` và `group.e2e.ts` kiểm tra bản đủ bốn nhóm, gồm tổng và từng chi nhánh, so V1 với API, trình duyệt và tệp xuất. | PASS. Tổng công ty 45 dòng, quản lý Đà Nẵng 11 dòng. Nguồn chuẩn vẫn có 27 mã chờ. |
+| §6.5, §8.3 IV | `test_not_double_count_and_history` giữ nhãn gốc và kiểm tra chú thích dòng con. | PASS. Không gộp dòng cha và chi tiết “Hàng mới”. |

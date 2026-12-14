@@ -48,7 +48,7 @@ def inventory(
         )
         result.append(table)
         if axis == "group" and period.day in unavailable:
-            table.note = "W001 hoặc C073 chặn riêng bảng nhóm. Tổng tồn vẫn đầy đủ."
+            table.note = "Chưa phát hành bảng nhóm. Tổng tồn vẫn đầy đủ."
             continue
         cells = {
             d: breakdown(items, axis)
@@ -82,6 +82,12 @@ def inventory(
                     names = [n for code, n in GROUP_NAMES.items() if code != "PENDING"]
                 for person in names:
                     add(person, 3, (branch, kind, person))
+                    if axis == "year" and person == "Không còn KD":
+                        table.rows[-1].caption = "Không còn kinh doanh"
+                    if kind == "NEW" and person == "Hàng mới":
+                        table.rows[-1].caption = (
+                            "Nhãn năm · Hàng mới" if axis == "year" else "Không tách người thu mua"
+                        )
         if axis == "year":
             add("Trong đó trên 180 ngày", 1, ("aged",))
     return result

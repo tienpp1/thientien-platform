@@ -1,6 +1,6 @@
 # Giai đoạn A — Bản demo dữ liệu ảo
 
-Cập nhật ngày 14/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
+Cập nhật ngày 15/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
 
 ## M1 · Nền tảng
 
@@ -240,9 +240,25 @@ Các mã khác có 0 lượt trên V1 chuẩn. [Phạm vi từng mã](../rule-co
 
 Bằng chứng cục bộ trong `data/m4/resume/`, ảnh trong `data/m4/screens/`. M5 còn trang Hàng hóa, xử lý 27 mã chờ phân loại, nhập kế hoạch và quản trị cấu hình. Dừng ở M4 chờ chủ repo quyết định merge.
 
+## M4.1 · Hoàn thiện sau nghiệm thu Dashboard và báo cáo CEO
+
+[PR #6](https://github.com/tienpp1/thientien-platform/pull/6) đã merge vào main tại `d23b6d7`. Tiếp tục trên `fix/m4-dashboard-refinement`. Không đổi pipeline, quy tắc phân loại, ngưỡng màu, dữ liệu mẫu hoặc schema PostgreSQL. Không có migration mới.
+
+- Đã bổ sung API phân bổ kế hoạch và chênh lệch đến Ngày dữ liệu. Mở chi tiết cảnh báo để xem từng chi nhánh, chiều nghiệp vụ và chênh lệch có dấu. Phần chi nhánh có cùng bộ lọc quyền như báo cáo.
+- Bản gốc có hai dòng “Hàng mới” vì dòng loại hàng có một dòng con cùng giá trị. Đã phân biệt nhãn năm và trường hợp không tách người thu mua ở cả màn hình, bản in và tệp xuất. Giữ nguyên nhãn gốc để đối chiếu.
+- Bằng chứng riêng trong `data/m4/refinement/`. Lần tạo dữ liệu từ DB trống bị ngắt sau 20/10. Chạy lại cùng lệnh trên cùng DB để tiếp tục. Chỉ đếm ngày đã phát hành, không suy từ ID tuần tự.
+- SQL độc lập dựng mục tiêu từ dữ liệu V1. Đà Nẵng tháng 12 giao cho nhân viên bán cao hơn chi nhánh 247.434.984 đ và thu mua cũ cao hơn 302.259.726 đ. Cả 4 chi nhánh đều lệch ở hai tháng có kế hoạch. Giữ nguyên kế hoạch chi nhánh cho KPI. Xem [số liệu và hướng dẫn](../reports-ceo.md#đối-chiếu-phân-bổ-theo-10).
+- Hai lần tạo và chạy lại có cùng thống kê SHA-256 `d570bad984ab3bcf0a52f21ab3cd30c9bb28bb4efbadd3b64b10fe03cd8bffe5` như M4. Có 71 bản phát hành, bản ngày 10/12 mang ID 72 vì sequence có một khoảng trống. Đối chiếu `verify_demo_reports.py` đủ 71 ngày và 1.349 kết quả BLOCK, 25.000 sản phẩm và 688.144 dòng V1.
+- Database riêng `thientien_e2e` có 1 ngày với nhóm đã xác nhận giả lập. Bản #2 tăng 1 đ bị chặn bởi C001, C010–C012, C015–C017, C022. Bản #1 vẫn xem và xuất được, đối chiếu đúng tổng 33.114.461.760 đ và riêng Đà Nẵng 14.456.689.470 đ. Bộ chuẩn vẫn có 27 mã chờ, không dùng G4 thay thế.
+- Chạy tuần tự sau khi một số lượt chạy đồng thời nhận SIGTERM. `make test` đạt 470 pytest và 9 Vitest. Kiểm tra riêng 329 ca golden và 5 ca kiểm tra trình chạy đều qua, không cộng lặp vào tổng. Alembic `check` và `-x test check` không phát hiện khác biệt. Có cảnh báo Starlette về HTTPX từ M4.
+- `pnpm build` và `make e2e` trên bản production qua 7/7 kịch bản, gồm 6 vai trò. Đã kiểm tra phân bổ của API với giao diện 71 ngày, các tệp mẫu tháng 10, 11, 12 và riêng Đà Nẵng. Sửa hiện tượng bảng dừng giữa cột che chữ số đầu khi cuộn ngang. Ảnh cũ không thay đổi.
+- `make lint` đạt Ruff, mypy 118 tệp, ESLint, Prettier, TypeScript. `make api-client` sinh lại cùng SHA-256 của schema. Compose production, Gitleaks và `git diff --check` đạt. Chạy riêng thêm 2/2 kịch bản Playwright tồn theo nhóm cho CEO và quản lý Đà Nẵng.
+- Đã đọc lại PDF 24 trang, Excel 9 trang tính, bản in 22 trang. 7 chỉ tiêu khớp. P90 của 30 lượt mở Dashboard là 1.440 ms, đổi ngày 1.395 ms. Xem [phân tích trước và sau](../reports-ceo.md#m41--hiệu-năng-ngày-15122026). Có 23 ảnh trong `data/m4/refinement/screens/`.
+- ⚠️ TODO(verify) §25.5, §25.6, §25.10 giữ theo M4. Lưới kế hoạch và xác nhận phân loại thuộc M5, chưa triển khai.
+
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M4 đã merge và có yêu cầu tiếp tục mới làm M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M4.1 đã merge và có yêu cầu tiếp tục mới làm M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.

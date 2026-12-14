@@ -17,7 +17,7 @@ SHEETS = {
     "detail": "I. Mua bán",
     "purchase": "II. Thu mua",
     "incoming": "Nhập nội bộ",
-    "sales": "III. Sales",
+    "sales": "III. Bán hàng",
     "transfers": "Điều chuyển",
     "year": "IV. Tồn theo năm",
     "buyer": "Tồn theo người",
@@ -48,7 +48,7 @@ def excel(report: Report) -> bytes:
             cell.data_type = "s"
             cell.font = Font(name="Calibri", size=14 if n == 1 else 11, bold=n in (1, 4), color=INK)
             cell.alignment = Alignment(vertical="center", wrap_text=True)
-            ws.row_dimensions[n].height = 29
+            ws.row_dimensions[n].height = 45 if len(label) > 130 else 29
         if not table.rows:
             continue
         h = len(lines) + 1
@@ -62,7 +62,7 @@ def excel(report: Report) -> bytes:
             cell.font = Font(bold=True, color="FFFFFF")
             cell.alignment = Alignment(vertical="center", horizontal="center", wrap_text=True)
         for i, row in enumerate(table.rows, h + 1):
-            ws.row_dimensions[i].height = 23 if len(row.label) < 38 else 43
+            ws.row_dimensions[i].height = 23 if len(row.caption or row.label) < 38 else 43
             for j in range(1, end + 1):
                 cell = ws.cell(i, j)
                 cell.fill = PatternFill("solid", fgColor=FILLS[row.level])
@@ -78,7 +78,7 @@ def excel(report: Report) -> bytes:
                     indent=row.level if j == 1 else 0,
                 )
                 if j == 1:
-                    cell.value = row.label
+                    cell.value = row.caption or row.label
                     cell.data_type = "s"
                     continue
                 value = row.values[j - 2]

@@ -1,5 +1,5 @@
 import type { Schema } from "@/lib/api";
-import { valueText as fmt } from "@/lib/report";
+import { valueText as fmt, rounded } from "@/lib/report";
 import { Icon, type IconName } from "@/components/icon";
 import { Card } from "@/components/ui/card";
 type Metric = Schema["Metric"];
@@ -20,6 +20,15 @@ function Kpi({
   title: string;
   help: string;
 }) {
+  const delta = m.variance;
+  const direction =
+    delta === null
+      ? "Chưa có kế hoạch"
+      : delta.startsWith("-")
+        ? "Còn thiếu"
+        : rounded(delta, 8) === BigInt(0)
+          ? "Đúng tiến độ"
+          : "Vượt tiến độ";
   return (
     <Card className="kpi">
       <div className="kpi-title">
@@ -46,7 +55,7 @@ function Kpi({
                     : "Kết quả / (kế hoạch tháng × tỷ lệ thời gian)"
                 }
               >
-                {isMonth ? "Kế hoạch tháng" : "Cần đạt đến nay"}
+                {isMonth ? "Kế hoạch tháng" : "Cần đạt đến ngày dữ liệu"}
               </dt>
               <dd>{fmt(isMonth ? m.plan : m.target)}</dd>
               <dd data-tone={tone} title={status[tone]}>
@@ -56,6 +65,10 @@ function Kpi({
           );
         })}
       </dl>
+      <div className="delta" data-tone={m.pace_tone}>
+        <span>{direction}</span>
+        <b>{delta === null ? "—" : fmt(delta.replace("-", ""))}</b>
+      </div>
     </Card>
   );
 }
@@ -71,15 +84,15 @@ function Chart({
     ? (["completed", "forecast"] as const)
     : (["purchase"] as const);
   const rows = data.progress;
-  const max = Math.max(
-    1,
-    ...rows.flatMap((row) => series.map((k) => Number(row[k].month))),
-  );
-  const min = Math.min(
-    0,
-    ...rows.flatMap((row) => series.map((k) => Number(row[k].month))),
-  );
-  const position = (n: number) => ((n - min) * 100) / (max - min);
+  // Tọa độ theo phần triệu, giữ nguyên tỷ lệ gốc cho nhãn và ngưỡng màu.
+  const scale = (n: string | null) => rounded(n ?? "0", 6);
+  const points = rows.flatMap((row) => series.map((k) => scale(row[k].month)));
+  const zero = BigInt(0);
+  const max = points.reduce((a, b) => (a > b ? a : b), scale("1"));
+  const min = points.reduce((a, b) => (a < b ? a : b), zero);
+  const length = (n: bigint) =>
+    String((n * BigInt(1000000)) / (max - min)) + "e-4%";
+  const position = (n: bigint) => length(n - min);
   return (
     <Card className="pace">
       <header>
@@ -96,7 +109,7 @@ function Chart({
           <div>
             {series.map((key) => {
               const m = row[key];
-              const fraction = Number(m.month);
+              const fraction = scale(m.month);
               const label = fmt(m.month, "ratio");
               const text =
                 row.label +
@@ -107,31 +120,41 @@ function Chart({
                 " / " +
                 fmt(m.plan) +
                 " · " +
-                label;
+                label +
+                " · Cần đạt " +
+                fmt(m.target);
               return (
-                <div key={key} className="bar" aria-label={text} title={text}>
+                <div
+                  key={key}
+                  className="bar"
+                  aria-label={text}
+                  tabIndex={0}
+                  role="img"
+                >
                   <div className="track">
                     {m.month !== null && (
                       <>
                         <i
                           className={key}
                           style={{
-                            left: position(Math.min(0, fraction)) + "%",
-                            width:
-                              (Math.abs(fraction) * 100) / (max - min) + "%",
+                            left: position(fraction < zero ? fraction : zero),
+                            width: length(
+                              fraction < zero ? -fraction : fraction,
+                            ),
                           }}
                         />
-                        <b
-                          style={{ left: position(Number(data.elapsed)) + "%" }}
-                        />
+                        <b style={{ left: position(scale(data.elapsed)) }} />
                         <b
                           className="goal"
-                          style={{ left: position(1) + "%" }}
+                          style={{ left: position(scale("1")) }}
                         />
                       </>
                     )}
                   </div>
                   <span>{label}</span>
+                  <span className="reading" role="tooltip">
+                    {text}
+                  </span>
                 </div>
               );
             })}
