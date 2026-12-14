@@ -1,6 +1,13 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M2
+## Chưa phát hành · M3
+
+- Thêm `SourceBundle`, `DemoSource` và lệnh `make demo-seed` dùng lại bộ quy tắc M2 trên dữ liệu ảo. Có kế hoạch tháng 11 và 12, tài khoản demo, SVG và DOCX mẫu.
+- Migration `0004` lưu nguồn, V1, cấu hình đối tác nội bộ, danh sách hàng ngừng kinh doanh, hàng chờ phân loại, kế hoạch, ảnh chụp tồn, lần xử lý, kết quả đối chiếu và bản chụp phát hành bất biến.
+- Kiểm tra từng dòng, từng tổ hợp và tổng tiền theo §14. Khi chênh 1 đồng hoặc xuất hiện năm tương lai từ mã thì lần chạy mới bị chặn. W001 và C073 giới hạn phần tồn theo nhóm. C018 và C020 tiếp tục chạy trong CI.
+- Bổ sung kiểm thử PostgreSQL, kiểm tra seed hai lượt trên database trống và [hướng dẫn đo](../README.md). Phần đối chiếu UI, PDF và Excel chờ M4.
+
+## M2
 
 - Thêm bộ quy tắc Quản trị dùng chung cho các nguồn. Phân loại cũ/mới, người thu mua, năm và ngày nhập, nhóm sản phẩm và cảnh báo. Có tra giá chính xác, xử lý mã tạm, gắn cờ dịch vụ và đối chiếu ngữ nghĩa C073.
 - Migration `0003` tạo cấu hình có phiên bản, quy tắc phân nhóm và phân loại chung theo Kiot, mã hàng, phiên bản. Seed mặc định từ YAML. Giữ lại lịch sử cấu hình.

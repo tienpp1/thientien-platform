@@ -1,6 +1,6 @@
 # Giai đoạn A — Bản demo dữ liệu ảo
 
-Cập nhật ngày 13/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
+Cập nhật ngày 14/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
 
 ## M1 · Nền tảng
 
@@ -36,7 +36,7 @@ Máy WSL này thiếu thư viện Chromium. Thư viện đã được giải né
 
 ## M2 · Bộ quy tắc Quản trị
 
-Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github.com/tienpp1/thientien-platform/pull/4) vào `main`, chờ chủ repo merge.
+Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github.com/tienpp1/thientien-platform/pull/4) đã merge vào `main` tại `33b3f24` ngày 13/12/2026.
 
 - Theo §0, §5.1, §6, §14, §15, §17, §19, §22 và ADR-011, 014, 015, 017. Giữ kiến trúc hiện tại. Thêm PyYAML trực tiếp, Hypothesis và kiểu PyYAML cho kiểm thử.
 - Bộ quy tắc thuần nhận cấu hình, ngày báo cáo, Kiot và dữ kiện dòng. Kết quả gồm cũ/mới, người và nguồn thu mua, nhãn năm, ngày nhập, nhóm, họ sản phẩm, dịch vụ, trạng thái bán, cảnh báo và dấu vết quy tắc. Tra giá bằng khóa Kiot và mã đã chuẩn hóa. Không lấy giá gần đúng. Giá trùng mâu thuẫn trả trống trường bị ảnh hưởng.
@@ -99,9 +99,125 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github
 
 - ⚠️ TODO(verify) §6.2 và §25.1, 7–9. HCM dùng bảng Đà Nẵng sau khi bỏ HCM, có xét thương hiệu và bật cảnh báo. M ở Đà Nẵng tạm là Mai. Nhãn năm hàng mới trong nguồn cũ dùng năm báo cáo. Mã tạm dùng năm báo cáo, có chế độ không xác định. Mã thiếu trong danh mục đang kinh doanh và còn giá trị tồn mặc định là Không còn KD.
 - ⚠️ TODO(verify) §7, §25.6, §25.11 và ADR-018. Mặc định loại nhập nội bộ khỏi Thu mua. Xác nhận trường hợp chỉ lệch ngày trong cùng năm của cùng người (mặc định ưu tiên mã), cách hiểu năm đứng riêng và ngày không tồn tại ở đầu tên.
-- M3 còn đối chiếu nguồn với V1, ánh xạ ảnh và đối tác nội bộ, ghi kết quả, chặn phát hành và giữ bản hợp lệ trước. M4 kiểm tra V1 với báo cáo CEO, giao diện, PDF và Excel. Giai đoạn B kiểm thử đọc workbook thật và quy tắc header, file tạm và file hỏng.
-- Chưa có pipeline, V1, giao diện quản lý quy tắc hay báo cáo. Chưa xác nhận checklist cuối giai đoạn. Không có thay đổi giao diện tại M2.
-- Khi nhận “tiếp tục”, đọc lại AGENTS.md và tài liệu này, kiểm tra Git, PR, CI. Đang dừng tại M2 theo yêu cầu của chủ repo. Chỉ khi được yêu cầu chuyển sang M3 và PR M2 đã merge, kiểm tra cây làm việc sạch, chạy `git checkout main`, `git pull --ff-only` rồi tạo `feat/m3-demo-data`. M3 dùng §5.2, §7, §14, §15, §18 để triển khai SourceBundle, dữ liệu ảo 01/10–10/12/2026, V1, kiểm tra lệch 1 đồng và bảo toàn báo cáo đã phát hành. Mỗi mốc một PR chính thức và chờ chủ repo merge.
+## M3 · Dữ liệu giả lập và kiểm tra V1
+
+Nhánh `feat/m3-demo-data` từ `33b3f24`. Đã xác minh PR #4 merge và kiểm tra CI trên main. Dependabot #1 đã sửa. #2 cho `backend/uv.lock` còn mở khi kiểm tra, phiên bản khóa 50.0.2 nằm ngoài dải bị ảnh hưởng của GHSA-g6cj-pr64-35w5. Không tự đóng cảnh báo.
+
+- Theo §0, §4–7, §8.1–8.2, §10, §14–15, §17–18, §22, §25 và ADR-011, 014–018. Giữ FastAPI, SQLAlchemy, PostgreSQL và Rule Engine M2. Không thêm dependency. Không có kết nối bên ngoài hoặc dữ liệu thật trong test.
+- Migration `0004` lưu từng bộ nguồn và V1 theo lần chạy, Kiot và tham chiếu gốc. V1 có phiên bản, danh sách quy tắc, nguồn xác định người thu mua, ngày nhập, nhãn năm, nhóm, cảnh báo và lỗi chặn. Tên khách chỉ có ở nguồn giả lập. Cấu hình đối tác chỉ dùng khi đã xác nhận theo Kiot, loại và mã.
+- Chạy từng ngày trong một giao dịch có khóa tư vấn PostgreSQL. Đối chiếu số dòng, cột tiền, từng ô chi tiết và các chiều tổng hợp. Thay nguồn hoặc cấu hình tạo bản nháp mới. Giữ lịch sử `BLOCKED`, `SUPERSEDED` và bản chụp JSON. Dữ liệu trùng được đối chiếu lại trước khi dùng lại bản đã phát hành.
+- Đã chạy thử cả chênh 1 đồng và E020 trong PostgreSQL. Lượt thử hiệu năng đầu dừng sau ngày 23 vì truy vấn C014 quét lặp. Đã chuyển sang tra theo khóa khi đọc lại V1. Đã chạy lại từ DB trống.
+- ⚠️ TODO(verify) Giữ các mặc định §25 của M2, loại mua nội bộ theo §7 và chỉ lấy phiếu tạm trong tháng. Hai ngày 13/11 và 03/12 cố ý thiếu ảnh chụp tồn, nguồn 03 và V1 vẫn đầy đủ. Chờ đối chiếu file và API ở giai đoạn B.
+
+### Kết quả M3 từ PostgreSQL 16
+
+Trên Ubuntu WSL2, mỗi đợt kiểm thử dùng container PostgreSQL 16 riêng, cổng động loopback, mật khẩu sinh khi chạy. `make demo-seed` dùng seed 2026. Chi tiết đọc từ `cd backend && uv run --locked python -m app.demo.stats`. Đếm dòng V1 theo tất cả 71 lần phát hành. Đếm giao dịch mua tại ngày chứng từ. Với bán, chốt 31/10, 30/11 và 10/12 để mỗi phiếu chỉ có một trạng thái cuối. Các khoản tiền dưới đây tính bằng đồng.
+
+| Chỉ tiêu | Kết quả đo |
+|---|---:|
+| Chi nhánh / Kiot | 4 / 5 |
+| Ngày dữ liệu / lần chạy / bản chụp phát hành | 71 / 71 / 71 |
+| Sản phẩm theo khóa Kiot và mã | 25.000 |
+| DN_CU / DN_MOI / HN / QN / HCM | 9.000 / 2.000 / 9.000 / 3.000 / 2.000 |
+| Thiếu giá vốn / thiếu ảnh / lệch người giữa mã và tên | 759 / 1.250 / 227 |
+| Người thu mua theo chi nhánh và tên / tên riêng biệt | 58 / 38 |
+| Mã NCC gồm nội bộ / nhân viên bán | 65 / 20 |
+| Dòng mua / trong đó có trả NCC | 6.435 / 162 |
+| Dòng bán cuối kỳ / hóa đơn dương / phiếu trả âm / đơn còn chờ | 19.388 / 17.756 / 639 / 993 |
+| Đơn đặt của khách bên ngoài, kể cả đơn đã lên hóa đơn | 2.485 |
+| Điều chuyển đã hoàn thành / phiếu nhập đối ứng | 3 / 3 |
+| Doanh thu điều chuyển đã loại / nhập nội bộ đã loại | 5.400.000 / 2.850.000 |
+| Giá trị nhập trước trả / trả NCC | 42.768.786.110 / 440.088.520 |
+| Doanh thu hoàn thành / thu mua thuần ngoài nội bộ cả kỳ | 76.133.909.960 / 42.325.847.590 |
+| Lũy kế 01–10/12 hoàn thành / chờ / nếu hoàn thành | 10.887.256.770 / 568.655.900 / 11.455.912.670 |
+| Lũy kế 01–10/12 thu mua ngoài nội bộ | 6.376.839.120 |
+| Mã tồn khác 0 ngày 10/12 / giá trị cuối kỳ | 4.499 / 33.114.461.760 |
+| Giá trị tồn trên 180 ngày, có dùng ngày tạo khi thiếu ngày nhập | 9.968.459.320 |
+| Ngày có ảnh chụp tồn / dòng ảnh chụp | 69 / 310.491 |
+| Dòng V1 mua / bán / tồn | 91.210 / 277.444 / 319.490 |
+| Tổng dòng V1 | **688.144** |
+| Sản phẩm G1 / G2 / G3 / G4 / chờ | 14.208 / 4.306 / 6.192 / 267 / 27 |
+| Kế hoạch mỗi tháng 11 và 12, cấp chi nhánh / bán / thu mua | 16 / 20 / 63 |
+
+Hai tên nhóm Chưa xác định và Đồ gia dụng không tính vào số người. Thống kê `sales.lines` theo ngày chứng từ quan sát 19.391 dòng, gồm 996 phiếu chờ lúc tạo. Ba đơn chuyển DN → QN đã chuyển trạng thái hôm sau. Truy vấn bổ sung dưới đây xác nhận số cuối kỳ và khoản loại khỏi doanh thu.
+
+```sql
+SELECT count(*) AS lines,
+       count(*) FILTER (WHERE s.status='PENDING') AS pending,
+       count(*) FILTER (WHERE s.status='COMPLETED' AND amount>=0) AS invoices,
+       count(*) FILTER (WHERE amount<0) AS returns,
+       sum(amount) FILTER (WHERE s.status='COMPLETED' AND NOT is_internal) AS revenue,
+       sum(amount) FILTER (WHERE is_internal) AS transfer
+FROM v1_sale s JOIN report_run r ON r.id=s.run_id
+WHERE r.status='PUBLISHED' AND r.data_date IN ('2026-10-31','2026-11-30','2026-12-10');
+```
+
+### Cảnh báo và kiểm tra M3
+
+Đếm `unnest(warnings)` của cả ba bảng V1 theo 71 bản chốt lũy kế. Cùng giao dịch có thể xuất hiện ở nhiều ngày. Ví dụ 121 lượt cảnh báo nội bộ tương ứng ba đợt chuyển hàng.
+
+| Cảnh báo | Số lượt |
+|---|---:|
+| `BRANCH_TRANSFER_PREFIX` | 864 |
+| `BUYER_CODE_NAME_MISMATCH` | 6.190 |
+| `BUYER_NOT_IN_PREFIX_TABLE` | 145 |
+| `BUYER_UNKNOWN` | 3.979 |
+| `COST_MISSING` | 21.868 |
+| `HCM_RULE_UNCONFIRMED` | 73.293 |
+| `INTERNAL_TRANSFER` | 121 |
+| `INVALID_CODE_DATE` | 318 |
+| `NO_IMAGE` | 34.999 |
+| `PREFIX_NEEDS_CONFIRM` | 14.764 |
+| `PRICE_NOT_FOUND` | 132 |
+| `PRODUCT_GROUP_PENDING` | 1.457 |
+| `TEMP_CODE` | 208 |
+| `YEAR_CODE_NAME_MISMATCH` | 296 |
+| `YEAR_FROM_LAST2` | 367 |
+
+Các mã khác có 0 lượt trên V1 chuẩn. [Phạm vi từng mã](../rule-coverage.md) phân biệt cổng V1 với những kiểm tra trình bày của M4.
+
+| Mã | Mức | Trạng thái | Ngày |
+|---|---|---|---:|
+| C001 | BLOCK | PASS | 71/71 |
+| C002 | BLOCK | PASS | 71/71 |
+| C003 | BLOCK | PASS | 71/71 |
+| C004 | BLOCK | PASS | 71/71 |
+| C005 | BLOCK | PASS | 71/71 |
+| C006 | BLOCK | PASS | 71/71 |
+| C007 | BLOCK | PASS | 71/71 |
+| C008 | BLOCK | PASS | 71/71 |
+| C009 | BLOCK | PASS | 71/71 |
+| C010 | BLOCK | PASS | 71/71 |
+| C011 | BLOCK | PASS | 71/71 |
+| C012 | BLOCK | PASS | 71/71 |
+| C013 | BLOCK | PASS | 71/71 |
+| C014 | BLOCK | PASS | 71/71 |
+| C015 | BLOCK | PASS | 71/71 |
+| C016 | BLOCK | PASS | 71/71 |
+| C017 | BLOCK | PASS | 71/71 |
+| C019 | BLOCK | PASS | 71/71 |
+| C022 | BLOCK | PASS | 71/71 |
+| C073 | GROUP_BLOCK | PASS | 71/71 |
+| W001 | WARN | WARN | 71/71 |
+| W002 | WARN | PASS | 71/71 |
+| W003 | WARN | PASS | 71/71 |
+
+Đạt 1.349/1.349 kết quả BLOCK toàn cục. C018 và C020 chạy qua bộ hồi quy trong CI. C021 kiểm metadata tại M2, chờ file Excel ở giai đoạn B. W001 giới hạn bảng tồn theo nhóm sản phẩm. Tổng tồn không mất phần chưa phân loại.
+
+### Kiểm thử và bằng chứng chặn phát hành
+
+- PASS `make lint test` với Ruff, định dạng, mypy strict 98 tệp, ESLint, Prettier, TypeScript, 439 pytest gồm kiểm thử đơn vị, phân quyền và tích hợp PostgreSQL, 6 Vitest. `make api-client` không đổi schema TypeScript. Giữ nguyên 329 ca YAML. `cd backend && uv run --locked pytest tests/golden -q` gồm thêm 5 kiểm thử trình chạy. Cảnh báo Starlette về HTTPX trong TestClient vẫn còn.
+- `backend/tests/integration/test_pipeline.py` thử tăng 1 đồng trên dòng bán. C001, C010, C012, C015, C016 và C022 lỗi. Bản mới BLOCKED, ID lần phát hành trước và nội dung JSON giữ nguyên. Thử giảm 1 đồng tồn rồi chạy lại cùng nguồn cũng bị chặn. PostgreSQL từ chối sửa bản chụp.
+- E020 thử bốn ô người × năm với +1, −1, −1, +1. Mua vẫn khớp C001 và C002 nhưng sai C003, C004, C016. Tồn vẫn khớp C001 và C007 nhưng sai C008, C009, C016. Cả hai đều bị C022 chặn. Có kiểm thử mất dòng 0 đồng, sai loại C013, sai người C014, đổi phiên bản, C019 và giới hạn C073.
+- E026 và E027 xác nhận trên mua, bán, tồn. Hoàng 20/06/2026 và 19/06/2025 kèm cảnh báo tương ứng. Bán thiếu mã hoặc vốn vẫn còn dòng, vốn trống. Hồi quy [mã trống và R33](../rulebook-changelog.md) có bằng chứng trước và sau sửa. Thử cả đơn nội bộ chờ và hoàn thành, nhập đối ứng, cấu hình cho phép cộng nhập và hủy xác nhận đối tác.
+- Alembic `upgrade head`, `check`, `downgrade 0003`, `upgrade head` trên DB thử riêng. `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước `(cd frontend && pnpm build)`, `make demo-accounts e2e` qua 6/6 tài khoản. `docker compose -f infra/docker-compose.prod.yml config -q`, Gitleaks lịch sử và vùng chờ, `git diff --check` đều đạt.
+- Lần đo đầu `time make demo-seed` từ DB trống mất 8 phút 42,922 giây, phần sinh và phát hành 468,11 giây. Lượt chạy lại mất 4 phút 26,329 giây, phần sinh và đối chiếu 254,20 giây. `cmp` hai bản thống kê trùng khớp. SHA-256 của mỗi bản là `d570bad984ab3bcf0a52f21ab3cd30c9bb28bb4efbadd3b64b10fe03cd8bffe5`. Máy đồng thời chạy các kiểm tra khác. Không dùng số đo này làm p90 báo cáo.
+
+Đối chiếu bổ sung trực tiếp bằng SQL trên PostgreSQL cách ly cho thấy cả 71 ngày tồn đều lưu đúng cảnh báo của từng mã E026 và E027. Giá trị nhập nội bộ loại 2.850.000 đồng được lấy từ `sum(net_value) FILTER (WHERE is_internal)` khi nối mua với lần chạy đúng ngày chứng từ. `count(DISTINCT snap_date)` và `count(*)` trên `snap_stock_daily` xác nhận số ngày và số dòng.
+
+### Tiếp tục sau M3
+
+Chờ chủ repo merge PR M3. Chỉ khi được yêu cầu tiếp tục, đọc lại AGENTS.md và tài liệu tiến độ, kiểm tra GitHub, CI, working tree, cập nhật main fast-forward rồi tạo `feat/m4-ceo-report`. M4 lấy V1 đã phát hành, đối chiếu các khối, màu, chỉ tiêu, UI, bản in và xuất PDF/Excel. Bản chụp M3 lưu tổng theo chi nhánh, loại và trạng thái. M4 sẽ mở rộng cho báo cáo đầy đủ. M5 xử lý giao diện kế hoạch, hàng hóa, phân loại và gợi ý đối tác. M7 nhập 20 DOCX mẫu có 24 phiên bản vào kho. M8 thêm nút mô phỏng ngày tiếp theo. Chưa đánh dấu hoàn thành nghiệm thu cuối giai đoạn.
 
 ### Quy trình sau khi khôi phục phiên
 
