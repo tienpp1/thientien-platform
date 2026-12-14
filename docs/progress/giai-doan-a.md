@@ -101,7 +101,7 @@ Nhánh `feat/m2-rule-engine` từ `main` tại `d9a7541`. [PR #4](https://github
 - ⚠️ TODO(verify) §7, §25.6, §25.11 và ADR-018. Mặc định loại nhập nội bộ khỏi Thu mua. Xác nhận trường hợp chỉ lệch ngày trong cùng năm của cùng người (mặc định ưu tiên mã), cách hiểu năm đứng riêng và ngày không tồn tại ở đầu tên.
 ## M3 · Dữ liệu giả lập và kiểm tra V1
 
-Nhánh `feat/m3-demo-data` từ `33b3f24`. Đã xác minh PR #4 merge và kiểm tra CI trên main. Dependabot #1 đã sửa. #2 cho `backend/uv.lock` còn mở khi kiểm tra, phiên bản khóa 50.0.2 nằm ngoài dải bị ảnh hưởng của GHSA-g6cj-pr64-35w5. Không tự đóng cảnh báo.
+Nhánh `feat/m3-demo-data` từ `33b3f24`. [PR #5](https://github.com/tienpp1/thientien-platform/pull/5) vào `main`. Commit triển khai `add3945`. Xem [CI trên commit mới nhất của PR #5](https://github.com/tienpp1/thientien-platform/pull/5/checks). Đã xác minh PR #4 merge và kiểm tra CI trên main. Dependabot #1 đã sửa. [#2](https://github.com/tienpp1/thientien-platform/security/dependabot/2) cho `backend/uv.lock` còn mở ở mức cao khi kiểm tra. `git show main:backend/uv.lock` có một bản 50.0.2, ngoài dải `>=44.0.0, <50.0.0` của GHSA-g6cj-pr64-35w5. Bản vá đầu tiên theo GitHub là 50.0.0. Không tự đóng cảnh báo.
 
 - Theo §0, §4–7, §8.1–8.2, §10, §14–15, §17–18, §22, §25 và ADR-011, 014–018. Giữ FastAPI, SQLAlchemy, PostgreSQL và Rule Engine M2. Không thêm dependency. Không có kết nối bên ngoài hoặc dữ liệu thật trong test.
 - Migration `0004` lưu từng bộ nguồn và V1 theo lần chạy, Kiot và tham chiếu gốc. V1 có phiên bản, danh sách quy tắc, nguồn xác định người thu mua, ngày nhập, nhãn năm, nhóm, cảnh báo và lỗi chặn. Tên khách chỉ có ở nguồn giả lập. Cấu hình đối tác chỉ dùng khi đã xác nhận theo Kiot, loại và mã.
@@ -217,11 +217,11 @@ Các mã khác có 0 lượt trên V1 chuẩn. [Phạm vi từng mã](../rule-co
 
 ### Tiếp tục sau M3
 
-Chờ chủ repo merge PR M3. Chỉ khi được yêu cầu tiếp tục, đọc lại AGENTS.md và tài liệu tiến độ, kiểm tra GitHub, CI, working tree, cập nhật main fast-forward rồi tạo `feat/m4-ceo-report`. M4 lấy V1 đã phát hành, đối chiếu các khối, màu, chỉ tiêu, UI, bản in và xuất PDF/Excel. Bản chụp M3 lưu tổng theo chi nhánh, loại và trạng thái. M4 sẽ mở rộng cho báo cáo đầy đủ. M5 xử lý giao diện kế hoạch, hàng hóa, phân loại và gợi ý đối tác. M7 nhập 20 DOCX mẫu có 24 phiên bản vào kho. M8 thêm nút mô phỏng ngày tiếp theo. Chưa đánh dấu hoàn thành nghiệm thu cuối giai đoạn.
+Chờ chủ repo merge PR #5 của M3. Chỉ khi được yêu cầu tiếp tục, đọc lại AGENTS.md và tài liệu tiến độ, kiểm tra GitHub, CI, working tree, cập nhật main fast-forward rồi tạo `feat/m4-ceo-report`. M4 lấy V1 đã phát hành, đối chiếu các khối, màu, chỉ tiêu, UI, bản in và xuất PDF/Excel. Bản chụp M3 lưu tổng theo chi nhánh, loại và trạng thái. M4 sẽ mở rộng cho báo cáo đầy đủ. M5 xử lý giao diện kế hoạch, hàng hóa, phân loại và gợi ý đối tác. M7 nhập 20 DOCX mẫu có 24 phiên bản vào kho. M8 thêm nút mô phỏng ngày tiếp theo. Chưa đánh dấu hoàn thành nghiệm thu cuối giai đoạn.
 
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Tiếp tục tuần tự M3 `feat/m3-demo-data`, M4 `feat/m4-ceo-report`, M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Sau khi M3 được merge, tiếp tục tuần tự M4 `feat/m4-ceo-report`, M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.
