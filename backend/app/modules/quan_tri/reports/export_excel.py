@@ -19,9 +19,9 @@ SHEETS = {
     "incoming": "Nhập nội bộ",
     "sales": "III. Bán hàng",
     "transfers": "Điều chuyển",
-    "year": "IV. Tồn theo năm",
-    "buyer": "Tồn theo người",
-    "group": "Tồn theo nhóm",
+    "year": "IV. Tồn kho theo năm nhập",
+    "buyer": "Tồn kho theo người thu mua",
+    "group": "Tồn kho theo nhóm sản phẩm",
 }
 
 
@@ -48,12 +48,13 @@ def excel(report: Report) -> bytes:
             cell.data_type = "s"
             cell.font = Font(name="Calibri", size=14 if n == 1 else 11, bold=n in (1, 4), color=INK)
             cell.alignment = Alignment(vertical="center", wrap_text=True)
-            ws.row_dimensions[n].height = 45 if len(label) > 130 else 29
+            ws.row_dimensions[n].height = max(29, 16 * (1 + len(label) // 85))
         if not table.rows:
             continue
         h = len(lines) + 1
         ws.freeze_panes = f"B{h + 1}"
         ws.print_title_rows = f"1:{h}"
+        ws.print_title_cols = "A:A"
         ws.row_dimensions[h].height = 32
         for j, title in enumerate([table.heading, *(c.title for c in table.columns)], 1):
             cell = ws.cell(h, j, title)
@@ -62,7 +63,7 @@ def excel(report: Report) -> bytes:
             cell.font = Font(bold=True, color="FFFFFF")
             cell.alignment = Alignment(vertical="center", horizontal="center", wrap_text=True)
         for i, row in enumerate(table.rows, h + 1):
-            ws.row_dimensions[i].height = 23 if len(row.caption or row.label) < 38 else 43
+            ws.row_dimensions[i].height = max(23, 18 * (1 + len(row.caption or row.label) // 35))
             for j in range(1, end + 1):
                 cell = ws.cell(i, j)
                 cell.fill = PatternFill("solid", fgColor=FILLS[row.level])

@@ -39,25 +39,35 @@ def inventory(
     columns = [Column(title=d.strftime("%d/%m"), unit="day") for d in days]
     result = []
     for axis, title in [
-        ("year", "IV. Tồn kho theo ngày và năm nhập"),
-        ("buyer", "Tồn theo người thu mua"),
-        ("group", "Tồn theo nhóm sản phẩm"),
+        ("year", "IV. Tồn kho theo năm nhập"),
+        ("buyer", "Tồn kho theo người thu mua"),
+        ("group", "Tồn kho theo nhóm sản phẩm"),
     ]:
         table = Table(
             key=axis, title=title, heading="Chi nhánh và phân loại", columns=columns, rows=[]
         )
         result.append(table)
         if axis == "group" and period.day in unavailable:
-            table.note = "Chưa phát hành bảng nhóm. Tổng tồn vẫn đầy đủ."
+            table.note = "Chưa thể hiển thị tồn kho theo nhóm sản phẩm."
             continue
         cells = {
             d: breakdown(items, axis)
             for d, items in history.items()
             if axis != "group" or d not in unavailable
         }
-        gaps = [d.strftime("%d/%m") for d in days if d not in cells]
+        gaps = [d.strftime("%d/%m") for d in days if d not in history]
+        notes = []
+        if axis == "group":
+            missing = [d.strftime("%d/%m") for d in days if d in history and d in unavailable]
+            if missing:
+                notes.append("Chưa phát hành bảng nhóm ngày " + ", ".join(missing) + ".")
         if gaps:
-            table.note = "Cột trống do thiếu bản chụp hợp lệ ngày " + ", ".join(gaps) + "."
+            notes.append("Thiếu bản chụp tồn ngày " + ", ".join(gaps) + ". Cột ngày đó để trống.")
+        if axis == "year":
+            notes.append("Không xác định là thiếu căn cứ về năm nhập. Số âm vẫn tính vào tổng.")
+        if axis == "buyer":
+            notes.append("Chưa xác định là chưa rõ người thu mua. Hàng mới không chia theo người.")
+        table.note = " ".join(notes)
 
         def add(
             label: str,
@@ -82,11 +92,18 @@ def inventory(
                     names = [n for code, n in GROUP_NAMES.items() if code != "PENDING"]
                 for person in names:
                     add(person, 3, (branch, kind, person))
+                    if axis == "year" and kind == "OLD" and person.endswith(" - Hàng mới"):
+                        explanation = (
+                            f"Ở nguồn hàng cũ Đà Nẵng, “{person}” chỉ ghi chú năm nhập. "
+                            "Giá trị vẫn thuộc hàng cũ."
+                        )
+                        if explanation not in table.note:
+                            table.note += " " + explanation
                     if axis == "year" and person == "Không còn KD":
                         table.rows[-1].caption = "Không còn kinh doanh"
                     if kind == "NEW" and person == "Hàng mới":
                         table.rows[-1].caption = (
-                            "Nhãn năm · Hàng mới" if axis == "year" else "Không tách người thu mua"
+                            "Chi tiết hàng mới" if axis == "year" else "Không chia theo người"
                         )
         if axis == "year":
             add("Trong đó trên 180 ngày", 1, ("aged",))

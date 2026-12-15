@@ -4,25 +4,20 @@ import { flushSync } from "react-dom";
 import { api, message, type Schema } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { Icon } from "@/components/icon";
+import { Navigation } from "./navigation";
 import { Alerts } from "./alerts";
 import { Charts } from "./charts";
 import { Section } from "./tables";
 
 const buttons = { print: "In", pdf: "Xuất PDF", xlsx: "Xuất Excel" };
-const links = {
-  detail: "I. Mua bán",
-  purchase: "II. Thu mua",
-  sales: "III. Bán hàng",
-  year: "IV. Tồn kho",
-  buyer: "Theo người thu mua",
-  group: "Theo nhóm sản phẩm",
-};
 const icons = { print: "print", pdf: "file", xlsx: "sheet" } as const;
 type Query = { day?: string; branch?: string };
 
 export default function Dashboard() {
   const [query, setQuery] = useState<Query>({});
   const [data, set] = useState<Schema["Report"]>();
+  const [filters, keep] =
+    useState<Pick<Schema["Report"], "dates" | "branches">>();
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [printing, print] = useState(false);
@@ -33,6 +28,7 @@ export default function Dashboard() {
       .GET("/api/reports/ceo", { params: { query }, signal: controller.signal })
       .then(({ data, error }) => {
         if (!controller.signal.aborted) {
+          if (data) keep({ dates: data.dates, branches: data.branches });
           set(data);
           fail(data ? "" : message(error));
         }
@@ -53,19 +49,21 @@ export default function Dashboard() {
     wait(true);
     say("");
     try {
-      const {
-        response,
-        data: blob,
-        error,
-      } = await api.GET("/api/reports/ceo/{kind}", {
-        params: {
-          path: { kind },
-          query: { ...query, day: data.data_date, run_id: data.run_id },
+      const { response, data: blob } = await api.GET(
+        "/api/reports/ceo/{kind}",
+        {
+          params: {
+            path: { kind },
+            query: { ...query, day: data.data_date, run_id: data.run_id },
+          },
+          parseAs: "blob",
         },
-        parseAs: "blob",
-      });
+      );
       if (!response.ok || !blob) {
-        say(message(error));
+        say(
+          "Không thể xuất báo cáo. Hãy kiểm tra quyền và tải lại bản đã phát hành.",
+        );
+
         return;
       }
       if (kind === "print") {
@@ -123,23 +121,69 @@ export default function Dashboard() {
       wait(false);
     }
   }
+  const feedback = error ? (
+    <div role="alert" className="notice">
+      {error}{" "}
+      <button className="secondary" onClick={() => reload(query)}>
+        Thử lại
+      </button>
+    </div>
+  ) : (
+    <div className="skeleton" role="status">
+      Đang tải báo cáo…
+      <div />
+      <div />
+      <div />
+    </div>
+  );
+  const date = data?.data_date ?? query.day ?? filters?.dates[0] ?? "";
+  const controls = filters && (
+    <div className="filters">
+      <label>
+        Ngày dữ liệu
+        <select
+          disabled={busy}
+          value={date}
+          onChange={(e) => reload({ ...query, day: e.target.value })}
+        >
+          {filters.dates.map((d) => (
+            <option key={d} value={d}>
+              {formatDate(d)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Chi nhánh
+        <select
+          disabled={busy || Object.keys(filters.branches).length === 1}
+          value={query.branch || ""}
+          onChange={(e) =>
+            reload({ day: date, branch: e.target.value || undefined })
+          }
+        >
+          {Object.keys(filters.branches).length > 1 && (
+            <option value="">Tất cả chi nhánh</option>
+          )}
+          {Object.entries(filters.branches).map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
   if (!data)
-    return error ? (
-      <div role="alert" className="notice">
-        {error}{" "}
-        <button className="secondary" onClick={() => reload({})}>
-          Thử lại
-        </button>
-      </div>
-    ) : (
-      <div className="skeleton" role="status">
-        Đang tải báo cáo…
-        <div />
-        <div />
-        <div />
-      </div>
+    return (
+      <>
+        <div className="title-line">
+          <h1>Báo cáo CEO</h1>
+          {controls}
+        </div>
+        {feedback}
+      </>
     );
-  const date = data.data_date;
   const actions = (
     <>
       {(Object.keys(buttons) as (keyof typeof buttons)[]).map((k) => (
@@ -175,41 +219,7 @@ export default function Dashboard() {
             {formatDate(date).slice(3)} đến {formatDate(date)} · {data.scope}
           </p>
         </div>
-        <div className="filters">
-          <label>
-            Ngày dữ liệu
-            <select
-              disabled={busy}
-              value={date}
-              onChange={(e) => reload({ ...query, day: e.target.value })}
-            >
-              {data.dates.map((d) => (
-                <option key={d} value={d}>
-                  {formatDate(d)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Chi nhánh
-            <select
-              disabled={busy || Object.keys(data.branches).length === 1}
-              value={query.branch || ""}
-              onChange={(e) =>
-                reload({ day: date, branch: e.target.value || undefined })
-              }
-            >
-              {Object.keys(data.branches).length > 1 && (
-                <option value="">Tất cả chi nhánh</option>
-              )}
-              {Object.entries(data.branches).map(([code, name]) => (
-                <option key={code} value={code}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        {controls}
       </div>
       <div className="actions">
         <span className="published">
@@ -238,15 +248,9 @@ export default function Dashboard() {
       {busy && <p role="status">Đang xử lý…</p>}
       {notice && <p role="status">{notice}</p>}
       <Charts data={data} />
-      <div className="jump">
-        {Object.entries(links).map(([id, label]) => (
-          <a key={id} href={"#" + id}>
-            {label}
-          </a>
-        ))}
-      </div>
+      <Navigation />
       {data.tables.map((t) => (
-        <Section table={t} key={t.key} printing={printing} />
+        <Section report={data} table={t} key={t.key} printing={printing} />
       ))}
       {data.can_publish && !query.branch && (
         <div className="admin-actions">

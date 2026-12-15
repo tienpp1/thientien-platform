@@ -70,7 +70,7 @@ def allocations(plans: Plans, branches: dict[str, str]) -> list[Allocation]:
 def plan_warnings(plans: Plans, branches: dict[str, str]) -> list[str]:
     """§10. Cảnh báo phân bổ, giữ đúng mục tiêu chi nhánh cho KPI."""
     differences = [
-        f"{row.branch} ({'bán' if row.segment == 'SALE' else 'mua cũ'})"
+        f"{row.branch} ({'bán' if row.segment == 'SALE' else 'thu mua cũ'})"
         for row in allocations(plans, branches)
         if row.difference
     ]
@@ -107,7 +107,7 @@ class Period:
         ]
         detail = Table(
             key="detail",
-            title="I. Chi tiết mua bán",
+            title="I. Mua bán",
             heading="Phạm vi và mảng",
             columns=columns(*names),
             rows=[],
@@ -115,7 +115,7 @@ class Period:
         margin = ["Tiền bán dự kiến", "LNG"] if self.see_margin else []
         buy = Table(
             key="purchase",
-            title="II. Mua hàng",
+            title="II. Thu mua",
             heading="Thu mua / NCC",
             columns=columns(*names[:2], "Tiền mua", *margin, *[names[i] for i in (6, 8)]),
             rows=[],
@@ -124,7 +124,7 @@ class Period:
         extra = ["DT bán tồn kho dự kiến"] if opts.show_stock_sales_forecast else []
         sales = Table(
             key="sales",
-            title="III. Kết quả bán hàng",
+            title="III. Bán hàng",
             heading="Nhân viên bán hàng",
             columns=columns(*names, *extra),
             rows=[],
@@ -206,6 +206,8 @@ class Period:
                     None,
                     m.pace,
                 )
+                if level != 2:
+                    detail.rows[-1].caption = label + " · B. Thu mua"
             return m
 
         scopes: list[tuple[str | None, str]] = list(self.branches.items())

@@ -85,7 +85,13 @@ export function Alerts({
           {issues.map((i) => (
             <div key={i.summary} className="issue">
               <strong>
-                {i.code} · {i.summary}
+                {i.code === "§10" &&
+                allocations.some((a) => a.difference !== "0")
+                  ? "Chênh lệch phân bổ kế hoạch · "
+                  : i.code.startsWith("§")
+                    ? ""
+                    : i.code + " · "}
+                {i.summary}
               </strong>
               <p>
                 {data.scope} · {i.impact} {i.action}
@@ -97,7 +103,7 @@ export function Alerts({
                     <div key={a.branch + a.segment} className="allocation">
                       <b>
                         {a.branch} ·{" "}
-                        {a.segment === "SALE" ? "Bán hàng" : "Mua hàng cũ"}
+                        {a.segment === "SALE" ? "Bán hàng" : "Thu mua hàng cũ"}
                       </b>
                       <span>
                         Chi nhánh <b>{valueText(a.target)}</b>

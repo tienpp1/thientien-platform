@@ -9,11 +9,11 @@ from pypdf import PdfReader
 
 from app.modules.quan_tri.reports.models import Report
 
-ROOT = Path(__file__).resolve().parents[2] / "data" / "m4" / "refinement"
+ROOT = Path(__file__).resolve().parents[2] / "data" / "m4" / "refinement-v2" / "exports"
 
 
 def verify_allocations() -> None:
-    for key in ("report", "2026-10-01", "2026-11-30", "filtered"):
+    for key in ("report", "2026-10-01", "2026-11-30", "2026-12-03", "filtered"):
         api_file = "api" if key == "report" else key
         report = Report.model_validate_json((ROOT / (api_file + ".json")).read_text())
         book = load_workbook(ROOT / (key + ".xlsx"), read_only=True)
@@ -22,16 +22,32 @@ def verify_allocations() -> None:
         for text in (sheet, pdf):
             assert f"Báo cáo tháng {report.data_date:%m/%Y}" in text
             if not report.allocations:
-                assert "Không có kế hoạch" in text and "Chênh " not in text
+                assert "Chưa có kế hoạch" in text and "Chênh " not in text
             for a in report.allocations:
                 if not a.difference:
                     continue
-                label = "Bán hàng" if a.segment == "SALE" else "Mua hàng cũ"
+                label = "Bán hàng" if a.segment == "SALE" else "Thu mua hàng cũ"
                 assert (
                     f"{a.branch} · {label} · Chi nhánh {a.target:,} · Nhân viên {a.assigned:,}"
                     f" · Chênh {a.difference:,} đ"
                 ).replace(",", ".") in text, (key, a.branch, a.segment)
-        print(key, len(report.allocations), "allocations PASS")
+        paper = "print" if key == "report" else key + "-print"
+        pages = PdfReader(ROOT / (paper + ".pdf")).pages
+        printed = " ".join(" ".join(p.extract_text() for p in pages).split())
+        assert all(t.title in printed for t in report.tables)
+        assert not any(v in printed for v in ("NaN", "Infinity", "undefined", "null", "§10"))
+        if key == "2026-10-01":
+            assert "Chưa có kế hoạch" in printed and "Cần đạt 3,23%" not in printed
+        elif key == "2026-12-03":
+            assert "Thiếu bản chụp tồn" in printed and "31.584.099" in printed
+            assert all(r.values[0] is None for r in report.tables[5].rows)
+            assert all(
+                row[1] is None
+                for row in list(book.worksheets[6].values)[-len(report.tables[5].rows) :]
+            )
+        elif key == "filtered":
+            assert "Tổng công ty" not in printed and "Hà Nội" not in printed
+        print(key, len(report.allocations), "allocations PASS", len(pages), "print pages")
 
 
 def verify() -> None:
@@ -52,6 +68,17 @@ def verify() -> None:
     assert all(s.strip() for s in sheets)
     paper = " ".join(sheets)
     assert "DỮ LIỆU GIẢ LẬP" in paper and "Không xác định" in paper
+    for output in (paper, content):
+        normalized = " ".join(output.split())
+        for expected_title in (
+            "-3.454.650",
+            "2026 - Hàng mới",
+            "Không còn kinh doanh",
+            "Chưa xác định",
+            "Chi tiết hàng mới",
+            "Không chia theo người",
+        ):
+            assert expected_title in normalized, expected_title
     assert all("Thiên Tiến" in p.extract_text() for p in pdf.pages)
     assert any(p.mediabox.width > p.mediabox.height for p in printed.pages)
     assert len(book.worksheets) == len(api.tables) + 1

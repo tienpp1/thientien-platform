@@ -128,3 +128,58 @@ def test_allocations_preserve_monthly_scope_and_sign() -> None:
         ("Một", "SALE", Decimal(100), Decimal(101), Decimal(1)),
         ("Một", "BUY", Decimal(60), Decimal(59), Decimal(-1)),
     ]
+
+
+@pytest.mark.parametrize(
+    ("actual", "tone"),
+    [
+        (0, "red"),
+        (8499, "red"),
+        (8500, "amber"),
+        (8501, "amber"),
+        (9999, "amber"),
+        (10000, "green"),
+        (10001, "green"),
+        (21000, "green"),
+    ],
+)
+def test_daily_pace_without_rounding(actual: int, tone: str) -> None:
+    progress = metric(date(2026, 12, 1), actual, 310000, LIMITS)
+    assert progress.month_tone == "red" and progress.pace_tone == tone
+    assert progress.pace == Decimal(actual) / 10000
+    assert progress.variance == actual - 10000
+
+
+def test_partial_targets_are_local_to_each_branch_and_kind() -> None:
+    from app.modules.quan_tri.reports.ceo import Period
+    from app.modules.quan_tri.reports.snapshot import Options, Part
+
+    def part(branch: str) -> Part:
+        return Part(
+            branch=branch,
+            source="demo",
+            history={},
+            capture=True,
+            groups=True,
+            include_internal=False,
+            options=Options(version=1, color_thresholds=LIMITS, show_stock_sales_forecast=False),
+        )
+
+    targets = {
+        ("A", "BRANCH", "SALE_NEW", ""): 0,
+        ("A", "BRANCH", "SALE_OLD", ""): 100,
+        ("B", "BRANCH", "BUY_OLD", ""): 55,
+    }
+    period = Period(
+        date(2026, 12, 3),
+        {k: part(k) for k in "AB"},
+        {"A": "Một", "B": "Hai"},
+        "Cả hai",
+        targets,
+        True,
+    )
+    (total, one, two), tables = period.tables()
+    assert total.completed.plan is two.completed.month is two.purchase.pace is None
+    assert one.completed.plan == 100 and one.completed.month == one.completed.pace == 0
+    assert tables[0].rows[7].values[0] == 0 and tables[0].rows[7].values[-1] is None
+    assert tables[0].rows[-1].values[0] == 55 and tables[0].rows[-1].values[-1] == 0

@@ -57,7 +57,7 @@ make e2e
 (cd frontend && MEASURE_REPORT=1 pnpm exec playwright test measure.e2e.ts)
 ```
 
-Ảnh và số đo M4 giữ nguyên trong `data/m4/`. Từ M4.1, xem `data/m4/refinement/screens/`, `metrics.json`, `raw.json` và `exports.json` trong thư mục `data/m4/refinement/`. Thư mục này không vào Git. Kịch bản `block_demo_report.py` chỉ dành cho bản sao dùng một lần trong kiểm thử. Không chạy trên DB làm việc.
+Ảnh và số đo M4 giữ nguyên trong `data/m4/`. Riêng M4.1, xem `data/m4/refinement/screens/`, `metrics.json`, `raw.json` và `exports.json` trong thư mục `data/m4/refinement/`. Thư mục này không vào Git. Kịch bản `block_demo_report.py` chỉ dành cho bản sao dùng một lần trong kiểm thử. Không chạy trên DB làm việc.
 
 ## Điểm cần xác nhận
 
@@ -111,13 +111,21 @@ Bộ nhớ đệm HTTP tắt qua Playwright, phản hồi báo cáo dùng no-sto
 
 p90 của mọi kịch bản đều dưới 3.000 ms. Có lượt đơn lẻ vượt 3 giây khi mở trang và khi chuyển sang tháng có 30 cột tồn. Số đo phụ thuộc máy và tải cục bộ. Chưa đo trên máy chủ triển khai.
 
-## M4.1 · Cách đọc báo cáo sau nghiệm thu
+## M4.2 · Cách đọc báo cáo sau nghiệm thu
 
 - Chọn Ngày dữ liệu và chi nhánh. **Còn thiếu** là phần chênh giữa mốc cần đạt và kết quả. **Vượt tiến độ** là phần kết quả cao hơn mốc đó. Mốc cần đạt dùng số ngày trong tháng tương ứng. Không có kế hoạch thì tỷ lệ và chênh lệch hiện dấu “—”. Thanh liền biểu thị hoàn thành, thanh kẻ sọc biểu thị dự kiến. Đặt chuột hoặc chuyển tiêu điểm bằng Tab để xem số tiền và tỷ lệ.
 - Mở **Xem chi tiết** để xem nguyên nhân và phạm vi. Chênh lệch phân bổ bằng tổng kế hoạch cá nhân trừ kế hoạch chi nhánh. Dấu dương nghĩa là giao cho nhân viên nhiều hơn. Bán hàng so với tổng hàng mới và cũ. Thu mua chỉ so với hàng cũ vì hàng mới theo nhà cung cấp. Kế hoạch toàn công ty vẫn là tổng kế hoạch chi nhánh. Tại M5, lưới nhập và nhập tệp cần giữ hai cấp, cảnh báo trước lưu và lưu lịch sử, giữ kế hoạch của các bản đã phát hành.
 - W001 chặn riêng tồn theo nhóm khi còn sản phẩm chờ phân loại. C073 báo xung đột giữa tên và nhóm. Khi bản mới bị chặn toàn bộ, chọn **Xem nguyên nhân**. Xem mã bản hợp lệ bên cạnh ngày dữ liệu trước khi in hoặc tải tệp.
-- Trên điện thoại, chọn **Xuất báo cáo** để in hoặc tải PDF, Excel. Mở biểu tượng tài khoản ở thanh trên cùng để đăng xuất. Kéo trong bảng hoặc nhấn **Còn cột bên phải** để xem tiếp. Cột tên và hàng tiêu đề giữ nguyên khi cuộn.
-- Một dòng “Hàng mới” có thể có một dòng con bằng đúng tổng cha. “Nhãn năm · Hàng mới” là nhãn năm tồn, “Không tách người thu mua” là chi tiết của loại hàng mới. Khi đối chiếu, cộng các dòng con cùng cấp một lần. “Không còn kinh doanh” giữ nguyên mã nghiệp vụ `Không còn KD`.
+- Trên điện thoại, chọn **Xuất báo cáo** để in hoặc tải PDF, Excel. Mở biểu tượng tài khoản ở thanh trên cùng để đăng xuất. Vuốt thanh mục hoặc dùng hai nút mũi tên. Mục nền xanh theo phần đang xem. Có thể dùng Tab, phím trái, phải, Home, End và Enter. Trong bảng, nhấn **Trái** hoặc **Phải** để xem thêm cột. Cột tên và hàng tiêu đề giữ nguyên khi cuộn.
+- Một dòng “Hàng mới” có thể có một dòng con bằng đúng tổng cha. “Chi tiết hàng mới” trình bày nhãn năm của loại hàng mới. “Không chia theo người” cho biết loại hàng mới được tổng hợp chung theo quy tắc thu mua. Khi đối chiếu, cộng các dòng con cùng cấp một lần. “Không còn kinh doanh” giữ nguyên mã nghiệp vụ `Không còn KD`.
+
+### Đọc KPI và bảng
+
+- **Kế hoạch tháng** là mục tiêu của cả tháng. **Cần đạt đến ngày dữ liệu** lấy theo số ngày đã qua. Tỷ lệ so với tiến độ dưới 85% hiện “Chậm tiến độ”, từ 85% đến dưới 100% hiện “Đang bám sát tiến độ”. Đúng 100% là “Đúng tiến độ”. Cao hơn 100% là “Vượt tiến độ”. Dùng tỷ lệ gốc trước khi làm tròn. Cả hai tỷ lệ trên KPI giữ màu §8.4. Chỉ tỷ lệ tiến độ được nhấn nền. Ví dụ ngày 03/12, thu mua đạt 9,83% kế hoạch tháng và 101,56% tiến độ do mới qua 3/31 tháng.
+- Chỉ vẽ vạch trên dòng có tỷ lệ. Khi thiếu một thành phần kế hoạch, tổng phụ thuộc chưa xác định. Các dòng đủ kế hoạch vẫn có tỷ lệ riêng. Kế hoạch bằng 0 hiện số tiền 0 và tỷ lệ “—”. Thực hiện bằng 0 với kế hoạch dương hiện 0%. Không suy kế hoạch từ phân bổ nhân viên. Phạm vi bị giới hạn quyền xem kế hoạch không dùng số liệu toàn công ty để bù.
+- **I. Mua bán** tách doanh thu hoàn thành (đã trừ hàng trả) và doanh thu dự kiến (cộng đơn chưa hoàn thành). **II. Thu mua** dùng giá trị thuần. LNG là tỷ suất lợi nhuận gộp dự kiến. **III. Bán hàng** phân theo nhân viên. Điều chuyển nội bộ được tách khỏi doanh thu. Nhập nội bộ có bảng riêng và mặc định được loại khỏi thu mua.
+- **IV. Tồn kho** gồm tồn kho theo năm nhập, theo người thu mua và theo nhóm sản phẩm. Ô trống do thiếu bản chụp khác với 0 đ. “Không xác định” dùng cho năm, “Chưa xác định” dùng cho người, “Chưa phân loại” dùng cho nhóm. Giữ nguyên số âm. Tại nguồn hàng cũ Đà Nẵng, “2026 - Hàng mới” vẫn thuộc hàng cũ theo R19/R36. Dòng này khác năm 2026 và khác loại hàng mới.
+- [Nghiệm thu M4.2](m4-2-nghiem-thu.md) dùng thư mục riêng `data/m4/refinement-v2/`. Ảnh trong `screens/`, tệp tải và bản in trong `exports/`, số đo trong `benchmarks/`, nhật ký trong `logs/`, đối chiếu trong `comparisons/`. Các tệp này được Git bỏ qua.
 
 ### Đối chiếu phân bổ theo §10
 
