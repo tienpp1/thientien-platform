@@ -4,7 +4,7 @@ import { parseEnv } from "node:util";
 import type { Schema } from "../src/lib/api";
 import { valueText } from "../src/lib/report";
 
-const root = "../data/m4/refinement-v2/";
+const root = "../data/m5/regression/";
 const screens = root + "screens/";
 const sizes = [
   [320, 568],
@@ -69,6 +69,21 @@ async function shot(page: Page, name: string) {
 }
 async function jump(page: Page, id: string) {
   const link = page.locator('.jump a[href="#' + id + '"]');
+  // Trên điện thoại, mở phần bị khuất bằng nút mũi tên trước khi chạm.
+  const direction = await link.evaluate((a) => {
+    const box = a.parentElement!.getBoundingClientRect();
+    const bounds = a.getBoundingClientRect();
+    return bounds.right > box.right + 1
+      ? "phải"
+      : bounds.left < box.left - 1
+        ? "trái"
+        : "";
+  });
+  if (direction)
+    await page
+      .getByRole("button", { name: "Các mục bên " + direction })
+      .click();
+  await expect(link).toHaveCSS("opacity", "1");
   await link.click();
   await expect(link).toHaveAttribute("aria-current", "location");
   await expect(link).toBeInViewport({ ratio: 0.98 });
@@ -134,7 +149,14 @@ test("Điều hướng, cuộn và số liệu trên 14 khung nhìn", async ({ p
       ).toBeVisible();
     await jump(page, "detail");
     if (await bar.evaluate((e) => e.clientWidth < e.scrollWidth)) {
-      if (width === 390) await shot(page, "navigation-mobile-start");
+      if (width === 390) {
+        const partial = bar
+          .locator("a[data-partial]:not([aria-current])")
+          .first();
+        await expect(partial).toHaveCSS("opacity", "0");
+        await expect(partial).toHaveCSS("pointer-events", "none");
+        await shot(page, "navigation-mobile-start");
+      }
       const b = (await bar.boundingBox())!;
       const x = Math.floor(b.x + b.width - 12),
         y = Math.floor(b.y + 18);

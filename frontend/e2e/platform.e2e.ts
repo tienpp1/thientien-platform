@@ -47,7 +47,13 @@ for (const account of [
       account,
     );
     await expect(menu).toHaveCount(
-      account === "admin.demo" ? 4 : allowed ? 2 : 1,
+      account === "admin.demo"
+        ? 9
+        : allowed
+          ? 5
+          : account === "nhanvien.demo"
+            ? 1
+            : 3,
     );
     await expect(menu.filter({ hasText: "Báo cáo CEO" })).toHaveCount(
       allowed ? 1 : 0,
@@ -76,6 +82,21 @@ for (const account of [
       expect(forbidden.status()).toBe(403);
     }
 
+    if (allowed && account !== "admin.demo") {
+      await menu.filter({ hasText: "Kế hoạch tháng" }).click();
+      await expect(page.locator(".plan-branches button")).toHaveCount(
+        account === "ceo.demo" ? 4 : 1,
+      );
+      await expect(page.locator("main")).toContainText("7.673.073.345");
+      await expect(page.locator("input.money")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Lưu kế hoạch" }),
+      ).toHaveCount(0);
+      if (account === "qlcn.danang.demo")
+        await expect(page.locator("main")).not.toContainText(
+          /Hà Nội|Toàn công ty/,
+        );
+    }
     if (account === "admin.demo") {
       await menu.nth(2).click();
       const row = page.getByRole("row").filter({ hasText: "sales.demo" });

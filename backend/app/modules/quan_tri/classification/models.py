@@ -26,6 +26,7 @@ class RuleConfigVersion(Timestamped, Base):
 
 
 class ProductGroupRule(Timestamped, Base):
+    kiot_code: Mapped[str | None] = mapped_column(ForeignKey("kiot.code"))
     __tablename__ = "product_group_rule"
     __table_args__ = (
         CheckConstraint("scope IN ('code', 'family', 'keyword')", name="ck_group_scope"),

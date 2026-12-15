@@ -41,8 +41,10 @@ class GroupClassifier:
             key=lambda rule: (rank[rule.scope], -rule.priority, rule.id),
         )
 
-    def _learned(self, code: str, family: str, title: str) -> GroupRule | None:
+    def _learned(self, kiot: str, code: str, family: str, title: str) -> GroupRule | None:
         for rule in self.learned:
+            if rule.kiot_code and rule.kiot_code != kiot:
+                continue
             if rule.scope == "code" and clean(rule.pattern).upper() == clean(code).upper():
                 return rule
             pattern = words(rule.pattern)
@@ -88,7 +90,7 @@ class GroupClassifier:
             else [main]
         )
         normalized = [words(part) for part in parts]
-        learned = self._learned(row.code, family, title)
+        learned = self._learned(row.kiot, row.code, family, title)
         if learned:
             group: ProductGroup = learned.group_code
             rule = "R58"

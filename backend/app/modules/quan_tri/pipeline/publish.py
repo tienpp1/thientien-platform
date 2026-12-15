@@ -62,21 +62,53 @@ def save_public_data(db: Session, draft: Draft) -> None:
     for f in draft.output.source:
         if f.result.product_group == "PENDING":
             pending[product_key(f.line.kiot, f.line.code)] = (f.line.name, f.result)
-    if pending:
-        db.execute(
-            upsert(t.queue).on_conflict_do_nothing(),
-            [
-                dict(
-                    kiot_code=k,
-                    product_code=code,
-                    family_key=r.family_key,
-                    product_name=name,
-                    reason="C073" if "C073" in r.blocks else "W001",
-                    status="PENDING",
-                )
-                for (k, code), (name, r) in pending.items()
-            ],
-        )
+    # Hàng chờ phản ánh lần phát hành mới nhất theo ngày, kể cả khi vô hiệu quy tắc.
+    newer = db.scalar(
+        select(t.run.c.id)
+        .where(t.run.c.data_date > draft.day, t.run.c.status == "PUBLISHED")
+        .limit(1)
+    )
+    if not newer:
+        resolved = [
+            row.id
+            for row in db.execute(select(t.queue).where(t.queue.c.status == "PENDING"))
+            if (row.kiot_code, row.product_code) not in pending
+        ]
+        if resolved:
+            db.execute(
+                update(t.queue)
+                .where(t.queue.c.id.in_(resolved))
+                .values(status="RESOLVED", decided_at=func.now())
+            )
+        if pending:
+            stmt = upsert(t.queue)
+            db.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=["kiot_code", "product_code"],
+                    set_={
+                        key: stmt.excluded[key]
+                        for key in (
+                            "family_key",
+                            "product_name",
+                            "reason",
+                            "status",
+                            "decided_by",
+                            "decided_at",
+                        )
+                    },
+                ),
+                [
+                    dict(
+                        kiot_code=k,
+                        product_code=code,
+                        family_key=r.family_key,
+                        product_name=name,
+                        reason="C073" if "C073" in r.blocks else "W001",
+                        status="PENDING",
+                    )
+                    for (k, code), (name, r) in pending.items()
+                ],
+            )
     capture = [b.kiot_code for b in draft.bundles if b.capture_stock]
     if capture:
         db.execute(

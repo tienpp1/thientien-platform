@@ -247,3 +247,26 @@ part = table(
     *strings("branch_code"),
     Column("payload", JSONB, nullable=False),
 )
+
+operation = table(
+    "business_change",
+    Column("id", Integer, primary_key=True),
+    Column("actor", ForeignKey("app_user.id"), nullable=False),
+    *strings("action", "request_key", "digest"),
+    Column("run_id", ForeignKey("report_run.id")),
+    Column("detail", JSONB, nullable=False),
+    UniqueConstraint("actor", "request_key"),
+)
+history = table(
+    "plan_change_log",
+    Column("id", Integer, primary_key=True),
+    Column("change_id", ForeignKey("business_change.id"), nullable=False),
+    Column("month", Date, nullable=False),
+    Column("branch_code", ForeignKey("branch.code"), nullable=False),
+    *strings("level", "segment", "key_name"),
+    Column("before_amount", BigInteger),
+    Column("after_amount", BigInteger),
+    CheckConstraint("before_amount IS DISTINCT FROM after_amount"),
+)
+Index("plan_history_scope", history.c.month, history.c.branch_code, history.c.change_id)
+Index("stock_product", stock.c.run_id, stock.c.kiot_code, stock.c.product_code)

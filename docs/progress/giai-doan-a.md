@@ -263,11 +263,20 @@ Bằng chứng cục bộ trong `data/m4/resume/`, ảnh trong `data/m4/screens/
 - Làm rõ kế hoạch trống, bằng 0 và kế hoạch từng phần. Giữ màu của cả hai tỷ lệ theo §8.4, nhấn tiến độ ngày. Điều hướng bám theo nội dung, hỗ trợ vuốt và bàn phím. Bảng nhóm giải thích nguyên nhân chặn trong phạm vi quyền. Thống nhất thuật ngữ, chú thích tồn âm và nhãn năm, phân cấp dòng tổng và chi tiết.
 - Không sửa dữ liệu giả lập, Rule Engine, V1, cổng kiểm tra, bản đã phát hành, quyền, công thức hay schema. Đối chiếu 71 ngày × 5 phạm vi với M4.1, API và trình duyệt, đủ 57.283 dòng và 544.672 ô. Kiểm tra riêng W001 trên bộ chuẩn và 4 nhóm trên DB cách ly, bản nháp lệch 1 đ không thay thế bản hợp lệ.
 - Cục bộ đạt `make lint test` với 479 pytest, 19 Vitest, hợp đồng API, Alembic, Compose, Gitleaks và bản dựng production. Playwright qua 10 kịch bản chuẩn và 2 phân nhóm. Có 44 ảnh mới trong `data/m4/refinement-v2/screens/`, giữ SHA-256 của 37 ảnh trước. P90 mở Dashboard 896 ms, đổi ngày 641 ms trên WSL2.
-- Các phần liên quan trong AGENTS.md là §0, §6–8, §10, §13–14, §18, §23 và §25. Giữ mặc định chờ xác nhận của anh Huỳnh. M5–M8 chưa bắt đầu.
+- Các phần liên quan trong AGENTS.md là §0, §6–8, §10, §13–14, §18, §23 và §25. Giữ mặc định chờ xác nhận của anh Huỳnh.
+
+## M5 · Hàng hóa, kế hoạch, phân loại và cài đặt
+
+[PR #8](https://github.com/tienpp1/thientien-platform/pull/8) của M4.2 đã merge ngày 15/12/2026 tại `7a0252d`. Cây mã trùng `59cb26b`. Tạo nhánh `feat/m5-business-modules` từ main sau fast-forward. [Tra cứu PR M5](https://github.com/tienpp1/thientien-platform/pulls?q=head%3Afeat%2Fm5-business-modules).
+
+- M5 thêm Hàng hóa, Chất lượng dữ liệu, Kế hoạch tháng, Phân loại sản phẩm và Cài đặt nghiệp vụ. Xem [cách dùng, quyền, API và migration 0006](../m5-nghiep-vu.md).
+- Bộ demo chưa chỉnh sửa khớp 355 báo cáo M4.2, 688.144 dòng V1 và 27 mã chờ. Mọi thử nghiệm ghi dùng DB riêng. Xem [kịch bản, kết quả, ảnh và giới hạn](../m5-nghiem-thu.md).
+- Cục bộ đạt 493 pytest, 31 Vitest, 10 Playwright chuẩn, 2 phân nhóm và 12 ca M5 theo từng nhóm. Đã xem 42 ảnh M5. P90 mở Hàng hóa 914 ms, lọc chi nhánh 517 ms, tìm kiếm 550 ms và lọc còn tồn 583 ms. P90 mở Dashboard 1.103 ms, đổi ngày 1.224 ms.
+- Phạm vi AGENTS.md gồm §0, §3–10, §13–15, §18–19 và §22–25. Giữ các mặc định chờ xác nhận. M6–M8 chưa triển khai.
 
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M4.2 đã merge và có yêu cầu tiếp tục mới làm M5 `feat/m5-business-modules`, M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M5 đã merge và có yêu cầu tiếp tục mới làm M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.

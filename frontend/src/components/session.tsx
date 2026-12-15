@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import Link from "next/link";
@@ -37,30 +38,138 @@ const pages = [
     flag: "view_audit",
     icon: "history",
   },
+  {
+    url: "/quan-tri/hang-hoa",
+    title: "Hàng hóa",
+    icon: "bag",
+    business: "inventory",
+  },
+  {
+    url: "/quan-tri/chat-luong",
+    title: "Chất lượng dữ liệu",
+    icon: "info",
+    business: "inventory",
+  },
+  {
+    url: "/quan-tri/ke-hoach",
+    title: "Kế hoạch tháng",
+    icon: "calendar",
+    business: "plans",
+  },
+  {
+    url: "/quan-tri/phan-loai",
+    title: "Phân loại",
+    icon: "sheet",
+    business: "rules",
+  },
+  {
+    url: "/quan-tri/cau-hinh",
+    title: "Cài đặt nghiệp vụ",
+    icon: "check",
+    business: "rules",
+  },
 ] as const;
+
+function businessAllowed(user: Schema["AuthContext"], page: string) {
+  const s = user.scope;
+  if (!s.modules?.includes("quan_tri")) return false;
+  if (page === "inventory") return true;
+  if (
+    s.buyer_scope !== "ALL" ||
+    s.seller_scope !== "ALL" ||
+    s.kiot_codes != null ||
+    s.branch_codes?.length === 0
+  )
+    return false;
+  if (page === "plans") return s.flags?.see_plan && s.flags?.see_purchase;
+  return (
+    reportsAllowed(user) &&
+    user.role === "admin" &&
+    s.branch_codes == null &&
+    s.flags?.manage_rules &&
+    s.flags?.publish_report
+  );
+}
 
 export function Workspace({ children }: { children: ReactNode }) {
   const [collapsed, toggle] = useState(false);
   const pathname = usePathname();
   const [user, setUser] = useState<Schema["AuthContext"]>();
   const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const retry = useRef<() => void>(() => {});
   useEffect(() => {
-    let active = true;
-    api
-      .GET("/api/auth/me")
-      .then(({ data, error }) => {
-        if (active) {
-          setUser(data);
-          setError(data ? "" : message(error));
-        }
-      })
-      .catch((e) => {
-        if (active) setError(message(e));
-      });
+    let sequence = 0;
+    async function check(shield = false) {
+      if (shield) {
+        setFailed(false);
+        setChecking(true);
+      }
+      const request = ++sequence;
+      try {
+        const { data, error } = await api.GET("/api/auth/me");
+        if (request !== sequence) return;
+        setFailed(!data);
+        setChecking(false);
+        setUser((previous) =>
+          JSON.stringify(previous) === JSON.stringify(data) ? previous : data,
+        );
+        setError(data ? "" : message(error));
+      } catch (e) {
+        if (request !== sequence) return;
+        setError(message(e));
+        setFailed(true);
+        setChecking(false);
+      }
+    }
+    // Giữ biểu mẫu chưa lưu trong lúc xác minh. Khóa mới của main sẽ
+    // hủy dữ liệu và các yêu cầu cũ nếu tài khoản hoặc phạm vi thay đổi.
+    const verify = () => void check(true);
+    retry.current = verify;
+    const visible = () => {
+      if (!document.hidden) verify();
+    };
+    const expire = () => {
+      sequence++;
+      setUser(undefined);
+    };
+    const poll = () => {
+      if (!document.hidden) void check();
+    };
+    void check();
+    if (!pathname.startsWith("/quan-tri/"))
+      return () => {
+        sequence++;
+      };
+    const timer = window.setInterval(poll, 60000);
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("scope-denied", verify);
+    window.addEventListener("session-expired", expire);
     return () => {
-      active = false;
+      sequence++;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("scope-denied", verify);
+      window.removeEventListener("session-expired", expire);
     };
   }, [pathname]);
+  useEffect(() => {
+    const link = document.querySelector<HTMLElement>(
+      ".sidebar [aria-current=page]",
+    );
+    const strip = link?.parentElement;
+    if (!link || !strip) return;
+    const observer = new ResizeObserver(() => {
+      if (strip.scrollWidth > strip.clientWidth)
+        strip.scrollLeft +=
+          link.getBoundingClientRect().left -
+          strip.getBoundingClientRect().left -
+          10;
+    });
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [user, pathname]);
   async function logout() {
     try {
       const { response, error } = await api.POST("/api/auth/logout");
@@ -70,21 +179,34 @@ export function Workspace({ children }: { children: ReactNode }) {
       setError(message(e));
     }
   }
-  if (!user)
-    return (
-      <main className="m-auto p-6" role="status">
-        {error || "Đang tải…"}
-      </main>
-    );
+  const verification = failed ? (
+    <div role="alert" className="m-auto p-6">
+      {error}{" "}
+      <button className="secondary" onClick={() => retry.current()}>
+        Thử lại
+      </button>
+    </div>
+  ) : (
+    <div className="m-auto p-6" role="status">
+      {checking ? "Đang xác minh quyền…" : "Đang tải…"}
+    </div>
+  );
+  if (!user) return verification;
   const menu = pages.filter((page) =>
-    page.icon === "report"
-      ? reportsAllowed(user)
-      : !("flag" in page) || can(user, page.flag),
+    "business" in page
+      ? businessAllowed(user, page.business)
+      : page.icon === "report"
+        ? reportsAllowed(user)
+        : !("flag" in page) || can(user, page.flag),
   );
   const allowed = menu.some((page) => page.url === pathname);
   return (
     <Session.Provider value={user}>
-      <div className={collapsed ? "workspace compact" : "workspace"}>
+      {(checking || failed) && verification}
+      <div
+        className={collapsed ? "workspace compact" : "workspace"}
+        style={checking || failed ? { display: "none" } : undefined}
+      >
         <aside className="sidebar">
           <Brand />
           <nav aria-label="Điều hướng">
@@ -147,17 +269,20 @@ export function Workspace({ children }: { children: ReactNode }) {
             </button>
           </header>
           <main
+            key={JSON.stringify([user.user_id, user.role, user.scope])}
             className={
               pathname === "/quan-tri/bao-cao-ceo"
                 ? "report-shell"
-                : "mx-auto w-full max-w-6xl px-5 py-8"
+                : pathname.startsWith("/quan-tri/")
+                  ? "business"
+                  : "mx-auto w-full max-w-6xl px-5 py-8"
             }
           >
             {error && <p role="alert">{error}</p>}
             {allowed ? (
               children
             ) : (
-              <p role="alert">
+              <p className="permission-message" role="alert">
                 Tài khoản của bạn không có quyền xem trang này.
               </p>
             )}

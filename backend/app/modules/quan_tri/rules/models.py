@@ -85,6 +85,7 @@ class RuleConfig(Record):
 
 
 class GroupRule(Record):
+    kiot_code: str | None = None
     id: int
     scope: Literal["code", "family", "keyword"]
     pattern: str = Field(min_length=1)

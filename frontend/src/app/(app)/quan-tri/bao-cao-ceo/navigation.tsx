@@ -22,6 +22,14 @@ export function Navigation() {
     let frame = 0;
     let current = -1;
     const edges = () => {
+      const box = list.getBoundingClientRect();
+      for (const anchor of anchors) {
+        const rect = anchor.getBoundingClientRect();
+        anchor.toggleAttribute(
+          "data-partial",
+          rect.left < box.left - 1 || rect.right > box.right + 1,
+        );
+      }
       const left = list.scrollLeft > 1;
       const right = list.scrollWidth - list.clientWidth - list.scrollLeft > 1;
       setEdge(left ? (right ? "middle" : "end") : right ? "start" : "both");

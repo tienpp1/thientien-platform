@@ -198,3 +198,7 @@ make migrate
 P90 tăng nhưng mọi kịch bản vẫn dưới 3.000 ms. Ở M4, lần mở thứ 5 mất 3.787 ms với API 207 ms. Lần đổi ngày thứ 8 mất 4.851 ms với API 413 ms. Phần lớn thời gian của hai mẫu nằm ngoài phản hồi API. Dữ liệu cũ không ghi riêng thời gian điều hướng, lập lịch và vẽ nên chưa thể quy nguyên nhân cho một thao tác cụ thể.
 
 M4.1 tránh dựng lại bảng khi trạng thái nút và gợi ý cuộn thay đổi. Ghi thêm thời gian trước yêu cầu và sau phản hồi tới hai khung hình, gồm thời gian chờ Playwright. Lượt mở chậm nhất lần này là lần đầu, lần lượt 346, 382 và 958 ms. Đổi ngày chậm nhất ở vòng 6, lần lượt 203, 1.349 và 1.131 ms (làm tròn từng phần). Các giá trị cực đại giao diện thấp hơn lần đo cũ nhưng chưa đủ căn cứ kết luận đã loại bỏ các lần chậm. Hai lần đo độc lập, tải máy và thời gian SQL cũng khác nhau.
+
+## M5 · Kế hoạch và phân loại
+
+[Lưới và hướng dẫn đối chiếu](m5-nghiep-vu.md) sử dụng cùng phạm vi kế hoạch §10. Khi lưu kế hoạch, bản đã phát hành vẫn giữ nguyên. Để thấy thay đổi, admin chạy lại đúng ngày và kiểm tra số phiên bản. Duyệt phân loại, đổi tiền tố hoặc xác nhận đối tác xử lý lại nguồn ngày mới nhất trong giao dịch. Những ngày lịch sử chưa được chạy lại tiếp tục dùng phần báo cáo đã chốt. Chỉ báo “Dòng đầu” trong bảng phản ánh vị trí cuộn, phạm vi báo cáo xem ở bộ lọc chi nhánh.

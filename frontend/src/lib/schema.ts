@@ -193,6 +193,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plans */
+        get: operations["plans_api_plans_get"];
+        put?: never;
+        /** Save Plan */
+        post: operations["save_plan_api_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_plans_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan Template */
+        get: operations["plan_template_api_plans_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Plan */
+        post: operations["preview_plan_api_plans_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Product Options */
+        get: operations["product_options_api_products_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Products */
+        get: operations["products_api_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["detail_api_products_detail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Catalog */
+        get: operations["export_catalog_api_products_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review */
+        get: operations["review_api_classification_get"];
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_classification_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classification/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["options_api_classification_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -230,6 +402,22 @@ export interface components {
             status: "active" | "locked";
             scope: components["schemas"]["AssignedScope"];
         };
+        /** Activity */
+        Activity: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor */
+            actor: string;
+            /** Action */
+            action: string;
+            /** Run */
+            run: number;
+            /** Summary */
+            summary: string;
+        };
         /** Allocation */
         Allocation: {
             /** Branch */
@@ -245,6 +433,34 @@ export interface components {
             assigned: string;
             /** Difference */
             difference: string;
+        };
+        /** Approval */
+        Approval: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Run */
+            run: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Item */
+            item: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "code" | "family" | "keyword";
+            /**
+             * Keyword
+             * @default
+             */
+            keyword: string;
+            group: components["schemas"]["Group"];
         };
         /** AssignedScope */
         AssignedScope: {
@@ -280,6 +496,74 @@ export interface components {
             role: components["schemas"]["Role"];
             scope: components["schemas"]["Scope"];
         };
+        /** Budget */
+        Budget: {
+            /** Branch */
+            branch: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "BRANCH" | "SELLER" | "BUYER";
+            /**
+             * Segment
+             * @enum {string}
+             */
+            segment: "SALE_OLD" | "SALE_NEW" | "BUY_OLD" | "BUY_NEW" | "SALE" | "BUY";
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string | null;
+            /** Previous */
+            previous: string | null;
+        };
+        /** CatalogOptions */
+        CatalogOptions: {
+            /** Branches */
+            branches: {
+                [key: string]: string;
+            };
+            /** Kiots */
+            kiots: {
+                [key: string]: string;
+            };
+            /** Buyers */
+            buyers: string[];
+            /** Warnings */
+            warnings: {
+                [key: string]: string;
+            };
+            /** Groups */
+            groups: {
+                [key: string]: string;
+            };
+            /** Ages */
+            ages: string[];
+        };
+        /** CatalogPage */
+        CatalogPage: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Run */
+            run: number;
+            /** Rows */
+            rows: components["schemas"]["ProductView"][];
+            /** Count */
+            count: number;
+            /** Units */
+            units: string;
+            /** Total */
+            total?: string | null;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Captured */
+            captured: boolean;
+        };
         /** Column */
         Column: {
             /** Title */
@@ -305,6 +589,32 @@ export interface components {
              * @enum {string}
              */
             action: "rerun" | "accept";
+        };
+        /** Confirmation */
+        Confirmation: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Run */
+            run: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Kiot */
+            kiot: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "SUPPLIER" | "CUSTOMER";
+            /** Code */
+            code: string;
+            /** Branch */
+            branch: string | null;
         };
         /** CreateUser */
         CreateUser: {
@@ -379,6 +689,28 @@ export interface components {
         };
         /** @enum {string} */
         Flag: "see_cost" | "see_margin" | "see_plan" | "see_purchase" | "export_data" | "manage_users" | "manage_rules" | "manage_plans" | "publish_report" | "manage_documents" | "manage_connections" | "view_audit" | "view_status";
+        /** Grid */
+        Grid: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Branches */
+            branches: {
+                [key: string]: string;
+            };
+            /** Rows */
+            rows: components["schemas"]["Budget"][];
+            /** Revision */
+            revision: string;
+            /** Editable */
+            editable: boolean;
+            /** Released */
+            released: string | null;
+        };
+        /** @enum {string} */
+        Group: "G1" | "G2" | "G3" | "G4";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -410,6 +742,14 @@ export interface components {
             /** Action */
             action: string;
         };
+        /** ItemDetail */
+        ItemDetail: {
+            item: components["schemas"]["ProductView"];
+            /** History */
+            history: components["schemas"]["Movement"][];
+            /** Movements */
+            movements: components["schemas"]["Movement"][];
+        };
         /** Job */
         Job: {
             /** Run Id */
@@ -418,6 +758,32 @@ export interface components {
             status: string;
             /** Failed */
             failed: string[];
+        };
+        /** @enum {string} */
+        Kind: "OLD" | "NEW";
+        /** Learned */
+        Learned: {
+            /** Id */
+            id: number;
+            /** Scope */
+            scope: string;
+            /** Kiot Code */
+            kiot_code: string | null;
+            /** Pattern */
+            pattern: string;
+            /** Group Code */
+            group_code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Actor */
+            actor: string;
+            /** Active */
+            active: boolean;
+            /** Note */
+            note: string | null;
         };
         /** Metric */
         Metric: {
@@ -438,6 +804,22 @@ export interface components {
         };
         /** @enum {string} */
         Module: "quan_tri" | "mo_chuoi" | "kiem_dem" | "admin";
+        /** Movement */
+        Movement: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Document */
+            document: string;
+            /** Label */
+            label: string;
+            /** Quantity */
+            quantity: string;
+            /** Amount */
+            amount: string | null;
+        };
         /** Notice */
         Notice: {
             /** Date */
@@ -445,7 +827,158 @@ export interface components {
             /** Failures */
             failures: string[];
         };
+        /** Options */
+        Options: {
+            /** Prefixes */
+            prefixes: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** Partners */
+            partners: components["schemas"]["Partner"][];
+            /** History */
+            history: components["schemas"]["Activity"][];
+        };
+        /** Partner */
+        Partner: {
+            /** Kiot */
+            kiot: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "SUPPLIER" | "CUSTOMER";
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Branch */
+            branch: string;
+            /** Confirmed */
+            confirmed: boolean;
+        };
+        /** Pending */
+        Pending: {
+            /** Id */
+            id: number;
+            /** Branch */
+            branch: string;
+            /** Kiot */
+            kiot: string;
+            /** Source */
+            source: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Family */
+            family: string;
+            /** Reason */
+            reason: string;
+            /** Size */
+            size: number;
+        };
         People: ("ALL" | "SELF") | string[];
+        /** PlanEdit */
+        PlanEdit: {
+            /** Branch */
+            branch: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "BRANCH" | "SELLER" | "BUYER";
+            /**
+             * Segment
+             * @enum {string}
+             */
+            segment: "SALE_OLD" | "SALE_NEW" | "BUY_OLD" | "BUY_NEW" | "SALE" | "BUY";
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string | null;
+            /** Before */
+            before: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor */
+            actor: string;
+            /** Change */
+            change: number;
+        };
+        /** Prefix */
+        Prefix: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Run */
+            run: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Branch */
+            branch: string;
+            /** Prefix */
+            prefix: string;
+            /** Name */
+            name: string;
+        };
+        ProductGroup: components["schemas"]["Group"] | "PENDING";
+        /** ProductView */
+        ProductView: {
+            /** Kiot */
+            kiot: string;
+            /** Branch */
+            branch: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Buyer */
+            buyer: string | null;
+            /** Imported */
+            imported: string | null;
+            /** Estimated */
+            estimated: boolean;
+            /** Age */
+            age: number | null;
+            /** Year */
+            year: string;
+            /** Group */
+            group: string;
+            /** Category */
+            category: string;
+            /** Price */
+            price: string | null;
+            /** Cost */
+            cost?: string | null;
+            /** Margin */
+            margin?: string | null;
+            /** Quantity */
+            quantity: string;
+            /** Value */
+            value?: string | null;
+            /** Incoming */
+            incoming: string;
+            /** Outgoing */
+            outgoing: string;
+            /** Image */
+            image: string | null;
+            /** Warnings */
+            warnings: string[];
+            /** Rules */
+            rules: string[];
+        };
         /** Progress */
         Progress: {
             /** Label */
@@ -453,6 +986,15 @@ export interface components {
             completed: components["schemas"]["Metric"];
             forecast: components["schemas"]["Metric"];
             purchase: components["schemas"]["Metric"];
+        };
+        /** Receipt */
+        Receipt: {
+            /** Change */
+            change: number;
+            /** Run */
+            run: number | null;
+            /** Repeated */
+            repeated: boolean;
         };
         /** Report */
         Report: {
@@ -503,6 +1045,56 @@ export interface components {
             /** Dates */
             dates: string[];
         };
+        /** Review */
+        Review: {
+            /** Run */
+            run: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Version */
+            version: number;
+            /** Branches */
+            branches: {
+                [key: string]: string;
+            };
+            /** Kiots */
+            kiots: {
+                [key: string]: string;
+            };
+            /** Groups */
+            groups: {
+                [key: string]: string;
+            };
+            /** Total */
+            total: number;
+            /** Matches */
+            matches: number;
+            /** Pending */
+            pending: components["schemas"]["Pending"][];
+            /** Rules */
+            rules: components["schemas"]["Learned"][];
+        };
+        /** Revision */
+        Revision: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Run */
+            run: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Rule */
+            rule: number;
+            group: components["schemas"]["Group"] | null;
+        };
         /** @enum {string} */
         Role: "ceo" | "admin" | "branch_manager" | "buyer" | "sales" | "staff" | "tech_admin";
         /** Row */
@@ -517,6 +1109,23 @@ export interface components {
             values: (string | null)[];
             /** Tones */
             tones: components["schemas"]["Tone"][];
+        };
+        /** SavePlan */
+        SavePlan: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Revision */
+            revision: string;
+            /** Changes */
+            changes: components["schemas"]["Target"][];
         };
         /** Scope */
         Scope: {
@@ -559,6 +1168,25 @@ export interface components {
              */
             note: string;
         };
+        /** Target */
+        Target: {
+            /** Branch */
+            branch: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "BRANCH" | "SELLER" | "BUYER";
+            /**
+             * Segment
+             * @enum {string}
+             */
+            segment: "SALE_OLD" | "SALE_NEW" | "BUY_OLD" | "BUY_NEW" | "SALE" | "BUY";
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string | null;
+        };
         /** Token */
         Token: {
             /** Token */
@@ -568,6 +1196,18 @@ export interface components {
         Tone: "green" | "amber" | "red" | "neutral";
         /** @enum {string} */
         Unit: "vnd" | "ratio" | "day";
+        /** Upload */
+        Upload: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Revision */
+            revision: string;
+            /** Content */
+            content: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -949,6 +1589,437 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Notice"];
+                };
+            };
+        };
+    };
+    plans_api_plans_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grid"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_plan_api_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_plans_history_get: {
+        parameters: {
+            query: {
+                month: string;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanEdit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_template_api_plans_template_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_plan_api_plans_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Upload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Target"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    product_options_api_products_options_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    products_api_products_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                branch?: string;
+                kiot?: string;
+                kind?: components["schemas"]["Kind"] | null;
+                buyer?: string[];
+                start?: string | null;
+                end?: string | null;
+                year?: string;
+                group?: components["schemas"]["ProductGroup"] | null;
+                category?: string;
+                age?: string;
+                min_price?: number | null;
+                max_price?: number | null;
+                min_cost?: number | null;
+                max_cost?: number | null;
+                stocked?: boolean | null;
+                photo?: boolean | null;
+                warning?: string;
+                inactive?: boolean | null;
+                q?: string;
+                page?: number;
+                size?: "15" | "30" | "60";
+                quality?: boolean;
+                run?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detail_api_products_detail_get: {
+        parameters: {
+            query: {
+                day: string;
+                run: number;
+                kiot: string;
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_catalog_api_products_export_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                branch?: string;
+                kiot?: string;
+                kind?: components["schemas"]["Kind"] | null;
+                buyer?: string[];
+                start?: string | null;
+                end?: string | null;
+                year?: string;
+                group?: components["schemas"]["ProductGroup"] | null;
+                category?: string;
+                age?: string;
+                min_price?: number | null;
+                max_price?: number | null;
+                min_cost?: number | null;
+                max_cost?: number | null;
+                stocked?: boolean | null;
+                photo?: boolean | null;
+                warning?: string;
+                inactive?: boolean | null;
+                q?: string;
+                page?: number;
+                size?: "15" | "30" | "60";
+                quality?: boolean;
+                run?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_classification_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                branch?: string;
+                reason?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_api_classification_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"] | components["schemas"]["Revision"] | components["schemas"]["Prefix"] | components["schemas"]["Confirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    options_api_classification_settings_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Options"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

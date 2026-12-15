@@ -131,8 +131,9 @@ export const Section = memo(function Section({
       const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 1;
       setEdge((left ? 1 : 0) + (right ? 2 : 0));
       const name = branches.find((b) => el.scrollTop > b.start)?.name ?? "";
-      if (context.current && context.current.textContent !== name)
-        context.current.textContent = name;
+      const position = name ? "Dòng đầu · " + name : "";
+      if (context.current && context.current.textContent !== position)
+        context.current.textContent = position;
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);

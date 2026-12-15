@@ -12,8 +12,20 @@ api.use({
     request.headers.set("X-CSRF-Token", data.token);
   },
   onResponse({ response, schemaPath }) {
-    if (response.status === 401 && schemaPath !== "/api/auth/login")
+    if (
+      response.status === 403 &&
+      schemaPath !== "/api/auth/me" &&
+      typeof window !== "undefined"
+    )
+      window.dispatchEvent(new Event("scope-denied"));
+    if (
+      response.status === 401 &&
+      schemaPath !== "/api/auth/login" &&
+      typeof window !== "undefined"
+    ) {
+      window.dispatchEvent(new Event("session-expired"));
       window.location.replace("/dang-nhap");
+    }
   },
 });
 

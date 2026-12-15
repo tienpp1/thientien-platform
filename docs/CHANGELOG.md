@@ -1,6 +1,16 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M4.2
+## Chưa phát hành · M5
+
+- Tra cứu hàng hóa theo Kiot, lịch sử, cảnh báo chất lượng và Excel có kiểm tra quyền. Phân trang phía máy chủ theo bộ lọc trên URL.
+- Nhập kế hoạch tháng theo chi nhánh và nhân viên bằng lưới hoặc mẫu Excel. Hỗ trợ sao chép, rà soát chênh lệch và truy vết từng ô. Chỉ tiêu mới áp dụng khi phát hành.
+- Duyệt theo mã tại Kiot, họ hoặc cụm từ. Lưu phiên bản khi sửa quy tắc, tiền tố hoặc đối tác nội bộ. Xử lý lại nguồn ngày mới nhất qua CHECK GATE trong cùng giao dịch.
+- Alembic 0006 thêm lịch sử và biên nhận thao tác, phạm vi Kiot của quy tắc và chỉ mục nguồn tồn. Duy trì sáu tài khoản demo, W001, C073 và bản phát hành trước.
+- Ẩn dữ liệu khi kiểm tra lại quyền sau khi quay về tab, hủy kết quả cũ khi đổi người dùng hoặc phạm vi. Kiểm tra gửi lại lệnh sau khi mất phản hồi.
+- Làm rõ chỉ báo dòng đầu, điều hướng ngang và căn số chênh lệch KPI trên Dashboard. Tách bằng chứng hồi quy vào `data/m5/`.
+- Xem [hướng dẫn](m5-nghiep-vu.md) và [ma trận nghiệm thu](m5-nghiem-thu.md).
+
+## M4.2 · PR #8
 
 - Hoàn thiện Dashboard CEO sau M4.1. Đánh dấu mục đang xem khi cuộn, thêm phím điều hướng và nút cuộn hai chiều riêng cho mục và bảng. Giữ bộ lọc khi đang tải và bỏ qua phản hồi cũ.
 - Phân biệt kế hoạch trống, bằng 0, thiếu thành phần và thực hiện bằng 0. Giữ màu §8.4, làm rõ tiến độ ngày, doanh thu hoàn thành và dự kiến.
