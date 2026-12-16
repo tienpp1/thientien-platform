@@ -8,7 +8,7 @@ import pytest
 
 from app.modules.quan_tri.ai.contracts import Intent, Question, Stop, Tool, fact
 from app.modules.quan_tri.ai.language import parse
-from app.modules.quan_tri.ai.policy import check
+from app.modules.quan_tri.ai.policy import check, check_candidates
 from app.platform.permissions.policy import AuthContext, template
 
 USER = AuthContext(
@@ -30,7 +30,7 @@ def read(question: str, before: Intent | None = None) -> Intent:
         {"HN": "Hà Nội", "DN": "Đà Nẵng"},
         KIOTS,
     )
-    check(USER, result, KIOTS)
+    check_candidates(USER, result, KIOTS)
     return result
 
 
@@ -131,3 +131,181 @@ def test_quality_explanation_is_not_a_product_query() -> None:
     with pytest.raises(Stop) as refusal:
         read("Duyệt giúp tôi tất cả.", pending)
     assert refusal.value.outcome == "deny"
+
+
+@pytest.mark.parametrize("first", ["05/12", "05/12/2026", "5", "5/12/26"])
+def test_inclusive_period_with_shared_month_or_year(first: str) -> None:
+    item = read(f"Doanh thu từ {first} đến 10/12/2026")
+    assert (item.start, item.day) == (date(2026, 12, 5), date(2026, 12, 10))
+
+
+def test_single_day_versus_cumulative() -> None:
+    previous = read("Doanh thu riêng ngày 09/12/2026")
+    single = read("Con ngay truoc?", previous)
+    assert single.start == single.day == date(2026, 12, 8)
+    assert read("Còn ngày trước?", read("DT lũy kế đến 09/12/2026")).start is None
+    assert read("So với 07/12/2026", single).start == single.day
+    assert read("DT từ 3 đến 6 tháng 12 năm 2026").start == date(2026, 12, 3)
+    for question in (
+        "DT từ 31/11 đến 10/12/2026",
+        "DT từ 30/11 đến 10/12/2026",
+        "DT từ 11 đến 10/12/26",
+        "DT từ 05/12/202 đến 10/12/26",
+    ):
+        with pytest.raises((Stop, ValueError)):
+            read(question)
+
+
+@pytest.mark.parametrize(
+    "verb", ["không tính", "loại trừ", "không bao gồm", "tru", "bo qua", "khong ke"]
+)
+def test_internal_negation(verb: str) -> None:
+    for metric, topic in [("DT", "điều chuyển"), ("Thu mua thuần", "nhập")]:
+        i = read(f"{metric} lũy kế {verb} {topic} nội bộ")
+        assert i.internal is False
+
+
+def test_internal_context_changes() -> None:
+    only = read("Chỉ lấy nhập nội bộ tại DN_CU đến 10/12/2026")
+    assert only.internal
+    outside = read("Khong tinh noi bo", only)
+    assert outside.internal is False and outside.kiot == "DN_CU" and outside.day == only.day
+    again = read("Chỉ lấy nội bộ", outside)
+    assert again.internal and again.tools == [Tool.BUY]
+    reset = read("Bỏ lọc nội bộ", again)
+    assert reset.internal is None and reset.kiot == "DN_CU"
+    assert not read("Doanh thu lũy kế", only).internal
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Chỉ nội bộ",
+        "Doanh thu bao gồm điều chuyển nội bộ",
+        "Thu mua chỉ lấy và loại trừ nhập nội bộ",
+        "Tồn kho nội bộ",
+        "Thu mua không loại trừ nhập nội bộ",
+        "Doanh thu và nhập nội bộ",
+        "Doanh thu chỉ lấy nội bộ nhưng không tính nội bộ",
+    ],
+)
+def test_no_guess_for_internal(phrase: str) -> None:
+    with pytest.raises(Stop) as error:
+        read(phrase)
+    assert error.value.outcome == "clarify"
+
+
+def test_transaction_scope_is_local_to_the_predicate() -> None:
+    assert read("Chỉ xem doanh thu không tính điều chuyển nội bộ").internal is False
+    assert read("Chỉ lấy nội bộ", read("DT lũy kế")).internal is True
+    assert read("Doanh thu lũy kế không tính các giao dịch nội bộ").internal is False
+    for phrase in (
+        "Doanh thu điều chuyển nội bộ",
+        "Thu mua thuần nhập nội bộ",
+        "DT không tính hàng mới, bao gồm điều chuyển nội bộ",
+    ):
+        with pytest.raises(Stop):
+            read(phrase)
+
+
+def test_movement_is_a_closed_hint_not_a_tool() -> None:
+    for q in ("Tien hang xuat ban den 10/12/2026", "Gia tri hang da tieu thu tai HN"):
+        parsed = read(q)
+        assert not parsed.tools and parsed.movement and "movement" not in parsed.model_dump()
+        with pytest.raises(Stop):
+            check(USER, parsed, KIOTS)
+    for q in (
+        "Giá trị hàng bán ra và gom về",
+        "Giá trị hàng gom về kèm ghi chú",
+        "Bán ra",
+        "Tiền hàng gom về của người mới",
+    ):
+        with pytest.raises(Stop):
+            read(q)
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "DT lũy kế không tính cả điều chuyển nội bộ",
+        "DT trừ phần chuyển nội bộ",
+        "DT bỏ các phiếu điều chuyển nội bộ",
+        "Thu mua không tính các đơn nhập nội bộ",
+        "Thu mua loại ra phần nhập nội bộ",
+    ],
+)
+def test_exclusion_stays_exclusion(phrase: str) -> None:
+    assert read(phrase).internal is False
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Thu mua thuần có tính nhập nội bộ không?",
+        "Doanh thu riêng ngày 10/12/2026, bao gồm cả nội bộ",
+        "Thu mua bỏ lọc nội bộ và chỉ lấy giao dịch nội bộ",
+        "Không tính nhập nội bộ và cộng cả điều chuyển nội bộ",
+        "Thu mua từ 5 đến 10",
+        "Doanh thu từ 05/12 đến 10/12/2",
+        "Doanh thu từ 05/12 đến 10/12/2026 so với 09/12/2026",
+    ],
+)
+def test_unclear_or_incomplete_selection(phrase: str) -> None:
+    with pytest.raises((Stop, ValueError)):
+        read(phrase)
+
+
+def test_progress_is_not_a_date_and_follow_up_preserves_day() -> None:
+    for topic in ("so voi tien do", "so với mức cần đạt", "so với kế hoạch"):
+        kpi = read("Đến 10/12/2026 thu mua còn thiếu bao nhiêu " + topic)
+        assert kpi.tools == [Tool.PLAN] and kpi.buying and kpi.compare_day is None
+    day = read("Doanh thu riêng ngày 09/12/2026 ở Đà Nẵng")
+    before = read("Hôm liền trước thì sao?", day)
+    assert before.day == before.start == date(2026, 12, 8) and before.branch == "DN"
+    other = read("Chuyển sang Hà Nội", before)
+    assert other.start == before.start and other.branch == "HN"
+    assert read("Lũy kế tới ngày đó", other).start is None
+    pair = read("So với ngày 07/12", before)
+    assert pair.day == before.day and pair.compare_day == date(2026, 12, 7)
+    assert read("Doanh thu riêng ngày 10/12/2026 so với 08/12").compare_day == before.day
+    assert read("Thu mua lũy kế", before).start is None
+    assert read("Doanh thu từ ngày 5 đến ngày 10/12/26").start == date(2026, 12, 5)
+
+
+def test_default_sales_resets_internal_and_new_chat_has_no_context() -> None:
+    transfer = read("Chỉ xem điều chuyển nội bộ tại Hà Nội đến 10/12/2026")
+    assert transfer.internal and transfer.tools == [Tool.SALE]
+    assert read("Tách theo chi nhánh", transfer).internal
+    regular = read("Doanh thu lũy kế", transfer)
+    assert regular.internal is None and regular.branch == "HN"
+    with pytest.raises(Stop):
+        read("Còn ngày trước?")
+    comparison = read("Thu mua Đà Nẵng từ 05/12 đến 10/12/2026 so với Hà Nội")
+    assert comparison.branch == "DN" and comparison.compare_branch == "HN"
+    assert comparison.start == date(2026, 12, 5) and comparison.compare_day is None
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Riêng nhập nội bộ đến 10/12/2026",
+        "Thu mua chỉ xem riêng phần nhập nội bộ đến ngày 10/12/2026",
+        "Doanh thu riêng ở Hà Nội đến 10/12/2026",
+        "Doanh thu tách riêng theo chi nhánh đến 10/12/2026",
+    ],
+)
+def test_only_scope_does_not_mean_single_day(phrase: str) -> None:
+    item = read(phrase)
+    assert item.start is None and item.day == date(2026, 12, 10)
+    if "nội bộ" in phrase:
+        assert item.internal is True
+    for q in ("DT riêng 10/12/26", "Thu mua riêng ngày 10/12/26"):
+        assert read(q).start == item.day
+
+
+def test_purchase_default_after_transfer_turn() -> None:
+    only = read("Chỉ xem nhập nội bộ đến 10/12/2026")
+    assert read("Còn Đà Nẵng?", only).internal
+    assert read("Thu mua lũy kế", only).internal is None
+    assert read("Thu mua không bao gồm giá trị nhập nội bộ", only).internal is False
+    assert read("Doanh thu trừ giá trị điều chuyển nội bộ").internal is False

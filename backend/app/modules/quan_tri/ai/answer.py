@@ -166,6 +166,7 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
                     and v not in (None, "")
                 },
             )
+            e.filters["internal"] = str(bool(choice.internal))
             if repository.can_read(ctx):
                 e.href = link(
                     "bao-cao-ceo", day=day, branch=branch or kiots.get(i.kiot, ""), run_id=r.run
@@ -236,7 +237,7 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
                             for code in ("W001", "C073")
                             if has_warning(db, r.run, code)
                         )
-                if i.internal:
+                if i.internal and tool in (Tool.BUY, Tool.SALE):
                     e.title = "Nhập nội bộ" if tool == Tool.BUY else "Điều chuyển nội bộ"
                 if i.aged:
                     e.title += " trên 180 ngày"

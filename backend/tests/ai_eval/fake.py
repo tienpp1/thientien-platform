@@ -40,9 +40,27 @@ class Responses:
                 args = tool["parameters"]
                 assert tool["strict"] and not args["additionalProperties"]
                 assert args["required"] == ["ref"] and set(args["properties"]) == {"ref"}
-            for n, topic in enumerate(json.loads(p["input"][0]["content"])["intent"]):
-                name = next(t.value for t in Tool if DESCRIPTIONS[t] == topic)
-                assert name in choices
+            task = json.loads(p["input"][0]["content"])
+            signals = task.get("signals")
+            for n, topic in enumerate(task.get("intent", [None])):
+                if signals:
+                    # Interpret only the two synthetic inputs. Never consult the parser.
+                    assert choices == {"get_sales", "get_purchases"}
+                    assert signals[0] == "giá trị tiền"
+                    name = {
+                        "bán ra": "get_sales",
+                        "gom về": "get_purchases",
+                    }[signals[1]]
+                    name = {
+                        "invert": "get_purchases" if name == "get_sales" else "get_sales",
+                        "wrong_tool": "get_inventory",
+                        "forbidden": "suggest_product_group",
+                    }.get(self.mode, name)
+                    ref = task["actions"][0] if self.mode != "wrong_ref" else "expired"
+                else:
+                    name = next(t.value for t in Tool if DESCRIPTIONS[t] == topic)
+                    assert name in choices
+                    ref = f"Q{n}"
                 output.append(
                     dict(
                         type="function_call",
@@ -50,10 +68,12 @@ class Responses:
                         call_id="action" + str(n),
                         status="completed",
                         arguments=json.dumps(
-                            {"ref": f"Q{n}"} | ({"role": "admin"} if self.mode == "extra" else {})
+                            {"ref": ref} | ({"role": "admin"} if self.mode == "extra" else {})
                         ),
                     )
                 )
+            if self.mode == "duplicate_ref":
+                output[0]["arguments"] = '{"ref":"expired",' + output[0]["arguments"][1:]
             if self.mode == "duplicate":
                 output.append(output[0])
         else:

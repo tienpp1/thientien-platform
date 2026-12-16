@@ -17,7 +17,9 @@ export default defineConfig({
   webServer: [
     {
       command:
-        "cd ../backend && uv run --locked uvicorn app.main:app --no-access-log",
+        process.env.M6_HTTP_FIXTURE === "1"
+          ? "cd ../backend && uv run --locked uvicorn tests.ai_eval.http_app:app --no-access-log"
+          : "cd ../backend && uv run --locked uvicorn app.main:app --no-access-log",
       url: "http://127.0.0.1:8000/health",
       timeout: 90000,
     },

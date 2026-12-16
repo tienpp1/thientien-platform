@@ -38,7 +38,7 @@ Ngày tương đối tính theo Việt Nam. Khi không có ngày cụ thể, dù
 
 ## Vận hành và kết nối OpenAI
 
-1. **Kiểm tra chính sách**. Chủ tài khoản doanh nghiệp xét quyền xử lý và nơi lưu dữ liệu, giới hạn chi phí, model hỗ trợ Responses API, function calling strict và đầu ra có cấu trúc. Phiên này chỉ kiểm chứng giao thức giả. Không truyền dữ liệu thật để kiểm thử. Ngoài demo, `LLM_ALLOW_EXTERNAL=false` giữ xử lý nội bộ. Chỉ người được ủy quyền mới bật sau khi duyệt chính sách.
+1. **Kiểm tra chính sách**. Chủ tài khoản doanh nghiệp xét quyền xử lý và nơi lưu dữ liệu, giới hạn chi phí, model hỗ trợ Responses API, function calling strict và đầu ra có cấu trúc. Phiên này chỉ kiểm chứng giao thức giả. Không truyền dữ liệu thật để kiểm thử. Đặt rõ `LLM_ALLOW_EXTERNAL=false` để chặn xử lý ngoài cả trong demo. Nếu bỏ biến, mặc định demo cho phép khi có khóa, model và chế độ phù hợp, còn ngoài demo phải bật tường minh. Tệp cấu hình mẫu đặt `false`. Khi được phép, đặt `LLM_ALLOW_EXTERNAL=true` tại backend. Chỉ người được ủy quyền mới bật sau khi duyệt chính sách.
 2. **Cấp khóa phía máy chủ**. Dùng secret manager hoặc tệp môi trường backend bảo vệ quyền đọc như `infra/.env` khi chạy cục bộ. Cấp `OPENAI_API_KEY`, `LLM_MODEL` đúng định danh được phép và `LLM_PROVIDER=auto`. Không ghi khóa vào Git, log, trình duyệt, NEXT_PUBLIC, URL hoặc câu hỏi. `auto` ưu tiên xử lý nội bộ, dùng mô hình cho ý định chưa chắc, giải thích và nhiều công cụ. `openai` yêu cầu mô hình cho lượt hợp lệ, vẫn kiểm quyền và giới hạn. Thiếu model có thông báo cho quản trị. `mock` tắt mọi yêu cầu mô hình.
 3. **Đặt hạn mức**. Theo mẫu `infra/.env.example`, mặc định 200 câu/người/ngày và 100.000 token/ngày chung theo giờ Việt Nam. Đặt giá USD trên một triệu token vào/ra và ngày hiệu lực bằng `LLM_INPUT_PER_MILLION`, `LLM_OUTPUT_PER_MILLION`, `LLM_PRICE_DATE`. Khi thiếu giá chi phí chưa xác định. Nếu đặt `LLM_DAILY_USD` mà chưa có giá hợp lệ, dừng gọi ngoài. Hạn mức ứng dụng chỉ ước tính, cần kiểm tra chi phí thực ở tài khoản cung cấp.
 4. **Nạp lại cấu hình**. Khởi động lại riêng tiến trình API bằng `make dev-backend` sau khi dừng tiến trình API dev cũ. Không cần build lại frontend. Kiểm tra ngoại tuyến trong `backend` bằng `uv run --locked python -m app.modules.quan_tri.ai`. Lệnh chỉ cho biết cấu hình, không kiểm tra khóa với nhà cung cấp.
@@ -46,6 +46,18 @@ Ngày tương đối tính theo Việt Nam. Khi không có ngày cụ thể, dù
 6. **Đổi khóa và quay lui**. Cấp khóa mới, cập nhật bí mật, khởi động lại API, kiểm tra, thu hồi khóa cũ. Khi nghi lộ, thu hồi ngay. Để ngắt, đặt `LLM_PROVIDER=mock`, tắt `LLM_ALLOW_EXTERNAL`, bỏ khóa khỏi môi trường và khởi động lại API. Khi đổi model, giá, prompt, tri thức hay công cụ, ghi phiên bản và chạy lại bộ đánh giá. Nếu giảm chất lượng, quay về bản phát hành đã kiểm chứng cùng cấu hình tương ứng.
 
 SDK chính thức gọi tối đa hai lượt, không retry tự động. Máy chủ chỉ gửi mô tả ý định từ danh mục, trục tổng hợp, cờ ngữ nghĩa, schema công cụ hợp quyền và tham chiếu ẩn danh. Không gửi nguyên chat, giá trị kinh doanh, tên sản phẩm, hàng DB, cookie hay hồ sơ người dùng. Máy chủ xác minh tên và đối số, ghép call_id, kiểm tra danh sách tham chiếu rồi dựng câu bằng số liệu nội bộ. `store=false` không cam kết không có lưu giữ. Tham khảo [Quickstart](https://developers.openai.com/api/docs/quickstart), [Function calling](https://developers.openai.com/api/docs/guides/function-calling), [Data controls](https://developers.openai.com/api/docs/guides/your-data) và [thực hành đánh giá](https://developers.openai.com/api/docs/guides/evaluation-best-practices).
+
+### Khi nào mô hình chọn nghiệp vụ
+
+Với prompt `tt-assistant-2`, `auto` ưu tiên bộ phân tích cục bộ. Nếu đã hiểu ý định, bước gọi mô hình khi cần vẫn phải khớp kế hoạch công cụ. Với câu hỏi giá trị hàng chưa xác định được nghiệp vụ nhưng có cụm từ trong danh sách cho phép, backend có thể gửi cặp tín hiệu như `["giá trị tiền", "gom về"]`. Lúc này mô hình có thể chọn `get_sales`, `get_purchases` hoặc không chọn. Backend giữ ngày, chi nhánh, Kiot, bộ lọc và ánh xạ mã tạm tới tham số thật. Phải có quyền với cả hai ứng viên trước khi gửi. Tín hiệu không đủ, hướng giao dịch trái nghĩa hoặc tham chiếu không hợp lệ sẽ không tạo ra số liệu phỏng đoán. Lượt hỏi rõ ràng vẫn dùng được ngoại tuyến.
+
+Để kiểm tra không phát sinh phí, dùng bản sao demo `thientien_m4` trên 127.0.0.1 đã chuẩn bị cho Playwright và frontend đã build. Dùng môi trường kiểm thử riêng, bỏ khóa thật. Trong `frontend` chạy
+
+```sh
+M4_DISPOSABLE=1 M6_HTTP_FIXTURE=1 APP_MODE=demo LLM_PROVIDER=auto LLM_ALLOW_EXTERNAL=true pnpm exec playwright test assistant.e2e.ts -g 'hai tín hiệu'
+```
+
+Chạy lại cùng bản dựng với `mock`, `openai` và `openai` kèm `LLM_ALLOW_EXTERNAL=false`. Mỗi lượt khởi động backend kiểm thử riêng. `tests.ai_eval.http_app` tạo cấu hình giả và chặn tại HTTP bằng `MockTransport`. So cả tên công cụ, kỳ, phạm vi, số liệu, nhãn và trường hợp hỏi lại. Nhãn OpenAI trong thử nghiệm này chỉ chỉ ra đường đi qua SDK. Cần thử riêng sau khi được cấp phép để biết model thực có hiểu các cách diễn đạt này hay không.
 
 ## Truy vết và bảo trì
 

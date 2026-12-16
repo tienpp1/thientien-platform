@@ -448,8 +448,10 @@ def aggregate(
             filters.append(c.import_year_label == "Không còn KD")
     else:
         filters.append(c.doc_date.between(i.start or r.day.replace(day=1), r.day))
-        if i.internal or not (buy and r.internal):
-            filters.append(c.is_internal == i.internal)
+        include = buy and r.internal and i.internal is None
+        e.filters["transactions"] = "include" if include else "only" if i.internal else "exclude"
+        if not include:
+            filters.append(c.is_internal == bool(i.internal))
     fields = ["branch_code", "cu_moi", "buyer_name", "product_group", "import_year_label"]
     fields += (
         ["close_qty", "close_value", "import_date", "kiot_code", "product_code"]
@@ -536,9 +538,13 @@ def aggregate(
         done = sum(x.amount for x in items if x.status == "COMPLETED")
         pending = sum(x.amount for x in items if x.status == "PENDING")
         return [
-            fact("sales", "Hoàn thành", done),
-            fact("pending", "Đơn chưa hoàn thành", pending),
-            fact("forecast", "Dự kiến", done + pending),
+            fact("sales", "Điều chuyển đã hoàn thành" if i.internal else "Hoàn thành", done),
+            fact(
+                "pending",
+                "Điều chuyển chưa hoàn thành" if i.internal else "Đơn chưa hoàn thành",
+                pending,
+            ),
+            fact("forecast", "Điều chuyển dự kiến" if i.internal else "Dự kiến", done + pending),
         ]
 
     e.data = amounts(selected)
@@ -548,8 +554,18 @@ def aggregate(
             if i.internal
             else "Gồm phiếu trả âm, đã loại điều chuyển nội bộ."
         )
-    if buy and not i.internal and not r.internal:
-        e.warnings.append("Đã tách nhập nội bộ khỏi thu mua.")
+    if buy:
+        if i.internal:
+            e.warnings.append("Chỉ hiển thị nhập nội bộ.")
+        elif r.internal and i.internal is None:
+            e.warnings.append("Thu mua có tính nhập nội bộ theo cấu hình bản phát hành.")
+        elif r.internal:
+            e.title = "Thu mua không tính nhập nội bộ"
+            e.warnings.append(
+                "Đã loại nhập nội bộ theo yêu cầu. Số này khác phạm vi KPI đã phát hành."
+            )
+        else:
+            e.warnings.append("Đã tách nhập nội bộ khỏi thu mua.")
     ranked = sorted(
         ((k, amounts(v)) for k, v in grouped.items()),
         key=lambda x: (-int(x[1][0].value or 0), x[0]),

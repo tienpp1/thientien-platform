@@ -24,6 +24,16 @@ class Tool(StrEnum):
     GROUP = "suggest_product_group"
 
 
+class Movement(StrEnum):
+    """Only these canonical phrases may be submitted for semantic routing."""
+
+    SOLD = "bán ra"
+    COLLECTED = "gom về"
+    CONSUMED = "tiêu thụ"
+    DISPATCHED = "xuất bán"
+    PURCHASED = "mua về"
+
+
 class Closed(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
@@ -58,7 +68,7 @@ class Intent(Closed):
     kind: Kind | None = None
     axis: Axis | None = None
     quantity: bool = False
-    internal: bool = False
+    internal: bool | None = None
     forecast: bool = False
     cost: bool = False
     margin: bool = False
@@ -87,6 +97,7 @@ class Intent(Closed):
     history: bool = False
     explain: bool = False
     uncertain: bool = False
+    movement: Movement | None = Field(default=None, exclude=True)
     focus: Literal[
         "NO_IMAGE", "COST_MISSING", "PRODUCT_GROUP_PENDING", "types", "resale", "pending", ""
     ] = ""

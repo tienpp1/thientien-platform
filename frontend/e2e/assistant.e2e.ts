@@ -12,7 +12,11 @@ const screen = async (p: Page, role: string, name: string) => {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
   await expect(p.getByText(/NaN|undefined|Infinity/)).toHaveCount(0);
-  if (!process.env.M6_CAPTURE) return;
+  if (
+    !process.env.M6_CAPTURE &&
+    !(process.env.M6_REVIEW_CAPTURE && name.startsWith("review-"))
+  )
+    return;
   const folder = root + "/" + readFileSync(".next/BUILD_ID", "utf8").trim();
   mkdirSync(folder, { recursive: true });
   const png = await p.screenshot({
@@ -74,6 +78,203 @@ async function ask(p: Page, q: string) {
 }
 
 if (process.env.M4_DISPOSABLE === "1") {
+  test("Rà PR10 · loại giao dịch, ngày rút gọn và ngữ cảnh", async ({
+    page,
+  }) => {
+    await login(page, "ceo");
+    const base = "Thu mua thuần toàn công ty lũy kế đến 10/12/2026";
+    const full = "01/12/2026 - 10/12/2026";
+    for (const [name, q, value, period, selection] of [
+      ["net", base, "6.376.839.120", full, "exclude"],
+      [
+        "exclude",
+        base + ", không tính nhập nội bộ",
+        "6.376.839.120",
+        full,
+        "exclude",
+      ],
+      ["only", "Chỉ xem nhập nội bộ đến 10/12/2026", "950.000", full, "only"],
+      [
+        "transfer",
+        "Doanh thu lũy kế đến 10/12/2026, loại trừ điều chuyển nội bộ",
+        "10.887.256.770",
+        full,
+        "exclude",
+      ],
+      ...["05/12", "05/12/2026", "5"].map((first, j) => [
+        "interval-" + j,
+        "Doanh thu từ " + first + " đến 10/12/2026",
+        "6.512.188.680",
+        "05/12/2026 - 10/12/2026",
+        "exclude",
+      ]),
+      [
+        "daily",
+        "Doanh thu riêng ngày 09/12/2026",
+        "1.041.379.240",
+        "09/12/2026",
+        "exclude",
+      ],
+      ["previous", "Còn ngày trước?", "1.122.105.600", "08/12/2026", "exclude"],
+    ]) {
+      if (name !== "previous")
+        await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+      const { card, result } = await ask(page, q);
+      expect(result.evidence).toHaveLength(1);
+      const e = result.evidence![0];
+      expect(e.filters?.transactions).toBe(selection);
+      expect(e.scope_applied).toBe("Toàn công ty");
+      await expect(card).toContainText(period);
+      await expect(card.getByRole("heading", { level: 2 })).toContainText(
+        value + " đ",
+      );
+      await expect(card).toContainText("V1 đã phát hành");
+      await expect(
+        card.getByRole("link", { name: /Mở nguồn/ }),
+      ).toHaveAttribute("href", new RegExp("run_id=" + e.run_id + "$"));
+      if (name === "only") await expect(card).toContainText("Nhập nội bộ");
+      if (name === "exclude")
+        await expect(card).toContainText("Đã tách nhập nội bộ");
+      if (!name.startsWith("interval-") || name === "interval-0")
+        await screen(page, "ceo", "review-" + name);
+    }
+    await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+    const only = await ask(page, "Riêng nhập nội bộ đến 10/12/2026");
+    await expect(only.card).toContainText(full);
+    await expect(only.card).toContainText("950.000 đ");
+    const normal = await ask(page, "Thu mua lũy kế");
+    await expect(normal.card).toContainText(full);
+    await expect(normal.card).toContainText("6.376.839.120 đ");
+    expect(normal.result.evidence![0].filters?.transactions).toBe("exclude");
+    const bad = await ask(page, "Doanh thu ngày 31/11/2026");
+    expect(bad.result.outcome).toBe("clarify");
+    expect(bad.result.evidence).toHaveLength(0);
+  });
+
+  test("Rà PR10 · mục tiêu, lũy kế và so sánh hai mốc", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, "ceo");
+    for (const [q, key, value] of [
+      [
+        "Tiến độ bán đã hoàn thành tính đến 10/12/2026, theo thời gian",
+        "sales_required",
+        "13.102.649.219",
+      ],
+      [
+        "Đến 10/12/2026 doanh thu còn thiếu bao nhiêu so với tiến độ?",
+        "sales_gap",
+        "2.215.392.449",
+      ],
+      [
+        "Tính cả đơn chờ còn thiếu bao nhiêu theo tiến độ?",
+        "forecast_gap",
+        "1.646.736.549",
+      ],
+      [
+        "Đến ngày 10/12/2026, thu mua còn thiếu bao nhiêu so với mức cần đạt?",
+        "purchase_gap",
+        "365.811.282",
+      ],
+    ]) {
+      const { card, result } = await ask(page, q);
+      expect(result.evidence).toHaveLength(1);
+      const e = result.evidence![0];
+      expect(e.period).toBe("01/12/2026 - 10/12/2026");
+      expect(e.data?.find((f) => f.key === key)?.formatted).toBe(value + " đ");
+      await expect(card).toContainText(value);
+      await expect(card).toContainText("So với tiến độ");
+      await expect(card).toContainText("Tỷ lệ tháng");
+      if (key.includes("gap"))
+        await expect(card.getByRole("heading", { level: 2 })).toContainText(
+          value,
+        );
+      if (key === "purchase_gap") await screen(page, "ceo", "review-pace");
+    }
+    const pair = await ask(
+      page,
+      "Doanh thu riêng ngày 09/12/2026 so với 08/12",
+    );
+    expect(pair.result.evidence?.map((e) => e.period)).toEqual([
+      "09/12/2026",
+      "08/12/2026",
+    ]);
+    await expect(pair.card).toContainText("-80.726.360");
+  });
+
+  test("Rà PR10 · giới hạn chi nhánh sau khi chuyển bộ lọc", async ({
+    page,
+  }) => {
+    await login(page, "qlcn.danang");
+    const ok = await ask(
+      page,
+      "Doanh thu luy ke den 10/12/2026 khong tinh dieu chuyen noi bo",
+    );
+    await expect(ok.card).toContainText("5.223.127.940");
+    await expect(ok.card).toContainText("Đà Nẵng");
+    const no = await ask(page, "Còn Hà Nội?");
+    expect(no.result.outcome).toBe("deny");
+    expect(no.result.evidence).toHaveLength(0);
+    await screen(page, "qlcn.danang", "review-scope");
+  });
+
+  test("Rà PR10 · hai tín hiệu ngữ nghĩa qua SDK hoặc hỏi lại", async ({
+    page,
+  }) => {
+    const emulated =
+      process.env.M6_HTTP_FIXTURE === "1" &&
+      process.env.LLM_PROVIDER !== "mock" &&
+      process.env.LLM_ALLOW_EXTERNAL === "true";
+    await login(page, "ceo");
+    for (const [q, tool, value, scope, period] of [
+      [
+        "Tổng giá trị hàng đã bán ra lũy kế ở Đà Nẵng đến 10/12/2026",
+        "get_sales",
+        "5.223.127.940",
+        "Đà Nẵng",
+        "01/12/2026 - 10/12/2026",
+      ],
+      [
+        "Giá trị hàng gom về từ 5 đến 10/12/2026 tại Hà Nội",
+        "get_purchases",
+        "1.232.866.850",
+        "Hà Nội",
+        "05/12/2026 - 10/12/2026",
+      ],
+    ]) {
+      await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+      const { card, result } = await ask(page, q);
+      if (emulated) {
+        expect(result.provider).toBe("openai");
+        await expect(card).toContainText("Đang dùng OpenAI");
+        expect(result.evidence).toHaveLength(1);
+        expect(result.evidence![0]).toMatchObject({
+          tool,
+          scope_applied: scope,
+          period,
+          source: "V1 đã phát hành",
+        });
+        await expect(card).toContainText(value + " đ");
+      } else {
+        expect(result.outcome).toBe("clarify");
+        expect(result.evidence).toHaveLength(0);
+        await expect(card).toContainText("Chế độ cơ bản");
+      }
+      await screen(
+        page,
+        "ceo",
+        "review-" + (emulated ? "simulated-" : "basic-") + tool,
+      );
+    }
+    if (process.env.LLM_PROVIDER === "auto") {
+      const clear = await ask(
+        page,
+        "Doanh thu lũy kế toàn công ty đến 10/12/2026",
+      );
+      expect(clear.result.provider).toBe("mock");
+      await expect(clear.card).toContainText("10.887.256.770");
+    }
+  });
+
   test("Trợ lý CEO · giữ ngày, đổi phạm vi, bỏ lọc và so sánh bản hợp lệ", async ({
     page,
   }) => {

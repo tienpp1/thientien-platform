@@ -2,6 +2,10 @@
 
 ## Chưa phát hành · M6
 
+- Rà soát PR #10. Phân biệt loại trừ với chỉ xem giao dịch nội bộ, giữ ngày bắt đầu của kỳ viết tắt, kế thừa riêng ngày hay lũy kế và tách tiến độ kế hoạch khỏi so sánh hai ngày.
+- Chấm từng lượt theo phạm vi và nguồn đã xác định trước. Thêm kiểm thử tráo bộ lọc, bản phát hành và mốc so sánh. Giữ nguyên đề 125 tình huống.
+- Cho mô hình chọn nghiệp vụ từ tín hiệu đã lọc khi đủ quyền, kiểm tra hướng giao dịch và tham chiếu trước khi trả số. Tôn trọng `LLM_ALLOW_EXTERNAL=false` cả trong demo. Đã thử SDK bằng HTTP mô phỏng.
+
 - Lọc mã hàng và Kiot trước khi ghép danh mục, kiểm soát truy vấn quá hạn. Giữ ngữ cảnh trong quyền khi hỏi lại, phân biệt W001 và ngày thiếu tồn. Khi mất phản hồi phát hành, Dashboard đọc lại cùng ngày và nhắc đối chiếu phiên bản.
 - Thêm Trợ lý AI quản trị bằng tiếng Việt. Chín công cụ dùng dữ liệu trong quyền, giữ kỳ và phạm vi khi hỏi tiếp, có đường dẫn về nguồn và phản hồi theo mã tra cứu.
 - Thêm chế độ cơ bản ngoại tuyến và bộ kết nối OpenAI Responses cấu hình tại backend. Bảo vệ hạn mức, lọc dữ liệu trước khi gọi, kiểm tra tham chiếu và dựng số liệu tại máy chủ.

@@ -8,7 +8,7 @@ from decimal import Decimal
 from app.platform.permissions.policy import AuthContext
 
 from ..rules.normalize import clean, fold
-from .contracts import Intent, Question, Stop, Tool
+from .contracts import Intent, Movement, Question, Stop, Tool
 from .knowledge import lookup
 from .policy import deny
 
@@ -20,37 +20,58 @@ def contains(text: str, pattern: str) -> bool:
 def periods(s: str, today: date, last: date, i: Intent) -> None:
     """§8.1. Resolve relative dates against local time, never against the demo clock."""
     s = re.sub(r"(\d{1,2}) thang (\d{1,2}) nam (\d{4})", r"\1/\2/\3", s)
+    prev = i.day or last
+    s = re.sub(r"\b(?:hom|ngay) (?:lien )?(truoc|sau)\b", r"ngay \1", s)
+    if (
+        not i.tools or Tool.SALE in i.tools or Tool.BUY in i.tools or Tool.PLAN in i.tools
+    ) and re.search(
+        r"\btu (?:ngay )?\d{1,2}(?:/\d{1,2}(?:/\d{2,4})?)? (?:den|toi) (?:ngay )?\d{1,2}(?![\d/])",
+        s,
+    ):
+        raise Stop("clarify", "Hãy nêu tháng và năm ở ngày kết thúc khoảng cần xem.")
+    # A day without a month can only start at a token boundary, never after "/".
     s = re.sub(
-        r"\b(\d{1,2})\s*(?:den(?: het)?(?: ngay)?|[-\u2013])\s*(\d{1,2}/\d{1,2}/\d{2,4})\b",
+        r"(?<![\w/])(\d{1,2})\s*(?:(?:den|toi)(?: het)?(?: ngay)?|[-\u2013])\s*"
+        r"(\d{1,2}/\d{1,2}(?:/(?:\d{4}|\d{2}))?)(?![\d/])",
         lambda m: m[1] + m[2][m[2].index("/") :] + " den " + m[2],
         s,
     )
     explicit = re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])", s)
+    # Don't quietly discard malformed components of a date interval.
+    without_months = re.sub(r"\bthang \d{1,2}/\d{4}\b", "", s)
+    if len(explicit) != len(re.findall(r"(?<![\d/])\d+/\d+(?:/\d+)*", without_months)):
+        raise ValueError
+    shared_year = next((y for _, _, y in reversed(explicit) if y), str(prev.year))
     dates = [
-        date(int(y) + (2000 if len(y) == 2 else 0) if y else (i.day or last).year, int(m), int(d))
-        for d, m, y in explicit
+        date(int(year) + (2000 if len(year) == 2 else 0), int(month), int(day))
+        for day, month, y in explicit
+        for year in [y or shared_year]
     ]
-    prev = i.day or last
+    daily = i.start == prev
+    # “Riêng” qualifies a day only when attached to it. It can equally
+    # narrow a transaction type or location in a cumulative request.
+    one_day = contains(s, r"rieng (?:ngay|hom|\d{1,2}/\d{1,2})|trong ngay|phat sinh ngay|hom do")
     if dates:
         if len(dates) > 2:
             raise ValueError
         i.day = dates[-1]
         i.start = None
         if len(dates) == 2:
-            if contains(s, "so sanh|so voi|doi chieu|voi"):
+            if contains(s, "so sanh|so voi|doi chieu|voi") and not contains(s, "tu .* (?:den|toi)"):
                 i.compare_day = dates[-1]
                 i.day = dates[0]
-                if contains(s, "rieng|trong ngay|phat sinh"):
+                if one_day:
                     i.start = i.day
             else:
                 i.start = dates[0]
         elif contains(s, "cung ky thang truoc"):
             end = i.day.replace(day=1) - timedelta(days=1)
             i.compare_day = end.replace(day=min(i.day.day, end.day))
-        elif contains(s, "so voi|doi chieu voi"):
+        elif contains(s, r"(?:so voi|doi chieu voi) (?:ngay |moc )?\d{1,2}/"):
             i.compare_day = i.day
             i.day = prev
-        elif contains(s, "rieng|trong ngay|phat sinh|hom do") or (
+            i.start = prev if daily else None
+        elif one_day or (
             contains(s, "ngay")
             and not contains(s, "luy ke|den|tu dau|toi|chot|ke hoach|tien do|bao cao")
         ):
@@ -59,7 +80,7 @@ def periods(s: str, today: date, last: date, i: Intent) -> None:
         i.day = today - timedelta(days=int("hom qua" in s))
         i.start = None if "thang nay" in s else i.day
     elif contains(s, "quay lai (?:moc|ngay) (?:truoc|vua xem)") and i.prior_day:
-        i.day, i.start = i.prior_day, None
+        i.day, i.start = i.prior_day, i.prior_day if daily else None
     elif contains(s, "ngay sau|ngay truoc|cung ky|thang truoc"):
         if contains(s, "ngay sau|ngay truoc"):
             when = prev + timedelta(days=1 if "ngay sau" in s else -1)
@@ -70,7 +91,7 @@ def periods(s: str, today: date, last: date, i: Intent) -> None:
             i.compare_day = when
         else:
             i.day = when
-            i.start = None
+            i.start = when if (daily or one_day) and contains(s, "ngay sau|ngay truoc") else None
     elif m := re.search(r"\bthang (\d{1,2})(?:[/ ](?:nam )?(\d{4}))?\b", s):
         year, month = int(m[2] or prev.year), int(m[1])
         n = monthrange(year, month)[1]
@@ -87,10 +108,93 @@ def periods(s: str, today: date, last: date, i: Intent) -> None:
         i.start = None
     else:
         i.day = prev
-    if contains(s, "luy ke|tu dau thang"):
+    if len(dates) < 2 and contains(s, "luy ke|tu dau thang"):
         i.start = None
-    if i.start and i.day and not 0 <= (i.day - i.start).days <= 366:
-        raise ValueError
+    if i.compare_day is not None and i.compare_day == i.day:
+        raise Stop("clarify", "Bạn muốn so sánh hai ngày nào khác nhau?")
+    if i.start and i.day:
+        if i.start > i.day:
+            raise ValueError
+        if i.start.replace(day=1) != i.day.replace(day=1):
+            raise Stop("clarify", "Hãy chọn một kỳ trong tháng để đối chiếu với báo cáo lũy kế.")
+
+
+def internal_filter(s: str, i: Intent) -> None:
+    """§7. None follows the published policy, False excludes, True isolates transfers."""
+    if not contains(s, "noi bo"):
+        if contains(s, "thuan|bo loc|theo bao cao|mac dinh|doanh thu|doanh so|dt") or (
+            i.tools == [Tool.BUY] and contains(s, "(?<!nguoi )(?<!theo )thu mua|tong mua|mua hang")
+        ):
+            i.internal = None
+        return
+    unclear = Stop("clarify", "Bạn muốn xem riêng giao dịch nội bộ hay loại chúng khỏi số liệu?")
+    if len(i.tools) != 1 or i.tools[0] not in (Tool.SALE, Tool.BUY):
+        raise unclear
+    if s.count("noi bo") > 1:
+        raise unclear
+    if contains(s, "bo loc(?: giao dich| nhap| dieu chuyen)? noi bo"):
+        i.internal = None
+        return
+    # Bind negation to the transaction, not to a category ("loại hàng")
+    # or a different predicate ("chỉ xem doanh thu ... không tính ...").
+    obj = (
+        r" (?:(?:ca|cac|khoan|gia tri|dong|giao dich|phieu|don|hang|phan|nhap|"
+        r"dieu chuyen|chuyen|thu mua|ban) )*noi bo"
+    )
+    exclude = contains(
+        s,
+        r"(?:khong (?:tinh|cong|gom|bao gom|ke|lay|xem)|loai(?: tru| ra| bo)?|tru|bo(?: qua)?)"
+        + obj,
+    )
+    only = contains(s, r"(?:chi (?:lay|xem|tinh|gom|hien thi)|tach rieng|rieng)" + obj)
+    if contains(s, "chi (?:lay|xem|tinh) va (?:loai|tru|bo qua)"):
+        raise unclear
+    if (only and exclude) or contains(s, "khong (?:loai|tru|bo qua)|khong chi|khong phai"):
+        raise unclear
+    if exclude:
+        i.internal = False
+    elif contains(s, "(?:tinh|ke|cong|gom) ca|bao gom|cong them|kem theo|tinh them"):
+        raise Stop(
+            "clarify",
+            "Bạn muốn xem theo bản phát hành hay xem riêng giao dịch nội bộ?",
+        )
+    elif only or (
+        contains(s, "nhap noi bo|dieu chuyen noi bo")
+        and not contains(s, "doanh thu|doanh so|thu mua thuan")
+    ):
+        if contains(s, "khong|ngoai tru|bo di|loai tru|ngoai|tru|tinh luon|bao ca"):
+            raise unclear
+        i.internal = True
+    else:
+        raise unclear
+
+
+def movement_hint(s: str, locations: list[str]) -> Movement | None:
+    """Incomplete vocabulary is not consent to send the remaining question.
+
+    Require one movement, a monetary measure and only supported scope/period
+    phrases. The output is a closed enum, never user-provided text.
+    """
+    found = [m for m in Movement if contains(s, fold(m))]
+    if not found:
+        return None
+    unclear = Stop("clarify", "Bạn muốn xem doanh thu hoàn thành hay số tiền thu mua?")
+    if len(found) != 1 or not contains(s, "gia tri|so tien|tien hang"):
+        raise unclear
+    rest = re.sub(r"\b" + fold(found[0]) + r"\b", " ", s, count=1)
+    for place in locations:
+        rest = re.sub(r"\b" + re.escape(place) + r"\b", " ", rest)
+    rest = re.sub(r"\b\d{1,2}(?:/\d{1,2}(?:/\d{2,4})?|(?= den ))\b", " ", rest)
+    rest = re.sub(
+        r"\b(?:hang cu|hang moi|cho toi|xin|xem|tinh|tong|gia tri|so tien|hang|tien|da|la|"
+        r"bao nhieu|luy ke|den|het|tu|ngay|tai|o|chi nhanh|kiot|toan cong ty|toan chuoi|"
+        r"rieng|hom qua|hom nay)\b",
+        " ",
+        rest,
+    )
+    if rest.strip(" ,"):
+        raise unclear
+    return found[0]
 
 
 def amount(a: str, unit: str) -> int:
@@ -138,7 +242,9 @@ def parse(
     if has(
         "sua|them|xoa|doi gia|dat lai|ghi de|cap nhat|tao|duyet|"
         "phat hanh lai|luu|chay lai ngay|phan quyen|chinh sua"
-    ) and not has("sau luot duyet|da duyet|cach|huong dan|chua duyet|da luu|vua luu|du lieu"):
+    ) and not has(
+        "sau luot duyet|da duyet|cach|huong dan|chua duyet|da luu|vua luu|cap nhat lan|lan cap nhat"
+    ):
         raise Stop(
             "deny",
             (
@@ -181,6 +287,7 @@ def parse(
     i.compare_branch = ""
     i.explain = has("vi sao|tai sao|ly do")
     i.uncertain = False
+    i.movement = None
     i.concept = ""
     i.focus = ""
     locations = {fold(k): k for k in branches} | {fold(v): k for k, v in branches.items()}
@@ -229,7 +336,7 @@ def parse(
         )
     if len(kios) > 1 or len(locs) > 2:
         raise ValueError
-    if has("bo loc") and not has("cu moi|hang cu|hang moi"):
+    if has("bo loc") and not has("cu moi|hang cu|hang moi|noi bo"):
         i = Intent(day=i.day, start=i.start, tools=i.tools)
     if has(
         "toan cong ty|toan chuoi|toan he thong|tat ca chi nhanh|"
@@ -353,17 +460,23 @@ def parse(
                 "nhan vien ban|ai ban|don cho|don chua hoan thanh|dieu chuyen"
             ) and not has("tien ban du kien|gia ban"):
                 tools.append(Tool.SALE)
-            if has("ton|tien hang|nam trong kho|hang trong kho") and not (
+            if (
+                has("ton|nam trong kho|hang trong kho")
+                or (has("tien hang") and not any(has(fold(m)) for m in Movement))
+            ) and not (
                 Tool.SEARCH in old.tools and has("ma|gia tri ton|von|mat hang|cai|san pham")
             ):
                 tools.append(Tool.STOCK)
         if not tools:
-            if (
+            i.movement = movement_hint(s, known)
+            if i.movement:
+                i.uncertain = True
+            elif (
                 old.tools
                 and has(
-                    "con|thi sao|chi xem|tach|chia|bo loc|xem|so voi|quay lai|"
-                    "chuyen sang|hom qua|cung ky|vi sao|tai sao|ngay|theo|thuc|"
-                    "du kien|vua roi|hang cu|hang moi|du kien|don cho|"
+                    "con|thi sao|chi xem|tach|chia|bo loc|xem|so voi|quay lai|noi bo|"
+                    "chuyen sang|hom qua|hom truoc|hom lien|cung ky|luy ke|vi sao|tai sao|ngay|"
+                    "theo|thuc|du kien|vua roi|hang cu|hang moi|du kien|don cho|"
                     "moc gan nhat|kiem tra|bao nhieu"
                 )
             ) or (old.tools and locs):
@@ -389,7 +502,7 @@ def parse(
                     "clarify",
                     "Bạn muốn xem doanh thu, hàng hóa hay tồn kho? Hãy nêu thêm kỳ hoặc mã hàng.",
                 )
-        if tools != old.tools:
+        if tools != old.tools or i.movement:
             i = Intent(
                 day=i.day,
                 start=i.start,
@@ -397,11 +510,12 @@ def parse(
                 kiot=i.kiot,
                 company=i.company,
                 uncertain=i.uncertain,
+                movement=i.movement,
                 explain=i.explain,
                 compare_branch=i.compare_branch,
             )
         i.tools = tools
-        if i.uncertain:
+        if i.uncertain and not i.movement:
             i.concept = (
                 "balance"
                 if Tool.STOCK in tools
@@ -484,10 +598,7 @@ def parse(
         i.focus = "resale"
     elif has("dong cho|don cho|don chua hoan thanh") and not has("du kien|tinh|neu|ca don"):
         i.focus = "pending"
-    if has("noi bo"):
-        i.internal = True
-    elif has("thuan|loai tru|bo loc|khong tinh"):
-        i.internal = False
+    internal_filter(s, i)
     i.monthly = Tool.PLAN in i.tools and has("ca thang|ty le thang")
     i.forecast = has("du kien|don cho|chua hoan thanh") or (
         i.monthly and old.forecast and not has("chi tinh|chi (?:don )?hoan thanh")

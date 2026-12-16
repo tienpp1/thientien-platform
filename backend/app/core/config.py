@@ -30,7 +30,9 @@ class Settings(BaseSettings):
     llm_provider: Literal["mock", "auto", "openai"] = "auto"
     openai_api_key: SecretStr | None = None
     llm_model: str = ""
-    llm_allow_external: bool = False
+    llm_allow_external: bool | None = (
+        None  # Unset uses the demo policy. Explicit False always wins.
+    )
     llm_daily_questions: int = 200
     llm_daily_tokens: int = 100000
     llm_daily_usd: Decimal | None = None

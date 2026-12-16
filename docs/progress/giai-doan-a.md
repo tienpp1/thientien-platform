@@ -293,6 +293,7 @@ PR [#9](https://github.com/tienpp1/thientien-platform/pull/9) đã merge ngày 1
 - Chạy được trên demo với chế độ cơ bản. Đường gọi Responses kiểm thử qua HTTP giả. Kết nối có phí, nghiệm thu của doanh nghiệp và chính sách cho phép dữ liệu thật có điều kiện riêng.
 - Đánh giá lại 125/125 ca gồm 100 ca phát triển và 25 ca để riêng sau khi sửa tra mã. Bổ sung [5 hội thoại và 34 ví dụ](../m6-nghiep-vu.md). OpenAI thật và dữ liệu thật chưa được kiểm thử.
 - Kiểm tra cục bộ trên mã `f6d943d` có 603 pytest, 41 Vitest, 24 Playwright chuẩn, 25 ảnh trợ lý. P90 mở Dashboard 726 ms, đổi ngày 630 ms, lọc chi nhánh Hàng hóa 1.266 ms. Thời gian tính lại M5 khi có tải cần đo thêm tại M8.
+- [Rà soát PR #10](https://github.com/tienpp1/thientien-platform/pull/10) ngày 17/12/2026. Sửa phủ định giao dịch, kỳ rút gọn, riêng ngày và tiến độ. Thêm đối chiếu độc lập từng lượt và lựa chọn công cụ qua tín hiệu đã lọc. Đạt 125/125 tình huống, 146 lượt, 647 pytest, 41 Vitest và 28 ca trình duyệt qua các lượt chạy được ghi riêng. Xem [kết quả trước và sau](../m6-nghiem-thu.md) cùng [các câu tự thử](../m6-nghiep-vu.md).
 - Xem [thử ba hội thoại và bàn giao](../m6-tro-ly.md), [ma trận kiểm tra M6](../m6-nghiem-thu.md). Chưa triển khai hoặc thực hiện M7.
 
 ### Quy trình sau khi khôi phục phiên

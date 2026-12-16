@@ -36,6 +36,14 @@ def deny() -> Stop:
     return Stop("deny", "Tài khoản của bạn không có quyền xem nội dung hoặc phạm vi này.")
 
 
+def check_candidates(ctx: AuthContext, i: Intent, kiots: dict[str, str]) -> None:
+    """Check all potential tools up front. Execution still requires a concrete selection."""
+    if i.movement:
+        check(ctx, i.model_copy(update={"tools": [Tool.SALE, Tool.BUY]}), kiots)
+    else:
+        check(ctx, i, kiots)
+
+
 def check(ctx: AuthContext, i: Intent, kiots: dict[str, str]) -> None:
     s = ctx.scope
     if not i.tools or not set(i.tools) <= available(ctx):

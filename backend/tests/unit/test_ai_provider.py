@@ -3,6 +3,7 @@ import secrets
 from datetime import date
 from decimal import Decimal
 from time import monotonic
+from unittest.mock import patch
 from uuid import uuid4
 
 import httpx
@@ -21,6 +22,7 @@ def config() -> Settings:
         llm_model="synthetic",
         openai_api_key=SecretStr(secrets.token_hex()),
         app_mode="demo",
+        llm_allow_external=None,
     )
 
 
@@ -104,3 +106,20 @@ def test_http(mode: str) -> None:
         assert secret not in body
     with pytest.raises(ValueError):
         provider.call()
+
+
+def test_explicit_opt_out_in_demo() -> None:
+    c = config()
+    c.llm_allow_external = False
+    assert configuration(c) == "internal_only"
+
+
+def test_late_completion_does_not_get_a_second_call() -> None:
+    wire = Responses("ok")
+    provider = OpenAIProvider(config(), 100.0, httpx.MockTransport(wire))
+    with (
+        patch("app.modules.quan_tri.ai.providers.client.monotonic", side_effect=[90, 90, 99]),
+        pytest.raises(ValueError),
+    ):
+        provider.select(Intent(tools=[Tool.SALE]), {Tool.SALE})
+    assert len(wire.payloads) == 1 and not provider.selected

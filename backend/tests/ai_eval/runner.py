@@ -28,6 +28,7 @@ from app.modules.quan_tri.ai.contracts import Answer
 from app.platform.auth.dependencies import database
 from app.platform.models import LoginSession, UserScope
 
+from .expectations import audit_turns
 from .fake import Responses
 from .fixtures import change, example_products, synthetic, user
 
@@ -50,6 +51,7 @@ def facts(section: Any) -> dict[str, str | None]:
 
 
 def grade(case: Case, turns: list[Answer], db: Session) -> None:
+    audit_turns(case, turns, db)
     expected = case["expected"]
     last = turns[-1]
     all_tools = {e.tool.value for a in turns for e in a.evidence}
@@ -249,6 +251,7 @@ def scenario(config: Settings, db: Session, case: Case) -> Iterator[tuple[TestCl
         update={
             "llm_provider": "openai" if fixture in MODES | {"synthetic"} else "mock",
             "llm_model": "synthetic",
+            "llm_allow_external": True,  # Test transport only.
             "openai_api_key": SecretStr(secrets.token_hex()),
             "llm_daily_questions": 0 if fixture == "user_limit" else 1000,
             "llm_daily_tokens": 0 if fixture == "budget" else 1000000,

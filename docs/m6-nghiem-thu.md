@@ -2,7 +2,59 @@
 
 Nhánh `feat/m6-ai-assistant` từ `73669da` sau khi [PR #9](https://github.com/tienpp1/thientien-platform/pull/9) đã merge. Phạm vi demo theo AGENTS §§0, 3–10, 12–14, 18, 23–25. Xem [cách dùng, nguồn số liệu, phân quyền và quy trình vận hành](m6-tro-ly.md).
 
-## Kết quả trên mã bàn giao
+## Đợt kiểm toán trước khi merge [PR #10](https://github.com/tienpp1/thientien-platform/pull/10) · 17/12/2026
+
+Mốc đối chiếu là `cdac764`. Giữ nguyên bộ đề, ngưỡng truy vấn 7 giây, công thức V1, quyền, lịch sử đã phát hành và migration 0007. Chỉ dùng PostgreSQL demo cách ly. Đường dẫn dưới đây tính từ `data/m6/review10/`, lượt tiếp quản ở `20261217-060518/`. Git bỏ qua dữ liệu cục bộ. Bản sao mã đang sửa, hai diff và danh mục kiểm tra nằm trong `backup/`. Quy trình tiếp tục ghi ở `RESUME.md`.
+
+### Các lỗi có thể làm sai số tiền
+
+Số tiền tính bằng đồng. Mỗi câu độc lập bắt đầu hội thoại mới, riêng các lượt hỏi tiếp giữ UUID và thứ tự. Đối chiếu qua API và SQL trên V1 đã phát hành theo ngày, trạng thái, loại giao dịch và chi nhánh. Với Đà Nẵng, kế hoạch chi nhánh ở hai Kiot phải bằng nhau trước khi tính một lần.
+
+| Trường hợp | Trước sửa | Sau sửa và cách kiểm |
+|---|---|---|
+| Thu mua thuần đến 10/12/2026, không tính nhập nội bộ | Nhận từ “nội bộ” trước phủ định, chỉ lấy 950.000 | 6.376.839.120, bằng mặc định bản #71. Hỏi riêng nhập nội bộ vẫn 950.000 |
+| Doanh thu loại trừ điều chuyển | Chỉ lấy 1.800.000 | 10.887.256.770, có phiếu trả âm. Hai loại giao dịch dùng đúng cờ V1 |
+| Doanh thu 05/12 đến 10/12/2026 | Khớp nhầm phần tháng sau dấu /, lùi về ngày 01, thành 10.887.256.770 | 6.512.188.680 trong 05–10/12, bằng cách ghi đủ năm và “từ 5 đến 10/12/2026” |
+| Riêng 09/12 rồi hỏi ngày trước | Mất chế độ riêng ngày, lấy 8.721.239.090 lũy kế | Ngày 09 có 1.041.379.240 ở #70, ngày 08 có 1.122.105.600 ở #69. Chênh lệch 09 trừ 08 là −80.726.360 |
+| MUA-028 và các cách đặt “riêng” | “Tách riêng” hoặc “riêng nhập nội bộ” có thể thu hẹp kỳ thành ngày cuối | Ràng buộc từ “riêng” với đối tượng được hỏi. Khi chuyển sang “thu mua lũy kế”, trở về chính sách bản phát hành |
+| KEHOACH-061 và KEHOACH-063 | Từ “so với” tạo hai cột cho cùng ngày | Một mốc, bán cần đạt 13.102.649.219, còn thiếu 2.215.392.449 hoặc 1.646.736.549 khi tính cả đơn chờ. Thu mua thiếu 365.811.282 |
+| Đổi chỉ tiêu sau khi dùng mô hình | Câu hỏi tiếp về tiến độ thu mua có thể chuyển thành bán hàng | Lưu hướng của công cụ đã xác minh. Kiểm tra nhánh Hà Nội trong `test_ai_review.py` |
+
+`language.py` giữ riêng trạng thái mặc định, chỉ lấy và loại trừ. `tools.py` áp dụng chính sách từng bản, nêu rõ khi người hỏi muốn loại nhập nội bộ mà KPI có tính. Yêu cầu mâu thuẫn, kỳ không hợp lệ hoặc trải qua hai tháng cần người hỏi làm rõ. Các trường hợp thực sự so sánh hai mốc vẫn có hai nguồn.
+
+### Bộ chấm và giới hạn của kết quả
+
+- Đề `backend/tests/ai_eval/questions.yaml` có SHA-256 `5d1e724f1d90a210f52d05f584e7da0d81b3fc468a0b29e582cccc62537decef`, khớp bản bàn giao. `ai_eval/expectations.py` bổ sung kỳ vọng theo đề, từng lượt, quyền tài khoản và dữ liệu đã phát hành. Truy vấn V1, danh mục, tồn và kế hoạch lấy tham số từ kịch bản. Giữ các phép đối chiếu của `runner.py`. Kiểm thử tráo kỳ, chi nhánh, loại giao dịch, bản phát hành, nguồn và cặp so sánh dùng đối tượng kiểm thử riêng.
+- Lần áp bộ chấm mới trên mã cũ đạt 122/125 (`eval-before.log`). Ngoài hai câu tiến độ còn có MUA-028. Nhóm 25 câu đã được xem trong khi rà soát, dùng làm hồi quy. Cần bộ chưa từng xem để đánh giá khả năng khái quát.
+- `red.log`, `16.tsv`, `only-scope-green.log` theo dõi 16 ca ngôn ngữ từng lỗi. `only-scope-red.log` ghi nhận thêm 4 ca lỗi và 1 ca kiểm soát ở đợt kiểm tra cuối. Các ca này thuộc pytest.
+- `before.log`, `compare-scope.log`, `comparison.tsv` cho thấy 6/14 → 14/14 lượt API khớp SQL, gồm chuyển bộ lọc không dấu. Dòng 15 là phép thử riêng về cách diễn đạt lạ ở chế độ cơ bản, ứng dụng hỏi lại. Phần kiểm tra trình duyệt lặp lại một số câu. Không cộng các bộ để tính tỷ lệ chung.
+
+### Vai trò của mô hình
+
+Hai câu “Tổng giá trị hàng đã bán ra lũy kế ở Đà Nẵng đến 10/12/2026” và “Giá trị hàng gom về từ 5 đến 10/12/2026 tại Hà Nội” đều cần hỏi lại trong chế độ cơ bản. Với HTTP mô phỏng, SDK nhận lần lượt lựa chọn `get_sales` và `get_purchases`. Trình duyệt hiển thị 5.223.127.940 và 1.232.866.850, đối chiếu bằng hai truy vấn độc lập trong `db-verified.log`.
+
+Backend chỉ gửi tín hiệu trong danh sách cho phép và tham chiếu tạm. Mô hình có thể chọn công cụ hoặc bỏ qua. Máy chủ kiểm hướng giao dịch, quyền, hạn mức, thời hạn, bản phát hành và tham chiếu. Kiểm thử cố ý đảo lựa chọn, thêm đối số, gọi trùng, trả sai tham chiếu hoặc phản hồi muộn. Khi thiếu căn cứ, không trả số. Phép thử dùng SDK thật với HTTP mô phỏng, chưa xác minh chất lượng model, khóa, chi phí hay độ trễ dịch vụ thật. Xem [cấu hình và cách chạy thử an toàn](m6-tro-ly.md#vận-hành-và-kết-nối-openai).
+
+### Nghiệm thu bổ sung
+
+Các bằng chứng của đợt này nằm trong `data/m6/review10/20261217-060518/`. `source-final.sha256` nhận diện mã và bài thử trong lượt cuối.
+
+| Mã | Yêu cầu và nguồn | Thực hiện | Bộ kiểm tra | Kết quả | Bằng chứng cục bộ | Giới hạn |
+|---|---|---|---|---|---|---|
+| R1 | Phủ định và bộ lọc, §7 | `language.py`, `tools.py`, `answer.py` | API, SQL V1 và đổi bộ lọc | Đạt 14/14 lượt, 16/16 ca ngôn ngữ cũ đạt lại | `comparison.tsv`, `16.tsv`, `only-scope-green.log` | Cấu hình có tính nhập nội bộ dùng bản mô phỏng trong test |
+| R2 | Kỳ, hội thoại và tiến độ, §§8, 10 | Phân biệt kỳ, ngày lẻ, mốc so sánh và chỉ tiêu | Ba cách viết, chuyển phạm vi, KEHOACH-060…063 | Đạt, kiểm riêng tỷ lệ tháng và tiến độ | `assistant-final.log`, `review-pace.png`, `review-previous.png` | Kỳ giao dịch trong một tháng |
+| R3 | Chấm độc lập, §12 | `ai_eval/expectations.py`, `runner.py` | Toàn bộ đề và kiểm thử tráo bằng chứng | Đạt 125/125, 100 phát triển và 25 để riêng, 146 lượt, 9 công cụ | `verified.log`, `turns-verified.tsv`, `full.log` | Hồi quy với dữ liệu giả |
+| R4 | Phân quyền, §§3, 12, 13 | `policy.py`, `router.py` | Kiot, SELF, từ chối vượt chi nhánh, ẩn giá vốn, thu hồi và đăng xuất ba tab | Đạt, gồm 72 ca quyền trợ lý trong pytest | `full.log`, `standard.log`, `review-scope.png` | Trình duyệt Chromium trên máy phát triển |
+| R5 | Cấu hình, giới hạn và mô hình, §§0, 12 | `config.py`, `providers/client.py`, `contracts.py` | SDK, kiểm dữ liệu gửi đi, hai lựa chọn, từ chối, hết ngân sách, 429, timeout, đổi bản khi đang xử lý | Đạt với HTTP mô phỏng. Cùng frontend cho mock, auto, openai và tắt xử lý ngoài | `pw-auto.log`, `pw-modes.log`, `full.log`, `db-verified.log` | Chưa kiểm chứng dịch vụ thật |
+| R6 | Bảo toàn dữ liệu, §§0, 14 | Giữ V1 và các cổng phát hành | HANG-046…049, thiếu tồn, W001, C073, lệch một đồng | Đạt. 27 → 26 → 1 → 0 trên bản sao, tồn 33.114.461.760, bản bị chặn không thay thế bản hợp lệ | `verified.log`, `db-verified.log` | Fixture riêng được rollback |
+| R7 | Hồi quy, §0.11 | Makefile và cấu hình Playwright | Lint, kiểu, hợp đồng, build, migration, Compose, đọc tệp xuất | Đạt 647 pytest, 41 Vitest và 28 kịch bản trình duyệt phân theo lượt chạy dưới đây | `full.log`, `build.log`, `compose.log`, `files-final.log` | Còn hai cảnh báo tương thích nêu ở phần lịch sử |
+
+- Bản dựng `T2INQiV9YQeOLJDxcv6TR`, 13 ảnh đã mở và kiểm SHA trong `pw/data/m6/screens/T2INQiV9YQeOLJDxcv6TR/`, kèm `manifest.jsonl`. Ảnh là các khung nhìn của lượt hỏi, có thể cuộn tiếp. Khi chụp trên DB trình duyệt, bản #72 bị chặn, dữ liệu 10/12 lấy từ #71.
+- `standard.log` đã qua 27 ca trước khi tiến trình dừng trong ca báo cáo. Giữ nguyên thư mục cũ. Trên cùng bản dựng, chạy riêng ca báo cáo ở `report-final.log` và đọc lại tệp trong `finalpw/data/m6/final/regression/exports/` bằng openpyxl và pypdf. PDF 24 trang, Excel 9 sheet, in ảo công ty 22 trang và Đà Nẵng 19 trang. Chạy lại cả 15 ca trợ lý sau sửa cách hiểu “riêng” và chuyển về thu mua lũy kế. Tổng phạm vi gồm 15 ca trợ lý, 3 ca đăng xuất, 6 tài khoản và 4 ca báo cáo. Không đếm lại các lần chạy trùng.
+- Lưu cả lượt `eval-1.log` có HTTP 503 khi PostgreSQL hủy truy vấn tại TRANGTHAI-082 và lượt `eval-final.log` bị SIGTERM khi mới chấm 116 tình huống. Không dùng hai lượt này làm kết luận đạt. Khi tách tải, `eval-2.log` và `eval-2.sql.log` ghi 508 ms cho tình huống đó, trong đó truy vấn danh mục 256 ms. Chưa đủ bằng chứng xác định duy nhất nguyên nhân quá hạn. Lượt đầy đủ sau cùng nằm ở `verified.log` và `verified.sql.log`. Ở lượt này, TRANGTHAI-082 hoàn tất trong 685 ms, truy vấn danh mục mất 192 ms. Các ca HANG-046…049 mất lần lượt 207, 221, 203 và 309 ms. Giữ nguyên kiểm thử rollback khi hết thời gian.
+- Các số đo P90 bên dưới thuộc các mốc đã ghi, không suy rộng cho đợt rà soát. Không đổi giao diện vận hành, schema, dữ liệu gốc hay mặc định §25. Chưa kiểm thử trên thiết bị vật lý, Microsoft Excel, máy in thật hoặc dịch vụ AI có phí.
+
+## Kết quả trên mã bàn giao trước rà soát
 
 - Commit mã `f6d943d` đã qua `make lint test` trong `logs/fullFinal.log`. Gồm Ruff, Ruff format, mypy strict 151 tệp, ESLint, Prettier, TypeScript, 603 pytest (bao gồm 329 golden và 5 kiểm tra trình chạy) và 41 Vitest. Pytest mất 301,27 giây. Còn cảnh báo tương thích HTTPX của Starlette TestClient và React Compiler bỏ qua tối ưu TanStack Table. Không thay thư viện để tắt cảnh báo.
 - Lượt `target9.log` từng gặp lỗi khi phục hồi dữ liệu đồng thời. Chạy lại tách tải, 108 ca mục tiêu đạt ở `target10.log`, sau đó bộ đầy đủ đạt với thời hạn giữ nguyên. `logs/contractFinal.log` ghi nhận sinh lại TypeScript không tạo khác biệt và Alembic không có thay đổi cần bổ sung.

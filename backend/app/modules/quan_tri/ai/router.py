@@ -26,7 +26,7 @@ from .answer import build
 from .contracts import Answer, Feedback, Intent, Question, Stop, Tool
 from .knowledge import VERSION as KNOWLEDGE
 from .language import parse
-from .policy import available, check
+from .policy import available, check_candidates
 from .providers.client import (
     FAILURES,
     RESERVE,
@@ -38,7 +38,7 @@ from .providers.client import (
     cost,
 )
 from .storage import chat, messages
-from .tools import locations
+from .tools import locations, releases
 
 router = APIRouter(prefix="/api/quan-tri/ai", tags=["assistant"])
 
@@ -153,6 +153,28 @@ def deadline_sql(db: Session, end: float) -> None:
     db.execute(text("SELECT set_config('statement_timeout',:v,true)"), {"v": str(min(left, 7000))})
 
 
+def has_sources(db: Session, ctx: AuthContext, i: Intent) -> bool:
+    """Resolve scope and availability locally before considering an external call."""
+    targets = [(i.branch, i.day)]
+    if i.compare_day or i.compare_branch:
+        targets.append((i.compare_branch or i.branch, i.compare_day or i.day))
+    for branch, day in targets:
+        source = (
+            releases(db, ctx, i.model_copy(update={"branch": branch})).get(day) if day else None
+        )
+        if not source or (Tool.STOCK in i.tools and not source.captured):
+            return False
+    return True
+
+
+def clarify_movement(trace: UUID) -> Answer:
+    return Answer(
+        trace_id=trace,
+        outcome="clarify",
+        message="Bạn muốn xem doanh thu hoàn thành hay thu mua thuần? Hãy nêu lại kỳ và phạm vi.",
+    )
+
+
 @router.post("/ask")
 def ask(body: Question, request: Request, db: DB, ctx: Current) -> Answer:
     try:
@@ -189,7 +211,7 @@ def respond(body: Question, request: Request, db: Session, ctx: AuthContext) -> 
         if not last:
             raise Stop("missing", "Chưa có dữ liệu được phát hành.")
         intent = parse(body, ctx, old, last, today(), names, kiots)
-        check(ctx, intent, kiots)
+        check_candidates(ctx, intent, kiots)
     except Stop as stop:
         answer = Answer(
             trace_id=trace, outcome=stop.outcome, message=stop.message, reference=stop.reference
@@ -212,6 +234,18 @@ def respond(body: Question, request: Request, db: Session, ctx: AuthContext) -> 
             or len(intent.tools) > 1
         )
     )
+    stamp = None
+    if intent and (wants or intent.movement):
+        stamp = version(db)
+        if not has_sources(db, ctx, intent):
+            wants = False
+            if intent.movement:
+                answer = Answer(
+                    trace_id=trace,
+                    outcome="missing",
+                    message="Chưa có bản phát hành hợp lệ cho ngày và phạm vi yêu cầu.",
+                )
+                intent = None
     try:
         remote = reserve(db, ctx, body, trace, today(), config, wants)
     except Stop as stop:
@@ -229,11 +263,20 @@ def respond(body: Question, request: Request, db: Session, ctx: AuthContext) -> 
     if intent is not None:
         try:
             intent.tools = provider.select(intent, allowed)
+            if intent.tools in ([Tool.BUY], [Tool.SALE]):
+                intent.buying = intent.tools == [Tool.BUY]
         except FAILURES:
             reason = "provider"
+        if intent.movement and not intent.tools:
+            answer = clarify_movement(trace)
+            intent = None
+    if intent is not None:
         deadline_sql(db, end)
         recheck(db, request, ctx)
-        stamp = version(db)
+        current = version(db)
+        if stamp is not None and stamp != current:
+            raise stale()
+        stamp = current
         try:
             answer = build(db, request, ctx, intent, trace)
         except Stop as stop:
@@ -252,6 +295,9 @@ def respond(body: Question, request: Request, db: Session, ctx: AuthContext) -> 
         deadline_sql(db, end)
         if version(db) != stamp:
             raise stale()
+        if intent.movement and reason:
+            answer = clarify_movement(trace)
+            intent = None
     assert answer is not None
     deadline_sql(db, end)
     recheck(db, request, ctx)

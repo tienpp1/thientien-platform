@@ -24,6 +24,20 @@ Xem [hướng dẫn khởi động, kiến trúc và vận hành](m6-tro-ly.md) 
 
    Thiếu bản chụp không có nghĩa là hết hàng. “Quay lại ngày trước” trở về mốc đã hỏi trước khi chuyển ngày. “Ngày trước” đứng riêng chỉ ngày lịch liền kề. Nút hội thoại mới dọn màn hình và đổi mã hội thoại.
 
+## Tự kiểm tra sau đợt rà soát PR #10
+
+Dùng tài khoản CEO trên bộ demo chuẩn, bấm **Hội thoại mới** cho mỗi dòng. Kiểm tra kỳ và phạm vi ở nguồn trước khi so số tiền.
+
+| Hỏi | Dấu hiệu đúng |
+|---|---|
+| Thu mua thuần toàn công ty lũy kế đến 10/12/2026, không tính nhập nội bộ | 6.376.839.120 đồng, bằng mặc định của bản phát hành này |
+| Chỉ xem nhập nội bộ đến 10/12/2026 | Riêng phần nội bộ 950.000 đồng |
+| Doanh thu từ 05/12 đến 10/12/2026 | Tính cả hai đầu, từ ngày 05, hoàn thành 6.512.188.680 đồng |
+| Doanh thu riêng ngày 09/12/2026 → Còn ngày trước? | 09/12 là 1.041.379.240 đồng, riêng 08/12 là 1.122.105.600 đồng |
+| Đến ngày 10/12/2026, thu mua còn thiếu bao nhiêu so với mức cần đạt? | Thiếu 365.811.282 đồng theo tiến độ thu mua |
+
+Nếu chế độ cơ bản hỏi lại khi gặp “giá trị hàng gom về”, dùng “thu mua thuần” và ghi rõ kỳ, chi nhánh. Khi câu hỏi vừa yêu cầu lấy riêng vừa loại cùng giao dịch, chọn lại một yêu cầu. Với kỳ vượt tháng, tách câu hỏi theo tháng.
+
 ## Câu hỏi để trình diễn
 
 Các câu dưới đây lấy từ [bộ kiểm thử của Tiến](../backend/tests/ai_eval/questions.yaml). Dùng đúng tài khoản demo của từng hàng và mốc dữ liệu 10/12/2026. Với trường hợp chọn dòng thứ hai, phải có ít nhất hai kết quả. Bản dùng ở doanh nghiệp có thể khác số liệu, quyền, cảnh báo và thời điểm.
