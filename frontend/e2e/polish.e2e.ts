@@ -4,7 +4,7 @@ import { parseEnv } from "node:util";
 import type { Schema } from "../src/lib/api";
 import { valueText } from "../src/lib/report";
 
-const root = "../data/m5-1/regression/";
+const root = "../data/m6/final/regression/";
 const screens = root + "screens/";
 const sizes = [
   [320, 568],

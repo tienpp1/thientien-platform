@@ -310,7 +310,9 @@ export default function Catalog({ quality = false }: { quality?: boolean }) {
   );
 }
 function Browser({ quality }: { quality: boolean }) {
-  const params = useSearchParams();
+  const params = new URLSearchParams(useSearchParams().toString());
+  const [auto, setAuto] = useState(params.get("open") === "1");
+  params.delete("open");
   const path = usePathname();
   const flags = useUser().scope.flags;
   const key = params.toString();
@@ -324,7 +326,7 @@ function Browser({ quality }: { quality: boolean }) {
   };
   const [filters, expand] = useState(false);
   const count = [...params.keys()].filter((k) => k !== "page").length;
-  const [selected, choose] = useState<Product>();
+  const [clicked, choose] = useState<Product>();
   const [notice, tell] = useState("");
   const [busy, wait] = useState(false);
   const opts = useRead(day ?? "", (signal) =>
@@ -334,9 +336,17 @@ function Browser({ quality }: { quality: boolean }) {
     api.GET("/api/products", { signal, params: { query } }),
   );
   const data = result.value;
+  const selected =
+    clicked ??
+    (auto
+      ? data?.rows.find(
+          (x) => x.kiot === params.get("kiot") && x.code === params.get("q"),
+        )
+      : undefined);
   const o = opts.value;
   function go(next: URLSearchParams) {
     tell("");
+    setAuto(false);
     choose(undefined);
     window.history.pushState(null, "", path + (next.size ? "?" + next : ""));
     if (next.toString() === key) result.refresh();
@@ -422,6 +432,21 @@ function Browser({ quality }: { quality: boolean }) {
             : "Mỗi mã được theo dõi riêng theo Kiot. Chọn mã để xem lịch sử."
         }
       >
+        {data && (
+          <a
+            className="secondary"
+            href={
+              "/quan-tri/tro-ly-ai?" +
+              new URLSearchParams({
+                page: "products",
+                day: data.day,
+                branch: params.get("branch") || "",
+              })
+            }
+          >
+            Hỏi trợ lý
+          </a>
+        )}
         {flags?.export_data && (
           <button
             className="button"
@@ -617,7 +642,10 @@ function Browser({ quality }: { quality: boolean }) {
                   day={data.day}
                   run={data.run}
                   opts={o}
-                  close={() => choose(undefined)}
+                  close={() => {
+                    setAuto(false);
+                    choose(undefined);
+                  }}
                 />
               )}
             </section>

@@ -34,6 +34,12 @@ export function useUser() {
 
 const pages = [
   { url: "/tong-quan", title: "Tổng quan", icon: "home" },
+  {
+    url: "/quan-tri/tro-ly-ai",
+    title: "Trợ lý AI",
+    icon: "chat",
+    business: "inventory",
+  },
   { url: "/quan-tri/bao-cao-ceo", title: "Báo cáo CEO", icon: "report" },
   {
     url: "/cai-dat/nguoi-dung",
@@ -334,9 +340,11 @@ export function Workspace({ children }: { children: ReactNode }) {
             className={
               pathname === "/quan-tri/bao-cao-ceo"
                 ? "report-shell"
-                : pathname.startsWith("/quan-tri/")
-                  ? "business"
-                  : "mx-auto w-full max-w-6xl px-5 py-8"
+                : pathname === "/quan-tri/tro-ly-ai"
+                  ? "min-w-0 px-3 py-4 sm:p-6"
+                  : pathname.startsWith("/quan-tri/")
+                    ? "business"
+                    : "mx-auto w-full max-w-6xl px-5 py-8"
             }
           >
             {error && <p role="alert">{error}</p>}

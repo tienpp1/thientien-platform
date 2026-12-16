@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const evidence = "../data/m5-1/logout/";
+const evidence = "../data/m6/regression-m5/logout/";
 async function login(page: Page, name = "admin.demo") {
   const password = process.env.DEMO_PASSWORD;
   if (
@@ -15,7 +15,9 @@ async function login(page: Page, name = "admin.demo") {
   await page.goto("/dang-nhap");
   await page.getByLabel("Tên đăng nhập").fill(name);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  const auth = page.waitForResponse((r) => r.url().endsWith("/api/auth/login"));
   await page.getByRole("button", { name: "Đăng nhập" }).click();
+  expect((await auth).status()).toBe(200);
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 }
 const logout = (p: Page) => p.getByRole("button", { name: "Đăng xuất" });

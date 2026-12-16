@@ -1,3 +1,5 @@
+from datetime import date
+from decimal import Decimal
 from importlib.metadata import version
 from pathlib import Path
 from typing import Literal
@@ -25,3 +27,14 @@ class Settings(BaseSettings):
     app_encryption_key: SecretStr | None = None
     demo_require_totp: bool = False
     login_ip_limit: int = 30
+    llm_provider: Literal["mock", "auto", "openai"] = "auto"
+    openai_api_key: SecretStr | None = None
+    llm_model: str = ""
+    llm_allow_external: bool = False
+    llm_daily_questions: int = 200
+    llm_daily_tokens: int = 100000
+    llm_daily_usd: Decimal | None = None
+    llm_price_date: date | None = None
+    llm_input_per_million: Decimal | None = None
+    llm_output_per_million: Decimal | None = None
+    llm_trace_days: int = 180

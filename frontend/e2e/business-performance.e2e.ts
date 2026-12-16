@@ -1,7 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-const path = "../data/m5-1/benchmarks/";
+const path = process.env.M6_FINAL
+  ? "../data/m6/benchmarks/final/products/"
+  : "../data/m6/regression-m5/benchmarks/";
 function summary(input: number[]) {
   const ordered = [...input].sort((a, b) => a - b);
   const rank = (p: number) => ordered[Math.ceil((input.length * p) / 100) - 1];

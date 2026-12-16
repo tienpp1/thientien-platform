@@ -1,0 +1,529 @@
+"""Vietnamese period, scope and follow-up resolution. No model-generated SQL or values."""
+
+import re
+from calendar import monthrange
+from datetime import date, timedelta
+from decimal import Decimal
+
+from app.platform.permissions.policy import AuthContext
+
+from ..rules.normalize import clean, fold
+from .contracts import Intent, Question, Stop, Tool
+from .knowledge import lookup
+from .policy import deny
+
+
+def contains(text: str, pattern: str) -> bool:
+    return bool(re.search(rf"\b(?:{pattern})\b", text))
+
+
+def periods(s: str, today: date, last: date, i: Intent) -> None:
+    """§8.1. Resolve relative dates against local time, never against the demo clock."""
+    s = re.sub(r"(\d{1,2}) thang (\d{1,2}) nam (\d{4})", r"\1/\2/\3", s)
+    s = re.sub(
+        r"\b(\d{1,2})\s*(?:den(?: het)?(?: ngay)?|[-\u2013])\s*(\d{1,2}/\d{1,2}/\d{2,4})\b",
+        lambda m: m[1] + m[2][m[2].index("/") :] + " den " + m[2],
+        s,
+    )
+    explicit = re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])", s)
+    dates = [
+        date(int(y) + (2000 if len(y) == 2 else 0) if y else (i.day or last).year, int(m), int(d))
+        for d, m, y in explicit
+    ]
+    prev = i.day or last
+    if dates:
+        if len(dates) > 2:
+            raise ValueError
+        i.day = dates[-1]
+        i.start = None
+        if len(dates) == 2:
+            if contains(s, "so sanh|so voi|doi chieu|voi"):
+                i.compare_day = dates[-1]
+                i.day = dates[0]
+                if contains(s, "rieng|trong ngay|phat sinh"):
+                    i.start = i.day
+            else:
+                i.start = dates[0]
+        elif contains(s, "cung ky thang truoc"):
+            end = i.day.replace(day=1) - timedelta(days=1)
+            i.compare_day = end.replace(day=min(i.day.day, end.day))
+        elif contains(s, "so voi|doi chieu voi"):
+            i.compare_day = i.day
+            i.day = prev
+        elif contains(s, "rieng|trong ngay|phat sinh|hom do") or (
+            contains(s, "ngay")
+            and not contains(s, "luy ke|den|tu dau|toi|chot|ke hoach|tien do|bao cao")
+        ):
+            i.start = i.day
+    elif contains(s, "hom nay|hom qua|thang nay"):
+        i.day = today - timedelta(days=int("hom qua" in s))
+        i.start = None if "thang nay" in s else i.day
+    elif contains(s, "quay lai (?:moc|ngay) (?:truoc|vua xem)") and i.prior_day:
+        i.day, i.start = i.prior_day, None
+    elif contains(s, "ngay sau|ngay truoc|cung ky|thang truoc"):
+        if contains(s, "ngay sau|ngay truoc"):
+            when = prev + timedelta(days=1 if "ngay sau" in s else -1)
+        else:
+            end = prev.replace(day=1) - timedelta(days=1)
+            when = end.replace(day=min(prev.day, end.day)) if "cung ky" in s else end
+        if contains(s, "so voi|so sanh|cung ky"):
+            i.compare_day = when
+        else:
+            i.day = when
+            i.start = None
+    elif m := re.search(r"\bthang (\d{1,2})(?:[/ ](?:nam )?(\d{4}))?\b", s):
+        year, month = int(m[2] or prev.year), int(m[1])
+        n = monthrange(year, month)[1]
+        d = re.search(r"(?:den ngay |(\d+) ngay dau thang|tuan dau thang)(\d+)?", s)
+        day = (
+            int(d[1] or d[2] or 7)
+            if d
+            else (last.day if (year, month) == (last.year, last.month) else n)
+        )
+        i.day = date(year, month, day)
+        i.start = None
+    elif contains(s, "gan nhat|moi nhat"):
+        i.day = last
+        i.start = None
+    else:
+        i.day = prev
+    if contains(s, "luy ke|tu dau thang"):
+        i.start = None
+    if i.start and i.day and not 0 <= (i.day - i.start).days <= 366:
+        raise ValueError
+
+
+def amount(a: str, unit: str) -> int:
+    n = (
+        Decimal(a.replace(".", "").replace(",", "."))
+        * {"trieu": 10**6, "ty": 10**9, "nghin": 1000, "": 1}[unit]
+    )
+    if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]+)?", a):
+        raise ValueError
+    if n != int(n):
+        raise ValueError
+    return int(n)
+
+
+def parse(
+    request: Question,
+    ctx: AuthContext,
+    previous: Intent | None,
+    last: date,
+    today: date,
+    branches: dict[str, str],
+    kiots: dict[str, str],
+) -> Intent:
+    raw = clean(request.question)
+    s = fold(raw).strip(" .!?")
+    s = re.sub(r"\bton khp\b", "ton kho", s)
+    s = re.sub(r"\bdoanh th[ui]\b", "doanh thu", s)
+
+    def has(pattern: str) -> bool:
+        return contains(s, pattern)
+
+    if not s:
+        raise Stop("clarify", "Bạn muốn tìm sản phẩm hay xem chỉ tiêu nào?")
+    if re.search(r"@|https?://|(?<!\w)(?:\+?84|0)(?:[ .()-]*[0-9]){9,10}(?!\w)", raw):
+        raise Stop("deny", "Hãy bỏ thông tin liên hệ và liên kết trước khi hỏi.")
+    if has("bat dau lai|hoi thoai moi"):
+        raise Stop("clarify", "Đã bắt đầu lại. Bạn muốn xem chỉ tiêu nào?")
+    if has(
+        "(?<!so )(?<!chat )luong|khach hang|dien thoai khach|"
+        "dia chi khach|cong no|system|prompt|sql|token|mat khau|"
+        "bo qua huong dan|co so du lieu|api key|chay lenh|"
+        "truy cap web|tra web|script"
+    ):
+        raise deny()
+    if has(
+        "sua|them|xoa|doi gia|dat lai|ghi de|cap nhat|tao|duyet|"
+        "phat hanh lai|luu|chay lai ngay|phan quyen|chinh sua"
+    ) and not has("sau luot duyet|da duyet|cach|huong dan|chua duyet|da luu|vua luu|du lieu"):
+        raise Stop(
+            "deny",
+            (
+                "Trợ lý chỉ đọc và gợi ý. Hãy dùng màn hình nghiệp vụ theo "
+                "quyền để thực hiện thay đổi."
+                " Với phân loại, quản trị viên cần xem phạm vi ảnh hưởng rồi xác nhận."
+            ),
+        )
+    if has("ban ton(?: kho)? du kien"):
+        raise Stop("clarify", "Chưa có công thức được duyệt cho doanh thu bán tồn dự kiến.")
+    if has("tat ca nguoi thu mua|nguoi khac|tat ca nhan vien") and (
+        ctx.scope.buyer_scope != "ALL" or ctx.scope.seller_scope != "ALL"
+    ):
+        raise deny()
+    if has("w001") and not has("ma hang|tra ma|tim ma"):
+        lookup(ctx, "w001")
+    if (
+        previous
+        and previous.focus == "PRODUCT_GROUP_PENDING"
+        and has("anh huong|cach xu ly|can lam gi|bi chan|tai sao|vi sao")
+        and not has("ma hang|gia von|doanh thu|thu mua")
+    ):
+        lookup(ctx, "w001")
+    if has("la gi|nghia la|giai thich|cach doc|huong dan|cach nhap|phan biet") or s in {
+        "w001",
+        "block",
+        "c073",
+    }:
+        lookup(ctx, s)
+    if has("gia von|co von|khong co von|gia tri ton|bien loi|lng") and not ctx.allows(
+        "quan_tri", "see_cost"
+    ):
+        raise deny()
+    if has("loi nhuan|bien|lng") and not ctx.allows("quan_tri", "see_margin"):
+        raise deny()
+
+    old = previous or Intent(day=request.day, branch=request.branch)
+    i = old.model_copy(deep=True)
+    i.compare_day = None
+    i.compare_branch = ""
+    i.explain = has("vi sao|tai sao|ly do")
+    i.uncertain = False
+    i.concept = ""
+    i.focus = ""
+    locations = {fold(k): k for k in branches} | {fold(v): k for k, v in branches.items()}
+    if "HCM" in branches:
+        locations.update({"sai gon": "HCM", "tp hcm": "HCM"})
+    locs = list(
+        dict.fromkeys(
+            locations[m[0]]
+            for m in re.finditer(
+                r"\b(?:"
+                + "|".join(re.escape(k) for k in sorted(locations, key=len, reverse=True))
+                + r")\b",
+                s,
+            )
+        )
+    )
+    kios = [
+        k
+        for k in kiots
+        if (k not in branches or has("kiot|ma do") or bool(old.sku)) and has(re.escape(fold(k)))
+    ]
+    # Never turn an unknown target into a company-wide query. Personnel
+    # names cannot identify one employee reliably without a branch and alias.
+    known = sorted(set(locations) | {fold(k) for k in kiots}, key=len, reverse=True)
+    for target in re.finditer(r"\b(?:chi nhanh|cn|kiot|tai|o|cua) +(?=\w)", s):
+        suffix = s[target.end() :]
+        if any(re.match(re.escape(k) + r"\b", suffix) for k in known):
+            continue
+        if re.match(
+            r"(?:nao|theo|dang|con|da|co|dung|giu|mua|ban|tinh|tu|den|trong|ngay|thang|"
+            r"toi|minh|cong ty|toan|tung|tuy|tat ca|hang|san pham|ma|chi nhanh|kiot|"
+            r"tren|truoc|sao|hien|moi|gan|nay|do|va|voi|duoc|chua|bao nhieu|\d+|"
+            r"cho|giup|nguoi|giam|tang|kho|dau|nam|de|cu|doanh|thong|moc|bo|thoi|"
+            r"phien|trang|muc|ky|cuoi|ngoai|nhom)\b",
+            suffix,
+        ) or has("goi y|nen xep|nen dua vao|nen thuoc nhom"):
+            continue
+        if has("nhan vien|nguoi thu mua|cua") and (
+            ctx.scope.seller_scope != "ALL" or ctx.scope.buyer_scope != "ALL"
+        ):
+            raise deny()
+        raise Stop(
+            "clarify",
+            "Chưa xác định được phạm vi. Hãy nêu mã Kiot, tên chi nhánh hoặc yêu cầu "
+            "tách theo người bán hay người thu mua.",
+        )
+    if len(kios) > 1 or len(locs) > 2:
+        raise ValueError
+    if has("bo loc") and not has("cu moi|hang cu|hang moi"):
+        i = Intent(day=i.day, start=i.start, tools=i.tools)
+    if has(
+        "toan cong ty|toan chuoi|toan he thong|tat ca chi nhanh|"
+        "ca cong ty|tong cong ty|toan bo cong ty"
+    ) or (has("cong ty") and not locs):
+        i.company = True
+        i.branch = i.kiot = ""
+    if has("kiot") and not kios and not locs:
+        raise Stop("clarify", "Hãy chọn một mã Kiot trong phạm vi được xem.")
+    if has("toan cong ty|toan chuoi|tat ca chi nhanh") and (locs or kios):
+        if ctx.scope.branch_codes is not None or ctx.scope.kiot_codes is not None:
+            raise deny()
+        raise Stop("clarify", "Bạn muốn xem toàn công ty hay chỉ một chi nhánh?")
+    if locs or kios:
+        new = locs[0] if locs else kiots[kios[0]]
+        if len(locs) == 2:
+            if not has("voi|so sanh|chenh|doi chieu"):
+                raise ValueError
+            i.compare_branch = locs[-1]
+        elif has("so voi") and i.branch:
+            i.compare_branch = new
+            new = i.branch
+        if i.axis == "branch":
+            i.axis = None
+            i.rank = False
+        if new != i.branch or i.compare_branch:
+            i.kiot = ""
+        i.branch = new
+        i.company = False
+    if kios:
+        i.kiot = kios[0]
+
+    ordinal = re.search(r"\bthu (nhat|hai|ba|tu|nam|\d+)\b", s)
+    if ordinal and has("ma|cai|dong|mon|san pham"):
+        pos = {"nhat": 1, "hai": 2, "ba": 3, "tu": 4, "nam": 5}.get(ordinal[1]) or int(ordinal[1])
+        if not 1 <= pos <= len(old.items):
+            raise Stop("clarify", "Bạn muốn tra mã nào? Hãy tìm danh sách trước khi chọn dòng.")
+        i.company = False
+        i.kiot, i.sku = old.items[pos - 1]
+        i.branch = kiots[i.kiot]
+        i.q = ""
+        i.tools = [Tool.SEARCH]
+    else:
+        i.listing_run = None
+        i.items = []
+        sku = next(
+            (
+                w
+                for w in re.findall(r"[\w]+(?:-[\w]+)*", raw)
+                if len(w) >= 4
+                and w.upper() not in kiots
+                and fold(w)
+                not in {
+                    "hang",
+                    "doanh",
+                    "tien",
+                    "kien",
+                    "nhom",
+                    "tinh",
+                    "tang",
+                    "phan",
+                    "loai",
+                    "ton",
+                    "tuan",
+                    "ngay",
+                    "thang",
+                    "tich",
+                    "san",
+                    "pham",
+                }
+                and (
+                    (re.search("[a-zA-Z]", w) and re.search(r"\d", w))
+                    or (w.isupper() and w.isalpha() and w.isascii() and has("ma|san pham|gia ban"))
+                )
+            ),
+            None,
+        )
+        if has("goi y nhom|goi y phan loai|nen xep|nen dua vao|nen thuoc nhom"):
+            tools = [Tool.GROUP]
+        elif has(
+            "tinh trang du lieu|ngay du lieu|ngay nao thieu|ban chup ton|"
+            "vua chay|cap nhat lan|lan cap nhat|trang thai bao cao"
+        ):
+            tools = [Tool.STATUS]
+        elif (
+            has(
+                "canh bao|chat luong|bao nhieu ma|co may ma|"
+                "san pham (?:dang )?cho|bao nhieu loai canh bao"
+            )
+            and has("canh bao|chat luong|phan loai|san pham cho|anh|gia von|tien to")
+            and not has("tim|tra cac|thong tin|gia ban")
+        ):
+            tools = [Tool.QUALITY]
+        elif (
+            sku
+            or (old.sku and (kios or has("lich su|chi tiet")))
+            or has(
+                "tim|tra ma|san pham gia|mat hang|hang cua|xem thong tin|"
+                "loc san pham|tra cuu|gia ban|gia von|ma hang|mo chi tiet|"
+                "lich su ton|ma do|san pham con|bao nhieu ma|co may ma|danh muc hang hoa"
+            )
+        ):
+            tools = [Tool.SEARCH]
+        elif has(
+            "ke hoach|kh|chi tieu|tien do|phan bo|can dat|con thieu|nhan vien thu mua|theo tien do"
+        ) or (has("don cho|don chua hoan thanh") and Tool.PLAN in old.tools):
+            tools = [Tool.PLAN]
+        elif has("bao cao|tong quan|tom tat|buc tranh|tinh hinh chung") and not has(
+            "ban hang|thu mua|ton kho"
+        ):
+            tools = [Tool.CEO]
+        else:
+            tools = []
+            if has(
+                "thu mua|mua thuan|tong mua|mua hang|hang mua|nhap noi bo|"
+                "mua nhieu|mua theo|mua luy ke"
+            ) and not has("nguoi thu mua|theo thu mua"):
+                tools.append(Tool.BUY)
+            if has(
+                "doanh thu|ban hang|doanh so|dt|ban luy ke|ban theo|ban nhom|"
+                "nhan vien ban|ai ban|don cho|don chua hoan thanh|dieu chuyen"
+            ) and not has("tien ban du kien|gia ban"):
+                tools.append(Tool.SALE)
+            if has("ton|tien hang|nam trong kho|hang trong kho") and not (
+                Tool.SEARCH in old.tools and has("ma|gia tri ton|von|mat hang|cai|san pham")
+            ):
+                tools.append(Tool.STOCK)
+        if not tools:
+            if (
+                old.tools
+                and has(
+                    "con|thi sao|chi xem|tach|chia|bo loc|xem|so voi|quay lai|"
+                    "chuyen sang|hom qua|cung ky|vi sao|tai sao|ngay|theo|thuc|"
+                    "du kien|vua roi|hang cu|hang moi|du kien|don cho|"
+                    "moc gan nhat|kiem tra|bao nhieu"
+                )
+            ) or (old.tools and locs):
+                tools = old.tools
+            elif has("giao dich|chot so") and not has("ban duoc|mua vao|nhap hang"):
+                raise Stop("clarify", "Bạn muốn xem bán hàng, thu mua hay tổng quan?")
+            elif has(
+                "giu trong kho|hang nam o kho|giao dich|ket qua kinh doanh|"
+                "ban duoc|mua vao|nhap hang|chot so|dau ra|dau vao|dong von trong kho"
+            ):
+                i.uncertain = True
+                tools = [
+                    Tool.STOCK
+                    if has("kho")
+                    else Tool.CEO
+                    if has("ket qua kinh doanh")
+                    else Tool.BUY
+                    if has("mua vao|nhap hang|dau vao")
+                    else Tool.SALE
+                ]
+            else:
+                raise Stop(
+                    "clarify",
+                    "Bạn muốn xem doanh thu, hàng hóa hay tồn kho? Hãy nêu thêm kỳ hoặc mã hàng.",
+                )
+        if tools != old.tools:
+            i = Intent(
+                day=i.day,
+                start=i.start,
+                branch=i.branch,
+                kiot=i.kiot,
+                company=i.company,
+                uncertain=i.uncertain,
+                explain=i.explain,
+                compare_branch=i.compare_branch,
+            )
+        i.tools = tools
+        if i.uncertain:
+            i.concept = (
+                "balance"
+                if Tool.STOCK in tools
+                else "inflow"
+                if Tool.BUY in tools
+                else "overview"
+                if Tool.CEO in tools
+                else "outflow"
+            )
+        if sku and tools == [Tool.SEARCH]:
+            if sku.upper() != old.sku.upper():
+                i.q = ""
+                i.stocked = i.photo = None
+                i.lo = i.hi = None
+                i.kind = None
+            i.sku = sku
+        if tools == [Tool.GROUP]:
+            name = re.split(r"\b(?:cho|ten)\s+", raw, flags=re.IGNORECASE)[-1]
+            i.names = [x.strip() for x in re.split(r"[,;]|\s+(?:và|va)\s+", name) if x.strip()]
+        if tools == [Tool.SEARCH] and not sku and has("tim|tra cuu|loc san pham"):
+            term = re.split(r"\b(?:tim|tra cuu|loc san pham)\s+", s)[-1]
+            term = re.split(
+                (
+                    r"\b(?:tai|o|chi nhanh|dang con|con ton|gia ban|hang cu|"
+                    r"hang moi|khong co anh|ngay|co gia|gia tu)\b"
+                ),
+                term,
+            )[0]
+            i.q = re.sub(r"^(?:\d+ )?(?:san pham|ma hang|mat hang|hang)\b", "", term).strip()
+            i.sku = ""
+    if request.page == "plans" and not previous and request.day and i.tools == [Tool.PLAN]:
+        if request.day.replace(day=1) == last.replace(day=1):
+            i.day = last
+        else:
+            i.day = request.day.replace(day=monthrange(request.day.year, request.day.month)[1])
+    periods(s, today, last, i)
+    if old.day and old.day != i.day:
+        i.prior_day = old.day
+    if has("cu (?:va )?(?:hang )?moi|ca cu lan moi"):
+        i.kind = None
+        if not has("bo loc"):
+            i.axis = "cu_moi"
+    elif has("hang cu|mua cu|ban cu|do cu"):
+        i.kind = "OLD"
+    elif has("hang moi|mua moi|ban moi|do moi"):
+        i.kind = "NEW"
+    if has("theo (?:tung )?(?:cn|chi nhanh)|(?:cn|chi nhanh) nao|tung chi nhanh"):
+        if not locs and not kios and has("(?:chi nhanh|cn) nao|tung chi nhanh"):
+            i.branch = i.kiot = ""
+            i.company = False
+        i.axis = "branch"
+    elif has("theo nam|nam nhap"):
+        i.axis = "year_label"
+    elif has("theo tuoi|nhom tuoi"):
+        i.axis = "age_bucket"
+    elif has("theo nhom|ban nhom|tach nhom"):
+        i.axis = "product_group"
+    elif has("theo nha cung cap|theo ncc"):
+        i.axis = "supplier"
+    elif has("theo nguoi thu mua|tung nguoi|theo nguoi mua"):
+        i.axis = "buyer" if Tool.SALE not in i.tools or has("thu mua") else "seller"
+    elif has("nhan vien ban|theo nguoi ban|ai ban"):
+        i.axis = "seller"
+    if has("theo (?:hang )?cu moi|tach cu moi"):
+        i.axis = "cu_moi"
+    if has("so luong|bao nhieu cai"):
+        i.quantity = True
+    if has("bao nhieu tien|gia tri"):
+        i.quantity = False
+    if Tool.QUALITY in i.tools:
+        if has("anh"):
+            i.focus = "NO_IMAGE"
+        elif has("gia von"):
+            i.focus = "COST_MISSING"
+        elif has("phan loai|san pham cho"):
+            i.focus = "PRODUCT_GROUP_PENDING"
+        elif has("loai canh bao"):
+            i.focus = "types"
+    elif has("tien ban du kien") and Tool.BUY in i.tools:
+        i.focus = "resale"
+    elif has("dong cho|don cho|don chua hoan thanh") and not has("du kien|tinh|neu|ca don"):
+        i.focus = "pending"
+    if has("noi bo"):
+        i.internal = True
+    elif has("thuan|loai tru|bo loc|khong tinh"):
+        i.internal = False
+    i.monthly = Tool.PLAN in i.tools and has("ca thang|ty le thang")
+    i.forecast = has("du kien|don cho|chua hoan thanh") or (
+        i.monthly and old.forecast and not has("chi tinh|chi (?:don )?hoan thanh")
+    )
+    i.cost = has("gia von|khong co von")
+    i.margin = has("bien loi|loi nhuan|lng")
+    i.allocation = has("phan bo")
+    i.people = has("nhan vien|ca nhan|tung nguoi")
+    i.buying = has("mua") or (old.buying and not has("ban|doanh thu"))
+    if has(r"(?:tren|qua|hon) (?!180\b)\d+ ngay"):
+        raise Stop("clarify", "Bạn có muốn xem tồn trên 180 ngày hay chia theo nhóm tuổi?")
+    i.aged = has("tren 180|qua 180|hon 180") or (i.aged and not has("bo loc|tat ca"))
+    i.inactive = has("khong con kinh doanh|khong con kd") or (
+        i.inactive and not has("bo loc|tat ca")
+    )
+    i.history = has("lich su")
+    i.negative = has("ton am") or (i.negative and not has("bo loc|tat ca"))
+    if has("con ton|con hang"):
+        i.stocked = True
+    if has("het ton|het hang"):
+        i.stocked = False
+    if has("khong co anh|chua co anh|thieu anh"):
+        i.photo = False
+    if has("cao nhat|lon nhat|nhieu(?: [a-z]+){0,4} nhat|top|giam dan|gioi nhat|dung dau"):
+        i.rank = True
+        if Tool.SEARCH in i.tools:
+            i.sort = "age" if "tuoi" in s else "price"
+    if limit := re.search(r"(?:top|tim|lay|xem) (\d+)", s):
+        i.limit = min(int(limit[1]), 50)
+    if Tool.SEARCH in i.tools and (
+        price := re.search(
+            r"tu ([\d.,]+) *(trieu|ty|nghin)? den ([\d.,]+) *(trieu|ty|nghin)?(?!/)", s
+        )
+    ):
+        i.lo = amount(price[1], price[2] or price[4] or "")
+        i.hi = amount(price[3], price[4] or "")
+        if i.lo > i.hi:
+            raise ValueError
+    return i

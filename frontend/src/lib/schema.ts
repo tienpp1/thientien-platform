@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quan-tri/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["ask_api_quan_tri_ai_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quan-tri/ai/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Feedback */
+        post: operations["feedback_api_quan_tri_ai_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -491,6 +525,42 @@ export interface components {
             /** Difference */
             difference: string;
         };
+        /** Answer */
+        Answer: {
+            /**
+             * Trace Id
+             * Format: uuid
+             */
+            trace_id: string;
+            outcome: components["schemas"]["Outcome"];
+            /** Message */
+            message: string;
+            /**
+             * Provider
+             * @default mock
+             * @enum {string}
+             */
+            provider: "mock" | "openai";
+            /** Evidence */
+            evidence?: components["schemas"]["Evidence"][];
+            /** Suggestions */
+            suggestions?: string[];
+            /**
+             * Notice
+             * @default
+             */
+            notice: string;
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+            /**
+             * Next Turn
+             * @default 1
+             */
+            next_turn: number;
+        };
         /** Approval */
         Approval: {
             /**
@@ -563,6 +633,8 @@ export interface components {
             role: components["schemas"]["Role"];
             scope: components["schemas"]["Scope"];
         };
+        /** @enum {string} */
+        Axis: "branch" | "cu_moi" | "buyer" | "supplier" | "seller" | "product_group" | "year_label" | "age_bucket";
         /** Budget */
         Budget: {
             /** Branch */
@@ -756,6 +828,38 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** Evidence */
+        Evidence: {
+            tool: components["schemas"]["Tool"];
+            /** Title */
+            title: string;
+            /** Scope Applied */
+            scope_applied: string;
+            /** Period */
+            period: string;
+            /**
+             * Data Date
+             * Format: date
+             */
+            data_date: string;
+            /** Run Id */
+            run_id: number;
+            /** Source */
+            source: string;
+            group_by?: components["schemas"]["Axis"] | null;
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
+            /** Data */
+            data?: components["schemas"]["Fact"][];
+            /** Rows */
+            rows?: components["schemas"]["Item"][];
+            /** Warnings */
+            warnings?: string[];
+            /** Href */
+            href?: string | null;
+        };
         /** Example */
         Example: {
             /** Branch */
@@ -776,6 +880,32 @@ export interface components {
             protected: boolean;
             /** Conflict */
             conflict: boolean;
+        };
+        /** Fact */
+        Fact: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string | null;
+            /** Unit */
+            unit: string;
+            /** Formatted */
+            formatted: string;
+        };
+        /** Feedback */
+        Feedback: {
+            /**
+             * Trace Id
+             * Format: uuid
+             */
+            trace_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "helpful" | "intent" | "numbers" | "scope" | "unclear";
         };
         /** @enum {string} */
         Flag: "see_cost" | "see_margin" | "see_plan" | "see_purchase" | "export_data" | "manage_users" | "manage_rules" | "manage_plans" | "publish_report" | "manage_documents" | "manage_connections" | "view_audit" | "view_status";
@@ -857,6 +987,15 @@ export interface components {
             impact: string;
             /** Action */
             action: string;
+        };
+        /** Item */
+        Item: {
+            /** Label */
+            label: string;
+            /** Data */
+            data: components["schemas"]["Fact"][];
+            /** Href */
+            href?: string | null;
         };
         /** ItemDetail */
         ItemDetail: {
@@ -956,6 +1095,8 @@ export interface components {
             /** History */
             history: components["schemas"]["Activity"][];
         };
+        /** @enum {string} */
+        Outcome: "answer" | "clarify" | "deny" | "limited" | "fallback" | "partial" | "missing";
         /** Partner */
         Partner: {
             /** Kiot */
@@ -1126,6 +1267,32 @@ export interface components {
                 string,
                 string
             ] | null;
+        };
+        /** Question */
+        Question: {
+            /** Question */
+            question: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Conversation
+             * Format: uuid
+             */
+            conversation: string;
+            /** Turn */
+            turn: number;
+            /** Page */
+            page?: ("plans" | "report" | "products") | null;
+            /** Day */
+            day?: string | null;
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
         };
         /** Receipt */
         Receipt: {
@@ -1344,6 +1511,11 @@ export interface components {
         };
         /** @enum {string} */
         Tone: "green" | "amber" | "red" | "neutral";
+        /**
+         * Tool
+         * @enum {string}
+         */
+        Tool: "get_ceo_summary" | "get_sales" | "get_purchases" | "get_inventory" | "search_products" | "get_plan_progress" | "get_data_quality" | "get_data_status" | "suggest_product_group";
         /** @enum {string} */
         Unit: "vnd" | "ratio" | "day";
         /** Upload */
@@ -1468,6 +1640,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ask_api_quan_tri_ai_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_api_quan_tri_ai_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Feedback"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

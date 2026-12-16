@@ -1,4 +1,5 @@
 const paths = {
+  chat: "M5 3h14a2 2 0 012 2v11a2 2 0 01-2 2h-9l-6 4v-4a2 2 0 01-1-2V5a2 2 0 012-2z M8 9h8M8 13h5",
   home: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   report: "M3 3v18h18 M8 16v-4m5 4V5m5 11V9",
   users:
