@@ -18,7 +18,7 @@ from app.modules.quan_tri.reports.models import Report
 from app.modules.quan_tri.rules.models import GROUP_NAMES
 from app.modules.quan_tri.sources.demo import END, DemoSource
 
-ROOT = Path(__file__).resolve().parents[2] / "data/m5/regression/exports"
+ROOT = Path(__file__).resolve().parents[2] / "data/m5-1/regression/exports"
 
 
 def prepare(db: Session, cfg: Settings) -> None:
@@ -48,6 +48,9 @@ def verify(db: Session, key: str) -> None:
     prefix = ROOT / key
     data = Report.model_validate_json(prefix.with_suffix(".json").read_text())
     assert data.blocked and data.data_date == END
+    for table in data.tables[-3:]:
+        assert "Chưa có bản phát hành trong kỳ" in table.note
+        assert "Thiếu bản chụp tồn" not in table.note
     assert data.run_id == db.scalar(text("SELECT id FROM report_run WHERE status='PUBLISHED'"))
     branch_names = dict(db.execute(text("SELECT code,name FROM branch")).tuples().all())
     if key == "group-dn":

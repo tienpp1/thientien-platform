@@ -2,7 +2,14 @@
 import { flushSync } from "react-dom";
 import { useEffect, useState, useRef, type ChangeEvent } from "react";
 import { api, message, type Schema } from "@/lib/api";
-import { cellKey, labels, measures, parseMoney, type Row } from "@/lib/plan";
+import {
+  copyPreview,
+  cellKey,
+  labels,
+  measures,
+  parseMoney,
+  type Row,
+} from "@/lib/plan";
 import {
   Title,
   Modal,
@@ -176,6 +183,9 @@ function Editor({
 }) {
   const { branches, rows, revision, month, editable } = grid;
   const user = useUser();
+  const [period, setPeriod] = useState(dateLabel(month).slice(3));
+  const validPeriod =
+    /^(0[1-9]|1[0-2])\/\d{4}$/.test(period) && Number(period.slice(3)) > 1;
   const [branch, select] = useState(Object.keys(branches)[0]);
   const [role, tab] = useState<"BUYER" | "SELLER">("SELLER");
   const [data, update] = useState<Record<string, string>>(() =>
@@ -240,21 +250,28 @@ function Editor({
     wait(true);
     fail("");
     try {
+      const retry = !!key.current;
       key.current ||= id();
-      const r = await api.POST("/api/plans", {
-        body: {
-          month,
-          revision,
-          request_id: key.current,
-          changes: changed.map((r) => ({
-            level: r.level,
-            segment: r.segment,
-            name: r.name,
-            branch: r.branch,
-            amount: parseMoney(data[cellKey(r)]) || null,
-          })),
-        },
-      });
+      const body: Schema["SavePlan"] = {
+        month,
+        revision,
+        request_id: key.current,
+        changes: changed.map((r) => ({
+          level: r.level,
+          segment: r.segment,
+          name: r.name,
+          branch: r.branch,
+          amount: parseMoney(data[cellKey(r)]) || null,
+        })),
+      };
+      const check = retry
+        ? await api.POST("/api/plans/receipt", { body })
+        : null;
+      if (check && !check.response.ok) throw check.error;
+      const r = check?.data ? check : await api.POST("/api/plans", { body });
+      // Lỗi cổng trung gian có thể xảy ra sau khi máy chủ đã ghi.
+      if (r.response.status >= 500 || (r.response.ok && !r.data))
+        throw new Error();
       if (!r.data) throw r.error;
       saved.current = true;
       refresh(
@@ -263,7 +280,12 @@ function Editor({
           ". Kế hoạch có hiệu lực cho lần phát hành tiếp theo. Bản đã phát hành giữ nguyên.",
       );
     } catch (e) {
-      fail(message(e));
+      fail(
+        message(e) +
+          (e instanceof Error
+            ? " Chưa rõ đã lưu hay chưa. Xác nhận lại để kiểm tra biên nhận trước khi gửi."
+            : ""),
+      );
       show("");
       locked.current = false;
       wait(false);
@@ -311,7 +333,7 @@ function Editor({
       label={label}
       value={data[cellKey(r)]}
       set={(v) => edit({ ...data, [cellKey(r)]: v })}
-      editable={editable}
+      editable={editable && !r.restriction}
     />
   );
   const segments = ["SALE_OLD", "SALE_NEW", "BUY_OLD", "BUY_NEW"] as const;
@@ -323,7 +345,12 @@ function Editor({
       ? values.reduce((n, v) => n + BigInt(v!), 0n)
       : null;
   });
-  const prev = rows.some((r) => r.previous != null);
+  const copy = copyPreview(rows, data);
+  const previous = new Date(month + "T00:00:00Z");
+  previous.setUTCMonth(previous.getUTCMonth() - 1);
+  const source = dateLabel(previous.toISOString().slice(0, 10)).slice(3);
+  const restricted = current.people.filter((r) => r.restriction);
+  const prev = copy.edits.length > 0 || copy.skipped.length > 0;
   return (
     <>
       <Title
@@ -333,14 +360,31 @@ function Editor({
         <label>
           Tháng kế hoạch
           <input
-            type="month"
-            value={month.slice(0, 7)}
+            type="text"
+            placeholder="MM/YYYY"
+            aria-label="Tháng kế hoạch"
+            maxLength={7}
+            value={period}
             disabled={busy}
+            aria-invalid={!validPeriod}
             onChange={(e) => {
-              if (/^\d{4}-\d{2}$/.test(e.target.value) && discard())
-                change(e.target.value + "-01");
+              const v = e.currentTarget.value;
+              setPeriod(v);
+              if (
+                /^(0[1-9]|1[0-2])\/\d{4}$/.test(v) &&
+                Number(v.slice(3)) > 1 &&
+                v !== dateLabel(month).slice(3)
+              ) {
+                if (discard()) change(v.slice(3) + "-" + v.slice(0, 2) + "-01");
+                else setPeriod(dateLabel(month).slice(3));
+              }
             }}
           />
+          {!validPeriod && (
+            <small role="alert" className="negative">
+              Nhập tháng theo MM/YYYY. Lưới đang ở {dateLabel(month).slice(3)}.
+            </small>
+          )}
         </label>
         {editable && (
           <button className="secondary" onClick={() => show("history")}>
@@ -366,7 +410,7 @@ function Editor({
           </button>
         </p>
       )}
-      <fieldset disabled={busy} className="min-w-0">
+      <fieldset disabled={busy || !validPeriod} className="min-w-0">
         {editable && (
           <div className="controls">
             <button
@@ -434,7 +478,7 @@ function Editor({
                       (r) =>
                         r.level === "BRANCH" &&
                         r.branch === code &&
-                        data[cellKey(r)],
+                        parseMoney(data[cellKey(r)]),
                     ).length
                   }{" "}
                   / 4 chỉ tiêu đã nhập
@@ -507,13 +551,15 @@ function Editor({
               <strong>{money(current.target)}</strong>
             </div>
             <div>
-              <small>Đã phân bổ</small>
+              <small>Tổng phân bổ để đối chiếu</small>
               <strong>{money(current.assigned)}</strong>
             </div>
             <div>
-              <small>Chưa được giao</small>
+              <small>Cá nhân chưa giao / đủ điều kiện</small>
               <strong>
-                {current.missing.length} / {current.people.length}
+                {current.eligible.length
+                  ? current.missing.length + " / " + current.eligible.length
+                  : "Chưa có người đã xác minh"}
               </strong>
             </div>
           </div>
@@ -539,11 +585,19 @@ function Editor({
           >
             {missing ? "Xem tất cả nhân viên" : "Chỉ xem người chưa được giao"}
           </button>
+          {restricted.length > 0 && (
+            <p className="notice">
+              {restricted.length} dòng chỉ đối chiếu · Giữ số đã ghi trong tổng.
+              Chỉ giao mới cho người có tài khoản hoạt động và liên kết duy nhất
+              tại chi nhánh.
+            </p>
+          )}
           <div className="plan-people">
             {shown.map((r) => (
               <div key={cellKey(r)} className="line">
-                {!editable && <span>{r.name}</span>}
+                {(!editable || r.restriction) && <span>{r.name}</span>}
                 {field(r, r.name)}
+                {r.restriction && <small>{r.restriction} · Chỉ xem</small>}
               </div>
             ))}
           </div>
@@ -578,7 +632,7 @@ function Editor({
             </button>
             <button
               className="button"
-              disabled={busy || !dirty || !!invalid.length}
+              disabled={busy || !dirty || !!invalid.length || !validPeriod}
               onClick={() => show("save")}
             >
               Lưu kế hoạch
@@ -592,18 +646,34 @@ function Editor({
       {modal === "copy" && (
         <Modal title="Sao chép tháng trước" close={() => show("")}>
           <p>
-            Thay các ô có kế hoạch ở tháng trước, giữ các ô còn lại. Bạn vẫn cần
-            kiểm tra và lưu.
+            Từ {source} sang {dateLabel(month).slice(3)} · {copy.edits.length} ô
+            thay đổi. Giữ nguyên ô không có nguồn và {copy.skipped.length} dòng
+            chỉ đối chiếu. Chỉ ghi khi lưu kế hoạch.
           </p>
+          {!!copy.overwritten.length && (
+            <p className="notice warn">
+              Sẽ thay {copy.overwritten.length} giá trị đã nhập ở tháng đích.
+              Kiểm tra từng dòng trước khi tiếp tục.
+            </p>
+          )}
+          {copy.edits.map((r) => (
+            <div key={cellKey(r)} className="line between">
+              <span>
+                {branches[r.branch]} · {r.name || labels[r.segment]}
+              </span>
+              <b>
+                {data[cellKey(r)] || "Chưa nhập"} → {number(r.previous)} đ
+              </b>
+            </div>
+          ))}
           <button
             className="button"
+            disabled={!copy.edits.length}
             onClick={() => {
               edit({
                 ...data,
                 ...Object.fromEntries(
-                  rows
-                    .filter((r) => r.previous !== null)
-                    .map((r) => [cellKey(r), number(r.previous)]),
+                  copy.edits.map((r) => [cellKey(r), number(r.previous)]),
                 ),
               });
               show("");

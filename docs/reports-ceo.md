@@ -202,3 +202,7 @@ M4.1 tránh dựng lại bảng khi trạng thái nút và gợi ý cuộn thay 
 ## M5 · Kế hoạch và phân loại
 
 [Lưới và hướng dẫn đối chiếu](m5-nghiep-vu.md) sử dụng cùng phạm vi kế hoạch §10. Khi lưu kế hoạch, bản đã phát hành vẫn giữ nguyên. Để thấy thay đổi, admin chạy lại đúng ngày và kiểm tra số phiên bản. Duyệt phân loại, đổi tiền tố hoặc xác nhận đối tác xử lý lại nguồn ngày mới nhất trong giao dịch. Những ngày lịch sử chưa được chạy lại tiếp tục dùng phần báo cáo đã chốt. Chỉ báo “Dòng đầu” trong bảng phản ánh vị trí cuộn, phạm vi báo cáo xem ở bộ lọc chi nhánh.
+
+### Bổ sung M5.1 · Đọc cột tồn trống
+
+Mỗi bản chụp báo cáo cố định danh sách bản phát hành trước đó trong kỳ. Ngày không có trong danh sách được ghi **chưa có bản phát hành trong kỳ**. Ngày có bản nhưng thiếu dữ liệu chụp của phạm vi đang xem được ghi **thiếu bản chụp tồn**. Với ngày có số tồn nhưng chưa đủ điều kiện nhóm, chỉ cột nhóm bỏ trống và ghi **chưa phát hành bảng nhóm**. Không điền số 0 hoặc dùng số ngày lân cận. Cùng chú thích đi theo bảng đến giao diện, Excel, PDF và bản in. Khi BLOCK, bản hợp lệ trước vẫn giữ danh sách ngày và số liệu của chính nó.

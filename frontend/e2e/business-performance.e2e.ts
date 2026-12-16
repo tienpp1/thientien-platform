@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-const path = "../data/m5/performance/";
+const path = "../data/m5-1/benchmarks/";
 function summary(input: number[]) {
   const ordered = [...input].sort((a, b) => a - b);
   const rank = (p: number) => ordered[Math.ceil((input.length * p) / 100) - 1];
@@ -32,14 +32,20 @@ if (process.env.MEASURE_BUSINESS === "1") {
     )
       throw Error("Chỉ đo trên DB thử nghiệm");
     mkdirSync(path, { recursive: true });
+    const extended = process.env.MEASURE_FILTERS === "1";
     const errors: string[] = [];
+    const cancelled: string[] = [];
     const requests: string[] = [];
     page.on("pageerror", (e) => errors.push(e.name));
     page.on("request", (r) => {
       if (r.url().includes("/api/")) requests.push(new URL(r.url()).pathname);
     });
     page.on("requestfailed", (r) => {
-      if (r.url().includes("/api/")) errors.push(new URL(r.url()).pathname);
+      if (r.url().includes("/api/")) {
+        errors.push(new URL(r.url()).pathname);
+        if (r.failure()?.errorText.includes("ABORTED"))
+          cancelled.push(new URL(r.url()).pathname);
+      }
     });
     page.on("response", (r) => {
       if (r.status() >= 400)
@@ -105,10 +111,98 @@ if (process.env.MEASURE_BUSINESS === "1") {
         ]),
       );
       writeFileSync(
-        path + (readOnly ? "final-read.json" : "business.json"),
-        JSON.stringify({ metrics, memory, samples, calls, errors }, null, 2),
+        path +
+          (extended
+            ? "filters.json"
+            : readOnly
+              ? "final-read.json"
+              : "business.json"),
+        JSON.stringify(
+          { metrics, memory, samples, calls, errors, cancelled },
+          null,
+          2,
+        ),
       );
     };
+    if (extended) {
+      await open(page, "Hàng hóa");
+      const table = page.locator("tbody button");
+      await table.first().waitFor();
+      const cases: [string, Record<string, string>][] = [
+        ["HN", { branch: "HN" }],
+        ["DN", { branch: "DN" }],
+        ["QN", { branch: "QN" }],
+        ["HCM", { branch: "HCM" }],
+        ["company", {}],
+        ["page", { page: "2" }],
+        ["buyer", { buyer: "Hoàng" }],
+        ["kiot", { kiot: "DN_CU" }],
+        ["group", { group: "G1" }],
+        ["accent", { q: "ghế" }],
+        ["plain", { q: "ghe" }],
+        ["none", { q: "khongtimthaydulieu" }],
+        ["combined", { q: "ghế", branch: "DN", stocked: "true" }],
+        ["out", { stocked: "false" }],
+        ["negative", { negative: "true" }],
+        ["warning", { warning: "NO_IMAGE" }],
+      ];
+      for (let round = 0; round < 30; round++) {
+        let accentCount = 0;
+        for (const [label, values] of cases) {
+          await time(label, async () => {
+            const ready = page.waitForResponse((r) => {
+              const u = new URL(r.url());
+              return (
+                u.pathname === "/api/products" &&
+                Object.entries(values).every(
+                  ([k, v]) => u.searchParams.get(k) === v,
+                )
+              );
+            });
+            if (label === "page") await button("Sau").click();
+            else if (label === "company") await button("Xóa bộ lọc").click();
+            else
+              await page.evaluate(
+                (v) =>
+                  window.history.pushState(
+                    null,
+                    "",
+                    "?" + new URLSearchParams(v),
+                  ),
+                values,
+              );
+            const received = await ready;
+            expect(received.ok()).toBe(true);
+            const { rows, count } = await received.json();
+            if (rows.length)
+              await expect(table).toHaveText(
+                rows.map((r: { code: string }) => r.code),
+              );
+            else await expect(page.locator(".empty")).toBeVisible();
+            await expect(page.locator("section.panel h2")).toContainText(
+              count.toLocaleString("vi-VN") + " mã",
+            );
+            if (label === "company") expect(count).toBe(25001);
+            if (label === "accent") accentCount = count;
+            if (label === "plain") expect(count).toBe(accentCount);
+            if (label === "none") expect(count).toBe(0);
+            if (label === "negative")
+              expect(
+                rows.every(
+                  (r: { quantity: string }) => BigInt(r.quantity) < 0n,
+                ),
+              ).toBe(true);
+          });
+          expect(
+            calls[label].at(-1)?.filter((k) => k === "/api/products"),
+          ).toHaveLength(1);
+        }
+        report();
+        console.log(round + 1, "filters", errors.length);
+      }
+      expect(errors).toEqual([]);
+      return;
+    }
     for (let i = 0; i < 30; i++) {
       await time("plans", async () => {
         await open(page, "Kế hoạch tháng");
@@ -185,8 +279,8 @@ if (process.env.MEASURE_BUSINESS === "1") {
     expect(errors).toEqual([]);
     if (readOnly) return;
     await open(page, "Kế hoạch tháng");
-    await page.getByLabel("Tháng kế hoạch").fill("2027-02");
-    await expect(page.getByLabel("Tháng kế hoạch")).toHaveValue("2027-02");
+    await page.getByLabel("Tháng kế hoạch").fill("02/2027");
+    await expect(page.getByLabel("Tháng kế hoạch")).toHaveValue("02/2027");
     for (let i = 1; i <= 10; i++) {
       const allocation = i % 2 === 0;
       const field = allocation

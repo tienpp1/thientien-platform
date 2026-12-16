@@ -20,7 +20,8 @@ from ..reports.jobs import rerun
 from ..reports.repository import blocked, can_read, publisher
 from ..rules.models import GROUP_NAMES, Group, RuleConfig
 from ..rules.normalize import clean, fold, words
-from .changes import Command, Receipt, begin, invalid, latest, record, stale
+from .changes import Command, Receipt, begin, digest, invalid, latest, record, stale
+from .impact import Impact, Proposal, assess
 
 router = APIRouter(prefix="/api/classification", tags=["classification"])
 
@@ -44,8 +45,8 @@ class Pending(BaseModel):
 
 
 class Learned(BaseModel):
-    id: int
     scope: str
+    id: int
     kiot_code: str | None
     pattern: str
     group_code: str
@@ -142,14 +143,19 @@ class Decision(Command):
     note: str = Field(default="", max_length=250)
 
 
-class Approval(Decision):
+class RuleCommand(Decision):
+    preview: str = ""
+    parent: str = Field(default="", max_length=120)
+
+
+class Approval(RuleCommand):
     item: int
     scope: Literal["code", "family", "keyword"]
     keyword: str = Field(default="", max_length=100)
     group: Group
 
 
-class Revision(Decision):
+class Revision(RuleCommand):
     rule: int
     group: Group | None
 
@@ -182,6 +188,9 @@ class Activity(BaseModel):
     action: str
     run: int
     summary: str
+    reason: str
+    parent: str
+    affected: int | None
 
 
 class Options(BaseModel):
@@ -257,22 +266,27 @@ def options(db: DB, ctx: Current, request: Request, offset: int = Query(0, ge=0)
                 action=r.action,
                 run=r.run_id,
                 summary=r.detail["summary"],
+                reason=r.detail.get("note", ""),
+                parent=r.detail.get("parent", ""),
+                affected=r.detail.get("impact", {}).get("changed"),
             )
             for r in rows
         ],
     )
 
 
-def learn(db: Session, actor: int, cmd: Approval | Revision) -> str:
+def proposal(db: Session, cmd: Approval | Revision) -> Proposal:
     old = None
-    scope: str
+    selected = None
     if isinstance(cmd, Approval):
         item = db.execute(
             select(t.queue).where(t.queue.c.id == cmd.item, t.queue.c.status == "PENDING")
         ).first()
         if not item:
             raise stale()
-        scope = cmd.scope
+        selected = (item.kiot_code, item.product_code)
+        origin = f"{item.kiot_code} · {item.product_code}"
+        scope: str = cmd.scope
         kiot = item.kiot_code if scope == "code" else None
         pattern = {
             "code": item.product_code,
@@ -298,8 +312,42 @@ def learn(db: Session, actor: int, cmd: Approval | Revision) -> str:
             raise stale()
         if cmd.group == old.group_code:
             raise invalid("Nhóm chưa thay đổi.")
-        old.active = False
+        origin = f"#{old.id}"
         scope, kiot, pattern = old.scope, old.kiot_code, old.pattern
+    return Proposal.model_validate(
+        dict(
+            scope=scope,
+            kiot_code=kiot,
+            pattern=pattern,
+            priority=old.priority if old else 0,
+            origin=origin,
+            selected=selected,
+            old=old.id if old else None,
+            group=cmd.group,
+        )
+    )
+
+
+def forecast(db: Session, cmd: Approval | Revision) -> Impact:
+    run, day, _ = latest(db)
+    if run != cmd.run:
+        raise stale()
+    return assess(db, run, day, proposal(db, cmd), digest(cmd.model_copy(update={"preview": ""})))
+
+
+@router.post("/preview")
+def preview(cmd: Approval | Revision, db: DB, ctx: Current, request: Request) -> Impact:
+    guard(db, ctx, request)
+    return forecast(db, cmd)
+
+
+def learn(db: Session, actor: int, cmd: Approval | Revision, impact: Impact) -> str:
+    p = impact.scope
+    scope, kiot, pattern = p.scope, p.kiot_code, p.pattern
+    old = db.get(ProductGroupRule, p.old) if p.old is not None else None
+    if old:
+        old.active = False
+        db.flush()
     previous = f"#{old.id} {old.group_code}" if old else "Chờ phân loại"
     if cmd.group is None:
         return f"{previous} · {pattern} → Vô hiệu hóa"
@@ -363,6 +411,14 @@ def set_partner(db: Session, actor: int, cmd: Confirmation) -> str:
     return f"{cmd.kiot} · {cmd.code} · {before} → {cmd.branch or 'Hủy xác nhận'}"
 
 
+@router.post("/receipt")
+def confirmation_receipt(
+    cmd: Approval | Revision | Prefix | Confirmation, db: DB, ctx: Current, request: Request
+) -> Receipt | None:
+    guard(db, ctx, request)
+    return begin(db, ctx, cmd)
+
+
 @router.post("")
 def decide(
     cmd: Approval | Revision | Prefix | Confirmation, db: DB, ctx: Current, request: Request
@@ -373,8 +429,15 @@ def decide(
     run, day, _ = latest(db)
     if cmd.run != run:
         raise stale()
-    if blocked(db, day):
-        raise ApiError(409, "BLOCKED", "Bản mới bị chặn. Hãy kiểm tra nguồn trước khi xử lý.")
+    details: dict[str, object] = {}
+    if reasons := blocked(db, day):
+        raise ApiError(
+            409,
+            "BLOCKED",
+            f"Bản mới bị chặn ({', '.join(reasons)}). Chưa lưu thay đổi. "
+            f"Vẫn dùng báo cáo #{run}, phiên bản quy tắc {latest(db)[2]}. "
+            "Kiểm tra nguồn và chạy lại báo cáo trước khi thử lại.",
+        )
     active = db.scalars(select(RuleConfigVersion).where(RuleConfigVersion.is_active)).one()
     config = RuleConfig.model_validate(active.config)
     if isinstance(cmd, Prefix):
@@ -398,7 +461,26 @@ def decide(
         summary = set_partner(db, ctx.user_id, cmd)
         action = "partner.update"
     else:
-        summary = learn(db, ctx.user_id, cmd)
+        if not cmd.preview:
+            raise invalid("Cần xem trước phạm vi trước khi xác nhận.")
+        impact = forecast(db, cmd)
+        if cmd.preview != impact.token:
+            raise stale()
+        if (
+            impact.scope.scope != "code"
+            or impact.replaced
+            or cmd.group == "G4"
+            or isinstance(cmd, Revision)
+        ) and not clean(cmd.note):
+            raise invalid("Cần ghi lý do thay đổi quy tắc.")
+        if cmd.group and impact.accessories and (len(clean(cmd.parent)) < 3 or not clean(cmd.note)):
+            raise invalid("Cần xác định sản phẩm mẹ và ghi căn cứ đối chiếu cho phụ kiện.")
+        if cmd.group and impact.conflicts:
+            raise invalid("C073 · Quy tắc gây xung đột nhóm. Kiểm tra lại tên và phạm vi.")
+        if isinstance(cmd, Approval) and not impact.resolved:
+            raise invalid("Quy tắc không giải quyết được mã đang chờ. Kiểm tra thứ tự ưu tiên.")
+        details = {"impact": impact.model_dump(exclude={"examples"}), "parent": clean(cmd.parent)}
+        summary = learn(db, ctx.user_id, cmd, impact)
         action = "group.approve" if isinstance(cmd, Approval) else "group.revise"
     version = (db.scalar(select(func.max(RuleConfigVersion.version))) or 0) + 1
     active.is_active = False
@@ -416,7 +498,13 @@ def decide(
     pending = list(db.scalars(select(t.queue.c.id).where(t.queue.c.status == "PENDING")))
     result = rerun(db, day, run, ctx.user_id)
     if result.status != "PUBLISHED":
-        raise ApiError(409, "BLOCKED", "Kiểm tra đối soát thất bại. Chưa lưu thay đổi.")
+        raise ApiError(
+            409,
+            "BLOCKED",
+            f"Đối soát bị chặn ({', '.join(sorted(result.failed))}). Đã hoàn tác. Chưa lưu. "
+            f"Vẫn dùng báo cáo #{run}, phiên bản quy tắc {active.version}. "
+            "Kiểm tra nguồn trước khi thử lại.",
+        )
     db.execute(
         update(t.queue)
         .where(t.queue.c.id.in_(pending), t.queue.c.status == "RESOLVED")
@@ -429,6 +517,6 @@ def decide(
         ctx,
         cmd,
         action,
-        {"summary": summary, "note": clean(cmd.note), "version": version},
+        {**details, "summary": summary, "note": clean(cmd.note), "version": version},
         result.id,
     )

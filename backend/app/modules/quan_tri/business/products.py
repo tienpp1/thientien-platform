@@ -48,6 +48,7 @@ class Filters(BaseModel):
     min_cost: int | None = Field(default=None, ge=0, lt=10**18)
     max_cost: int | None = Field(default=None, ge=0, lt=10**18)
     stocked: bool | None = None
+    negative: bool = False
     photo: bool | None = None
     warning: str = ""
     inactive: bool | None = None
@@ -143,16 +144,20 @@ COST_CODES = {"COST_MISSING", "DUPLICATE_CODE_PRICE"}
 
 # Bổ sung mã ngừng kinh doanh chỉ tồn tại ở nguồn tồn. Không cộng giá vốn
 # nhân số lượng để thay cho giá trị cuối kỳ. Khoản âm cũng lấy nguyên từ nguồn.
+# Bản mới chưa có trong thống kê PostgreSQL thường bị ước lượng chỉ một dòng.
+# Dùng tham số qua InitPlan để ước lượng theo kích thước trung bình mỗi bản,
+# tránh lặp phép ghép danh mục 25.000 lần trước khi autovacuum cập nhật thống kê.
 SOURCE = """
 WITH products AS (
  SELECT DISTINCT ON (kiot_code,upper(btrim(code))) kiot_code,upper(btrim(code)) sku,code,
  name,category_path,base_price,cost,images,created_at_src,is_active,on_hand
- FROM src_product WHERE run_id=:run ORDER BY kiot_code,upper(btrim(code)),source_ref
+ FROM src_product WHERE run_id=(SELECT :run) ORDER BY kiot_code,upper(btrim(code)),source_ref
 ), stock AS (
  SELECT kiot_code,upper(btrim(product_code)) sku,min(product_code) code,
  min(product_name) name,
  min(category_path) category_path,sum(close_qty) qty,sum(close_value) val,
- sum(in_qty) incoming,sum(out_qty) outgoing FROM src_stock_line WHERE run_id=:run GROUP BY 1,2
+ sum(in_qty) incoming,sum(out_qty) outgoing
+ FROM src_stock_line WHERE run_id=(SELECT :run) GROUP BY 1,2
 ), items AS (
  SELECT kiot_code,sku,coalesce(p.code,s.code) code,coalesce(p.name,s.name) AS name,
  coalesce(p.category_path,s.category_path) category,p.base_price price,p.cost,
@@ -164,12 +169,12 @@ WITH products AS (
  SELECT DISTINCT ON (kiot_code,upper(btrim(product_code))) kiot_code,
  upper(btrim(product_code)) sku,cu_moi,buyer_name,
  import_date,import_year_label,product_group,rule_ids,warnings FROM v1_stock
- WHERE run_id=:run ORDER BY kiot_code,upper(btrim(product_code)),source_ref
+ WHERE run_id=(SELECT :run) ORDER BY kiot_code,upper(btrim(product_code)),source_ref
 ), alerts AS (
  SELECT kiot_code,upper(btrim(product_code)) sku,array_agg(distinct warning) extra FROM (
- SELECT kiot_code,product_code,unnest(warnings) warning FROM v1_purchase WHERE run_id=:run
+ SELECT kiot_code,product_code,unnest(warnings) warning FROM v1_purchase WHERE run_id=(SELECT :run)
  AND :purchase_visible
- UNION ALL SELECT kiot_code,product_code,unnest(warnings) FROM v1_sale WHERE run_id=:run
+ UNION ALL SELECT kiot_code,product_code,unnest(warnings) FROM v1_sale WHERE run_id=(SELECT :run)
  AND :sale_visible
  ) events GROUP BY 1,2
 ), joined AS MATERIALIZED (
@@ -186,7 +191,7 @@ WITH products AS (
  || CASE WHEN coalesce(i.cost,0)=0 THEN ARRAY['COST_MISSING'] ELSE '{}' END AS flags
  FROM items i
  LEFT JOIN product_classification c ON c.kiot_code=i.kiot_code
- AND c.product_code=i.sku AND c.rule_version=:version
+ AND c.product_code=i.sku AND c.rule_version=(SELECT :version)
  LEFT JOIN facts v ON v.kiot_code=i.kiot_code AND v.sku=i.sku
  LEFT JOIN alerts a ON a.kiot_code=i.kiot_code AND a.sku=i.sku
 )
@@ -303,6 +308,8 @@ def dataset(db: Session, ctx: AuthContext, f: Filters) -> tuple[int, date, Selec
     ]:
         if choice is not None:
             q = q.where(test if choice else ~test)
+    if f.negative:
+        q = q.where(c.quantity < 0)
     if f.warning:
         q = q.where(func.array_position(flags, f.warning).is_not(None))
     if f.quality:
@@ -335,7 +342,7 @@ def visible(ctx: AuthContext, row: Any) -> ProductView:
     if ctx.allows("quan_tri", "see_cost"):
         item.cost = None if row.cost is None else str(row.cost)
         item.value = str(row.value)
-        if ctx.allows("quan_tri", "see_margin") and row.cost is not None and row.price:
+        if ctx.allows("quan_tri", "see_margin") and row.cost and row.price:
             ratio = safe_ratio(row.price - row.cost, row.price)
             if ratio is not None:
                 item.margin = str((ratio * 100).quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
@@ -579,7 +586,7 @@ def export_catalog(f: Search, db: DB, ctx: Current, request: Request) -> Respons
         headers.append("Biên dự kiến (%)")
     ws.sheet_format.defaultColWidth = 26
     ws.column_dimensions["E"].width = 55
-    ws.append([*headers, "Tồn", "Nhập", "Xuất", "Có ảnh", "Cảnh báo"])
+    ws.append([*headers, "Tồn", "Nhập", "Xuất", "Có ảnh", "Cảnh báo", "Bản phát hành"])
     for r in db.execute(
         q.order_by(q.selected_columns.kiot_code, q.selected_columns.code).execution_options(
             yield_per=500
@@ -612,6 +619,7 @@ def export_catalog(f: Search, db: DB, ctx: Current, request: Request) -> Respons
                 int(p.outgoing),
                 "Có" if p.image else "Không",
                 ", ".join(WARNING_NAMES.get(k, k) for k in p.warnings),
+                run,
             ]
         )
         cells = []

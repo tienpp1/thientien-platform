@@ -38,13 +38,41 @@ export function measures(
   const complete =
     components.length === (role === "BUYER" ? 1 : 2) && components.every(read);
   const target = complete ? sum(components) : null;
-  const assigned = people.some(read) ? sum(people) : null;
-  const missing = people.filter((r) => !read(r));
+  const assigned =
+    !people.some((r) => read(r) === null) && people.some(read)
+      ? sum(people)
+      : null;
+  const eligible = people.filter((r) => !r.restriction);
+  const missing = eligible.filter((r) => !read(r));
   return {
     people,
+    eligible,
     missing,
     target,
     assigned,
     delta: target == null || assigned == null ? null : assigned - target,
   };
+}
+
+export function copyPreview(rows: Row[], input: Record<string, string>) {
+  const source = rows.filter((r) => r.previous != null);
+  const skipped = source.filter((r) => r.restriction);
+  const edits = source.filter(
+    (r) => !r.restriction && parseMoney(input[cellKey(r)] ?? "") !== r.previous,
+  );
+  const overwritten = edits.filter((r) => !!input[cellKey(r)]);
+  return { edits, skipped, overwritten };
+}
+
+export function isoDay(raw: string) {
+  if (!raw) return "";
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) return null;
+  const [d, m, y] = raw.split("/");
+  const iso = [y, m, d].join("-");
+  const day = new Date(iso + "T00:00:00Z");
+  return y !== "0000" &&
+    !Number.isNaN(day.getTime()) &&
+    day.toISOString().startsWith(iso)
+    ? iso
+    : null;
 }

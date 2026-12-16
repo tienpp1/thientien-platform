@@ -276,3 +276,5 @@ frontend/src/lib/plan.test.ts
 frontend/src/lib/plan.ts
 frontend/src/lib/schema.ts
 ```
+
+Bản ghi trên phản ánh M5 ban đầu. Những thay đổi sau vòng đánh giá độc lập được ghi trong [nghiệm thu M5.1](m5-1-nghiem-thu.md).

@@ -215,6 +215,7 @@
 .business .numeric {
   text-align: right;
 }
+.business th.clipped,
 .business td.clipped {
   color: transparent;
 }
@@ -335,9 +336,9 @@
     padding: 8px;
   }
   .business :is(th, td):first-child {
-    min-width: 98px;
-    max-width: 115px;
-    width: 108px;
+    min-width: 119px;
+    max-width: 119px;
+    width: 119px;
   }
   .business .dialog-body {
     padding: 12px;
@@ -480,4 +481,56 @@
   .business .plan-people label:has(input[value]:not([value=""])) {
     grid-template-columns: 1fr;
   }
+}
+.business .impact {
+  background: #f1f7f5;
+  padding: 12px;
+  border-radius: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.business .sku {
+  font:
+    600 12.5px/1.5 ui-monospace,
+    monospace;
+  letter-spacing: -0.02em;
+  user-select: all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.business .search-toggle {
+  display: none;
+}
+.business .search-fields {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.search-fields > label {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 760px) {
+  .business .search-toggle {
+    display: block;
+    min-height: 42px;
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .business #advanced:not([data-open="true"]) {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  .business .search-fields {
+    float: left;
+    width: calc(25% - 10px);
+    margin-right: 12px;
+  }
+}
+.business .dialog-body p.notice {
+  display: block;
+}
+.business .dialog-body p.notice > strong {
+  white-space: nowrap;
 }

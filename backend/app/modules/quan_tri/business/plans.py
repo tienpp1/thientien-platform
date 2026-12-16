@@ -13,10 +13,11 @@ from sqlalchemy.orm import Session
 from app.core.errors import ApiError
 from app.platform.audit.log import audit
 from app.platform.auth.dependencies import DB, Current, require
-from app.platform.models import Branch, BuyerAlias, Kiot, SellerAlias, User
+from app.platform.models import Branch, User
 
 from ..pipeline import tables as t
 from .changes import Command, Receipt, begin, invalid, record, stale, xlsx
+from .roster import Person, directory, restrictions
 from .workbook import read_rows, template
 
 router = APIRouter(prefix="/api/plans", tags=["plans"])
@@ -45,6 +46,7 @@ class Target(BaseModel):
 
 
 class Budget(Target):
+    restriction: str | None = None
     previous: str | None
 
 
@@ -127,34 +129,22 @@ def grid(db: Session, branches: dict[str, str], month: date, editable: bool) -> 
         .order_by(t.run.c.data_date.desc())
         .limit(1)
     ).first()
-    for level, segment, table, person, aliases in (
-        (
-            "SELLER",
-            "SALE",
-            t.v_sale,
-            t.v_sale.c.seller_name,
-            select(Kiot.branch_code, SellerAlias.display_name)
-            .join(SellerAlias, Kiot.code == SellerAlias.kiot_code)
-            .where(Kiot.branch_code.in_(branches)),
-        ),
-        (
-            "BUYER",
-            "BUY",
-            t.v_purchase,
-            t.v_purchase.c.buyer_name,
-            select(BuyerAlias.branch_code, BuyerAlias.buyer_name).where(
-                BuyerAlias.branch_code.in_(branches)
-            ),
-        ),
+    people: set[Person] = {(k[0], k[1], k[3]) for k in keys if k[1] != "BRANCH"}
+    for level, table, person in (
+        ("SELLER", t.v_sale, t.v_sale.c.seller_name),
+        ("BUYER", t.v_purchase, t.v_purchase.c.buyer_name),
     ):
-        people = select(table.c.branch_code, person).where(
+        candidates = select(table.c.branch_code, person).where(
             table.c.run_id == (released.id if released else -1),
             table.c.branch_code.in_(branches),
             ~table.c.is_internal,
         )
         if level == "BUYER":
-            people = people.where(table.c.cu_moi == "OLD")
-        keys.update((b, level, segment, n) for b, n in db.execute(people.union(aliases)) if n)
+            candidates = candidates.where(table.c.cu_moi == "OLD")
+        people.update((b, level, n) for b, n in db.execute(candidates.distinct()) if n)
+    links = directory(db, branches)
+    locked = restrictions(people, links)
+    keys.update((b, role, "BUY" if role == "BUYER" else "SALE", n) for b, role, n in people)
     rows = [
         Budget.model_validate(
             dict(
@@ -162,6 +152,7 @@ def grid(db: Session, branches: dict[str, str], month: date, editable: bool) -> 
                 level=k[1],
                 segment=k[2],
                 name=k[3],
+                restriction=locked.get((k[0], k[1], k[3])),
                 amount=data.get((month, k)),
                 previous=data.get((previous, k)),
             )
@@ -173,7 +164,14 @@ def grid(db: Session, branches: dict[str, str], month: date, editable: bool) -> 
         select(func.max(h.change_id)).where(h.month == month, h.branch_code.in_(branches))
     )
     revision = sha256(
-        repr((last, month, [(r.key, r.amount, r.previous) for r in rows])).encode()
+        repr(
+            (
+                last,
+                month,
+                sorted(links),
+                [(r.key, r.amount, r.previous, r.restriction) for r in rows],
+            )
+        ).encode()
     ).hexdigest()
     return Grid(
         month=month,
@@ -225,6 +223,14 @@ def history(month: date, db: DB, ctx: Current, request: Request, offset: int = 0
     ]
 
 
+@router.post("/receipt")
+def plan_receipt(payload: SavePlan, db: DB, ctx: Current, request: Request) -> Receipt | None:
+    branches = permission(db, ctx, request, True)
+    if any(r.branch not in branches for r in payload.changes):
+        raise ApiError(403, "PLAN_SCOPE", "Ngoài phạm vi chi nhánh.")
+    return begin(db, ctx, payload)
+
+
 @router.post("")
 def save_plan(payload: SavePlan, db: DB, ctx: Current, request: Request) -> Receipt:
     branches = permission(db, ctx, request, True)
@@ -235,7 +241,7 @@ def save_plan(payload: SavePlan, db: DB, ctx: Current, request: Request) -> Rece
     current = grid(db, branches, payload.month, True)
     if payload.revision != current.revision:
         raise stale()
-    values = {r.key: r.amount for r in current.rows}
+    values = {r.key: r.amount for r in current.rows if not r.restriction}
     if len({r.key for r in payload.changes}) != len(payload.changes):
         raise invalid("Trùng chỉ tiêu.")
     rows = []
@@ -306,7 +312,10 @@ def plan_template(month: date, db: DB, ctx: Current, request: Request) -> Respon
     current = grid(db, branches, month, True)
     audit(db, request, ctx.user_id, "plan.export", object_type="plan")
     return xlsx(
-        template(month, current.revision, [(r.key, r.amount) for r in current.rows]), "ke-hoach"
+        template(
+            month, current.revision, [(r.key, r.amount) for r in current.rows if not r.restriction]
+        ),
+        "ke-hoach",
     )
 
 
@@ -316,9 +325,14 @@ def preview_plan(payload: Upload, db: DB, ctx: Current, request: Request) -> lis
     if current.revision != payload.revision:
         raise stale()
     entries = read_rows(payload.content, current.month, current.revision)
-    if set(entries) != {r.key for r in current.rows}:
+    if set(entries) != {r.key for r in current.rows if not r.restriction}:
         raise invalid("Mẫu thiếu dòng hoặc có chỉ tiêu không hợp lệ.")
     return [
-        Target.model_validate({**r.model_dump(exclude={"previous"}), "amount": entries[r.key]})
+        Target.model_validate(
+            {
+                **r.model_dump(exclude={"previous", "restriction"}),
+                "amount": r.amount if r.restriction else entries[r.key],
+            }
+        )
         for r in current.rows
     ]

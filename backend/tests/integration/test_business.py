@@ -37,6 +37,12 @@ def send(p: Platform, url: str, body: dict[str, Any], status: int = 200) -> Any:
     return r.json()
 
 
+def confirmed(p: Platform, body: dict[str, Any]) -> dict[str, Any]:
+    command = {**body, "note": "Đã đối chiếu bộ mẫu", "parent": "Bàn mẫu kiểm thử"}
+    preview = send(p, RULES + "/preview", command)
+    return {**command, "preview": preview["token"]}
+
+
 def budget(p: Platform) -> dict[str, Any]:
     grid = p.client.get(PLANS).json()
     return dict(
@@ -44,7 +50,7 @@ def budget(p: Platform) -> dict[str, Any]:
         revision=grid["revision"],
         request_id=str(uuid4()),
         changes=[
-            {k: v for k, v in r.items() if k != "previous"}
+            {k: v for k, v in r.items() if k not in {"previous", "restriction"}}
             for r in grid["rows"]
             if r["branch"] == "DN" and r["level"] == "BRANCH"
         ],
@@ -157,6 +163,16 @@ def test_catalog_sql_totals(platform_db: Platform) -> None:
     file = p.client.get(PRODUCTS + "/export?kiot=DN_CU&stocked=true&max_price=9000000")
     values = list(load_workbook(BytesIO(file.content), read_only=True).worksheets[0].values)
     assert len(values) - 1 == page["count"] > 0
+    assert all(r[-1] == run for r in values[1:])
+    negative = p.client.get(PRODUCTS + "?negative=true").json()
+    assert all(int(row["quantity"]) < 0 for row in negative["rows"])
+    assert negative["count"] == p.db.scalar(
+        text(
+            "select count(*) from (select kiot_code,product_code from src_stock_line "
+            "where run_id=:r group by 1,2 having sum(close_qty)<0) n"
+        ),
+        {"r": run},
+    )
     assert sum(int(str(r[14])) for r in values[1:]) == int(page["total"])
     assert p.client.get(PRODUCTS + "?run=0").status_code == 409
 
@@ -167,11 +183,15 @@ def test_plan_versions_and_import(platform_db: Platform) -> None:
     c = p.client
     assert p.login("admin.demo") == 200
     body = budget(p)
+    locked = next(r for r in c.get(PLANS).json()["rows"] if r["restriction"])
+    forbidden = {k: v for k, v in locked.items() if k not in ("restriction", "previous")}
+    send(p, PLANS, {**body, "changes": [{**forbidden, "amount": "1"}]}, 422)
     stale = budget(p)
     for i, row in enumerate(body["changes"]):
         row["amount"] = str(i * 10**12)
     assert c.post(PLANS, json=body).status_code == 403
     receipt = send(p, PLANS, body)
+    assert send(p, PLANS + "/receipt", body) == {**receipt, "repeated": True}
     assert send(p, PLANS, body) == {**receipt, "repeated": True}
     send(p, PLANS, stale, 409)
     send(p, PLANS, {**body, "changes": body["changes"][:1]}, 409)
@@ -207,6 +227,10 @@ def test_plan_versions_and_import(platform_db: Platform) -> None:
     samples: list[tuple[str | int | float, int]] = [
         ("999.999.999.999.999.999", 200),
         ("=2+3", 422),
+        (999999999999999, 200),
+        (1000000000000000, 422),
+        ("9007199254740993", 200),
+        ("12345678901234567", 200),
         (-1, 422),
         ("1.1", 422),
         (1.234, 422),
@@ -227,7 +251,7 @@ def test_plan_versions_and_import(platform_db: Platform) -> None:
             status,
         )
         if status == 200:
-            assert response[0]["amount"] == "999999999999999999"
+            assert response[0]["amount"] == str(raw).replace(".", "")
     clear = budget(p)
     clear["changes"][0]["amount"] = None
     send(p, PLANS, clear)
@@ -276,11 +300,38 @@ def test_learn_revise_disable_rollback(
     send(p, RULES, {**cmd, "group": "G5"}, 422)
     send(p, RULES, {**cmd, "group": "G4"}, 422)
     send(p, RULES, {**cmd, "scope": "keyword", "keyword": "không có"}, 422)
+    send(p, RULES, cmd, 422)
+    send(p, RULES + "/preview", {**cmd, "scope": "keyword", "keyword": "không có"}, 422)
+    raw = send(p, RULES + "/preview", cmd)
+    keyword = send(p, RULES + "/preview", {**cmd, "scope": "keyword", "keyword": "phụ kiện"})
+    assert keyword["matched"] >= raw["matched"]
+    assert keyword["scope"]["pattern"] == "phu kien"
+    assert raw["resolved"] == item["size"] and raw["matched"] >= raw["resolved"]
+    assert raw["accessories"] and raw["locations"] and raw["examples"]
+    send(p, RULES, {**cmd, "preview": raw["token"]}, 422)
+    reason = {**cmd, "note": "Thử nghiệm"}
+    send(p, RULES, {**reason, "preview": send(p, RULES + "/preview", reason)["token"]}, 422)
+    cmd = confirmed(p, cmd)
+    send(p, RULES, {**cmd, "group": "G2"}, 409)
+    assert send(p, RULES + "/receipt", cmd) is None
     from app.modules.quan_tri.pipeline.publish import Result
 
     with monkeypatch.context() as patch:
         patch.setattr(decisions, "rerun", lambda *_: Result(0, "BLOCKED", {"C022"}))
         send(p, RULES, cmd, 409)
+    assert state() == a
+
+    # Mô phỏng mất phạm vi ngay sau bước phát hành, trước biên nhận.
+    from app.modules.quan_tri.reports.jobs import rerun as original
+
+    def revoked(*args: Any) -> Result:
+        result = original(*args)
+        args[0].execute(text("update app_user set status='locked' where username='admin.demo'"))
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(decisions, "rerun", revoked)
+        send(p, RULES, cmd, 403)
     assert state() == a
 
     # Phát hành đã chạy, nhưng chưa ghi được biên nhận. Hoàn tác cả lô.
@@ -298,6 +349,7 @@ def test_learn_revise_disable_rollback(
         text("SELECT count(*) FROM product_classification WHERE rule_version > 1")
     )
     receipt = send(p, RULES, cmd)
+    assert send(p, RULES + "/receipt", cmd) == {**receipt, "repeated": True}
     assert send(p, RULES, cmd)["repeated"]
     send(p, RULES, {**cmd, "request_id": str(uuid4())}, 409)
     b = state()
@@ -318,14 +370,24 @@ def test_learn_revise_disable_rollback(
     p.db.commit()
     assert state()["total"] == b["total"]
     rule = b["rules"][0]["id"]
-    send(p, RULES, dict(run=state()["run"], rule=rule, group="G2", request_id=str(uuid4())))
+    send(
+        p,
+        RULES,
+        confirmed(p, dict(run=state()["run"], rule=rule, group="G2", request_id=str(uuid4()))),
+    )
     revised = state()
     assert revised["rules"][0]["group_code"] == "G2" and not revised["rules"][1]["active"]
     send(
         p,
         RULES,
-        dict(
-            run=revised["run"], rule=revised["rules"][0]["id"], group=None, request_id=str(uuid4())
+        confirmed(
+            p,
+            dict(
+                run=revised["run"],
+                rule=revised["rules"][0]["id"],
+                group=None,
+                request_id=str(uuid4()),
+            ),
         ),
     )
     assert state()["total"] == a["total"]
@@ -378,7 +440,9 @@ def test_semantic_conflict_recovery(platform_db: Platform) -> None:
     assert queue["matches"] and queue["pending"][0]["reason"] == "C073"
     before = p.client.get(REPORT).json()
     assert {"W001", "C073"} <= {i["code"] for i in before["issues"]}
-    result = send(p, RULES, dict(run=run, request_id=str(uuid4()), rule=rule, group="G1"))
+    result = send(
+        p, RULES, confirmed(p, dict(run=run, request_id=str(uuid4()), rule=rule, group="G1"))
+    )
     after = p.client.get(REPORT).json()
     assert after["run_id"] == result["run"]
     assert "W001" in {i["code"] for i in after["issues"]}

@@ -26,6 +26,17 @@ def family_key(name: str) -> str:
     return words(value)
 
 
+def matches(rule: GroupRule, kiot: str, code: str, family: str, title: str) -> bool:
+    if rule.kiot_code and rule.kiot_code != kiot:
+        return False
+    if rule.scope == "code":
+        return clean(rule.pattern).upper() == clean(code).upper()
+    pattern = words(rule.pattern)
+    return bool(pattern) and (
+        pattern == family if rule.scope == "family" else f" {pattern} " in f" {title} "
+    )
+
+
 class GroupClassifier:
     def __init__(self, config: RuleConfig, learned: tuple[GroupRule, ...]) -> None:
         # Thứ tự cố định kể cả sau khi lưu JSONB.
@@ -43,16 +54,7 @@ class GroupClassifier:
 
     def _learned(self, kiot: str, code: str, family: str, title: str) -> GroupRule | None:
         for rule in self.learned:
-            if rule.kiot_code and rule.kiot_code != kiot:
-                continue
-            if rule.scope == "code" and clean(rule.pattern).upper() == clean(code).upper():
-                return rule
-            pattern = words(rule.pattern)
-            if not pattern:
-                continue
-            if rule.scope == "family" and pattern == family:
-                return rule
-            if rule.scope == "keyword" and f" {pattern} " in f" {title} ":
+            if matches(rule, kiot, code, family, title):
                 return rule
         return None
 

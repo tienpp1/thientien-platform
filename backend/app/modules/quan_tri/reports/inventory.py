@@ -37,6 +37,7 @@ def inventory(
     limits = next(iter(period.parts.values())).options.color_thresholds
     days = [period.day.replace(day=n) for n in range(period.day.day, 0, -1)]
     columns = [Column(title=d.strftime("%d/%m"), unit="day") for d in days]
+    published = set(next(iter(period.parts.values())).history) | {period.day}
     result = []
     for axis, title in [
         ("year", "IV. Tồn kho theo năm nhập"),
@@ -55,12 +56,15 @@ def inventory(
             for d, items in history.items()
             if axis != "group" or d not in unavailable
         }
-        gaps = [d.strftime("%d/%m") for d in days if d not in history]
+        gaps = [d.strftime("%d/%m") for d in days if d in published and d not in history]
+        absent = [d.strftime("%d/%m") for d in days if d not in published and d not in history]
         notes = []
         if axis == "group":
             missing = [d.strftime("%d/%m") for d in days if d in history and d in unavailable]
             if missing:
                 notes.append("Chưa phát hành bảng nhóm ngày " + ", ".join(missing) + ".")
+        if absent:
+            notes.append("Chưa có bản phát hành trong kỳ cho ngày " + ", ".join(absent) + ".")
         if gaps:
             notes.append("Thiếu bản chụp tồn ngày " + ", ".join(gaps) + ". Cột ngày đó để trống.")
         if axis == "year":

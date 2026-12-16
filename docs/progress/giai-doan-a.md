@@ -274,6 +274,17 @@ Bằng chứng cục bộ trong `data/m4/resume/`, ảnh trong `data/m4/screens/
 - Cục bộ đạt 493 pytest, 31 Vitest, 10 Playwright chuẩn, 2 phân nhóm và 12 ca M5 theo từng nhóm. Đã xem 42 ảnh M5. P90 mở Hàng hóa 914 ms, lọc chi nhánh 517 ms, tìm kiếm 550 ms và lọc còn tồn 583 ms. P90 mở Dashboard 1.103 ms, đổi ngày 1.224 ms.
 - Phạm vi AGENTS.md gồm §0, §3–10, §13–15, §18–19 và §22–25. Giữ các mặc định chờ xác nhận. M6–M8 chưa triển khai.
 
+## M5.1 · Kiểm toán và hoàn thiện M5 trước nghiệm thu
+
+Ngày 16/12/2026, tiếp tục nhánh `feat/m5-business-modules` trên [PR #9](https://github.com/tienpp1/thientien-platform/pull/9). Mốc đầu M5 là `1d98f5c`. Chưa merge, chưa triển khai M6.
+
+- Tách người có căn cứ nhận chỉ tiêu mới khỏi nhãn đã có tiền. Giữ tám chênh lệch gốc. Bổ sung kiểm soát tiền trên Excel, xem trước sao chép và phân biệt trống với 0.
+- Dùng Rule Engine tính ảnh hưởng trước khi xác nhận, đối chiếu lại khi ghi, giữ lịch sử, biên nhận và quyền theo phiên. Giải thích BLOCK, giá vốn, nguồn tồn và ngày chưa phát hành.
+- Thay điều hướng chính ở màn hình hẹp, thu gọn bộ lọc và nhập kỳ theo định dạng Việt Nam. Tách bằng chứng mới tại `data/m5-1/`. Xem [kết quả, giới hạn và ma trận M5.1](../m5-1-nghiem-thu.md).
+
+- Đã kiểm tra lại 355 báo cáo, 57.283 dòng và 544.672 ô. Bản sao thử riêng có hai phiên bản kế hoạch 10 và 11 tỷ. W001 từ 27 về 0, bản lệch một đồng bị chặn. Demo chuẩn còn 27 mã chờ.
+- Kết quả cục bộ gồm 495 pytest, 41 Vitest, 13 ca Playwright chuẩn và 2 ca phân nhóm. Kiểm tra bổ sung đăng xuất ba tab, thu hồi quyền, nhiều phiên ghi, tương tác 14 cỡ và đối chiếu tệp. P90 mở Dashboard 705 ms, đổi ngày 627 ms, tìm kiếm 550 ms và lọc chi nhánh 450 ms. Xem ma trận để phân biệt các lượt chạy tiếp nối, giới hạn và kiểm tra chưa thực hiện.
+
 ### Quy trình sau khi khôi phục phiên
 
 - Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M5 đã merge và có yêu cầu tiếp tục mới làm M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.

@@ -8,7 +8,8 @@ test.use({ actionTimeout: 20000 });
 // Đối soát đủ 25.000 mã có thể mất 24,48 giây khi máy cùng chạy pytest.
 // Đặt giới hạn riêng cho hai POST phát hành, vẫn kiểm tra trạng thái và bản mới.
 const publication = { timeout: 30000 };
-const root = "../data/m5/";
+const root =
+  process.env.M51_RECHECK === "1" ? "../data/m5-1/recheck/" : "../data/m5-1/";
 const sizes = [
   [320, 568],
   [360, 800],
@@ -90,6 +91,12 @@ async function start(page: Page, account = "admin.demo") {
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const open = async (page: Page, name: string) => {
+  const toggle = button(page, "Mở điều hướng");
+  if (
+    (await toggle.isVisible()) &&
+    (await toggle.getAttribute("aria-expanded")) === "false"
+  )
+    await toggle.click();
   await page.getByRole("link", { name, exact: true }).click();
 };
 const capture = async (page: Page, name: string) => {
@@ -157,6 +164,58 @@ if (process.env.M5_DISPOSABLE === "1") {
     expect(failures.get(page)).toEqual([]);
   });
   if (process.env.M5_BLOCK === "1") {
+    test("14 khung nhìn · đối chiếu, lịch sử và chỉnh quy tắc", async ({
+      page,
+    }) => {
+      await start(page);
+      async function inspect(area: string) {
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() => resolve()),
+              ),
+          );
+          await layout(page);
+          const dialog = page.getByRole("dialog");
+          if (await dialog.count()) {
+            const box = await dialog.boundingBox();
+            expect(box!.y).toBeGreaterThanOrEqual(0);
+            expect(box!.y + box!.height).toBeLessThanOrEqual(height + 1);
+          }
+          console.log(area, width, height, "PASS");
+        }
+      }
+      await open(page, "Kế hoạch tháng");
+      await button(page, "Thu mua cũ").click();
+      await expect(page.locator(".plan-people")).toContainText("Kho kiểm");
+      await inspect("phân bổ");
+      await button(page, "Lịch sử").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await inspect("lịch sử");
+      await page.keyboard.press("Escape");
+      await open(page, "Chất lượng dữ liệu");
+      await page.locator(".criteria button").first().waitFor();
+      await inspect("chất lượng");
+      await open(page, "Cài đặt nghiệp vụ");
+      await page.getByText("Đối tác nội bộ", { exact: true }).waitFor();
+      await inspect("cài đặt");
+      await button(page, "Lịch sử thay đổi").click();
+      await page.locator(".line").first().waitFor();
+      await screen(page, "decision-history", "Các lần phê duyệt và phạm vi");
+      await open(page, "Phân loại");
+      await button(page, "Quy tắc và lịch sử").click();
+      const action = button(page, "Sửa hoặc vô hiệu hóa").first();
+      await action.waitFor();
+      await inspect("quy tắc");
+      await action.click();
+      await expect(page.getByLabel("Nhóm sản phẩm")).toBeVisible();
+      await inspect("chỉnh quy tắc");
+      await page.setViewportSize({ width: 375, height: 812 });
+      await screen(page, "edit-rule", "Sửa hay vô hiệu hóa cần xác nhận riêng");
+      await page.keyboard.press("Escape");
+    });
     test("Tên dài và thu hồi quyền khi trở lại tab", async ({ page }) => {
       await start(page);
       const marker = "Bộ sản phẩm dùng để thử tên dài ".repeat(4);
@@ -285,7 +344,7 @@ if (process.env.M5_DISPOSABLE === "1") {
       const saved = page.waitForResponse((r) =>
         r.url().includes("/api/plans?month=2027-09-01"),
       );
-      await month.fill("2027-09");
+      await month.fill("09/2027");
       await saved;
       const amount = page.getByLabel("Bán hàng cũ", { exact: true });
       await expect(amount).toHaveValue("");
@@ -293,7 +352,9 @@ if (process.env.M5_DISPOSABLE === "1") {
       await amount.press("Tab");
       const attempts: string[] = [];
       const receipts: Schema["Receipt"][] = [];
-      await page.route("**/api/plans", async (route) => {
+      let consultations = 0;
+      await page.route(/\/api\/plans(\/receipt)?$/, async (route) => {
+        if (route.request().url().endsWith("/receipt")) consultations++;
         if (route.request().method() !== "POST") return route.continue();
         attempts.push(route.request().postDataJSON().request_id);
         const response = await route.fetch();
@@ -312,6 +373,7 @@ if (process.env.M5_DISPOSABLE === "1") {
         }
       }
       await expect(page.getByText(/Đã lưu kế hoạch #/)).toBeVisible();
+      expect(consultations).toBe(1);
       expect(attempts).toEqual([attempts[0], attempts[0]]);
       expect(receipts).toEqual([
         { change: receipts[0].change, run: null, repeated: false },
@@ -333,12 +395,21 @@ if (process.env.M5_DISPOSABLE === "1") {
       const edit = button(page, "Sửa hoặc vô hiệu hóa");
       await edit.first().click();
       await page.getByLabel("Nhóm sản phẩm").selectOption("G2");
+      await page.getByLabel("Sản phẩm mẹ").fill("Bàn mẫu thử nghiệm");
+      await page
+        .getByLabel("Căn cứ xác nhận")
+        .fill("Bộ mẫu giả lập đã đối chiếu riêng cho thử nghiệm");
       await button(page, "Tiếp tục").click();
       let release!: () => void;
       const pending = new Promise<void>((resolve) => {
         release = resolve;
       });
       const keys: string[] = [];
+      let checks = 0;
+      await page.route("**/api/classification/receipt", async (route) => {
+        checks++;
+        await route.continue();
+      });
       await page.route("**/api/classification", async (route) => {
         if (route.request().method() !== "POST") return route.continue();
         keys.push(route.request().postDataJSON().request_id);
@@ -346,6 +417,11 @@ if (process.env.M5_DISPOSABLE === "1") {
           await pending;
           return route.abort("connectionreset");
         }
+        if (keys.length === 2)
+          return route.fulfill({
+            status: 502,
+            json: { message_vi: "Cổng tạm ngắt" },
+          });
         return route.continue();
       });
       const dialog = page.getByRole("dialog");
@@ -362,11 +438,20 @@ if (process.env.M5_DISPOSABLE === "1") {
         "Không thể kết nối",
       );
       await button(page, "Thử lại").click();
+      await expect(dialog.getByRole("alert")).toContainText("Chưa rõ kết quả");
+      await expect.poll(() => keys.length).toBe(2);
+      expect(checks).toBe(1);
+      await button(page, "Thử lại").click();
       await expect(dialog.getByRole("alert")).toContainText("Bản mới bị chặn");
       await expect(page.locator("main")).not.toContainText("Đã lưu quyết định");
-      expect(keys).toHaveLength(2);
+      expect(keys).toHaveLength(3);
       expect(keys[1]).toEqual(keys[0]);
-      expect(failures.get(page)).toEqual(["/api/classification 409"]);
+      expect(keys[2]).toEqual(keys[0]);
+      expect(checks).toBe(2);
+      expect(failures.get(page)).toEqual([
+        "/api/classification 502",
+        "/api/classification 409",
+      ]);
       failures.set(page, []);
       await screen(
         page,
@@ -396,7 +481,7 @@ if (process.env.M5_DISPOSABLE === "1") {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         await layout(page);
-        if ([320, 390, 820, 1366, 1920].includes(width))
+        if ([320, 360, 375, 390, 820, 844, 1366, 1536, 1920].includes(width))
           await screen(page, "plans-" + width, "Kế hoạch và chi nhánh");
         await input.fill("13.023.457");
         await input.press("Tab");
@@ -422,7 +507,7 @@ if (process.env.M5_DISPOSABLE === "1") {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         await layout(page);
-        if ([390, 820, 1440].includes(width))
+        if ([360, 375, 390, 820, 844, 1440, 1536].includes(width))
           await screen(
             page,
             "products-" + width,
@@ -461,6 +546,9 @@ if (process.env.M5_DISPOSABLE === "1") {
       await open(page, "Chất lượng dữ liệu");
       await page.locator(".criteria button").first().waitFor();
       await screen(page, "quality", "Số mã theo cảnh báo");
+      const qualityFile = page.waitForEvent("download");
+      await button(page, "Xuất Excel").click();
+      await (await qualityFile).saveAs(root + "exports/quality.xlsx");
       await open(page, "Cài đặt nghiệp vụ");
       await page.getByText("Đối tác nội bộ", { exact: true }).waitFor();
       await screen(page, "settings", "Tiền tố và đối tác nội bộ");
@@ -494,8 +582,18 @@ if (process.env.M5_DISPOSABLE === "1") {
       await (await download).saveAs(file);
       await page.getByLabel("Tệp kế hoạch").setInputFiles(file);
       await expect(page.locator("main")).toContainText("Đã đọc mẫu");
-      await page.getByLabel("Tháng kế hoạch").fill("2027-01");
+      await page.getByLabel("Tháng kế hoạch").fill("01/2027");
       await button(page, "Sao chép tháng trước").click();
+      await expect(page.locator("dialog")).toContainText(
+        "Từ 12/2026 sang 01/2027",
+      );
+      await screen(
+        page,
+        "copy-normal",
+        "Sao chép từ 12/2026, chưa sửa giá trị",
+        "admin",
+        "2027-01",
+      );
       await page.locator("dialog .button").click();
       const sale = page.getByLabel("Bán hàng cũ", { exact: true });
       await expect(sale).toHaveValue("7.673.073.345");
@@ -599,6 +697,112 @@ if (process.env.M5_DISPOSABLE === "1") {
       );
       await screen(page, "sales", "Ẩn dữ liệu giá vốn", "sales");
     });
+    test.describe("Tiếng Việt và phạm vi công việc", () => {
+      test.use({ locale: "vi-VN" });
+      test("Xem kế hoạch chi nhánh và hàng hóa theo quyền quản lý", async ({
+        page,
+      }) => {
+        await start(page, "qlcn.danang.demo");
+        await open(page, "Kế hoạch tháng");
+        await expect(page.getByLabel("Tháng kế hoạch")).toHaveValue("12/2026");
+        await expect(page.locator("main")).toContainText("Đà Nẵng");
+        await expect(page.locator("main")).not.toContainText("Hà Nội");
+        await expect(page.locator("main .money")).toHaveCount(0);
+        await expect(
+          page.locator("main .fields:not(.plan-branches)"),
+        ).toContainText("7.673.073.345");
+        await expect(button(page, "Lưu kế hoạch")).toHaveCount(0);
+        await screen(
+          page,
+          "plans-dn",
+          "Kế hoạch chi nhánh chỉ xem",
+          "branch_manager",
+        );
+        await open(page, "Hàng hóa");
+        await page.locator("tbody tr").first().waitFor();
+        await expect(
+          page.locator("tbody tr").filter({ hasNotText: "Đà Nẵng" }),
+        ).toHaveCount(0);
+      });
+      test("Thu mua chỉ xem mã của mình, nhân viên khác không thấy hàng hóa", async ({
+        page,
+        context,
+      }) => {
+        await start(page, "thumua.hoang.demo");
+        await open(page, "Hàng hóa");
+        await page.locator("tbody tr").first().waitFor();
+        await expect(
+          page.locator("tbody tr").filter({ hasNotText: "Hoàng" }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("link", { name: "Kế hoạch tháng" }),
+        ).toHaveCount(0);
+        await screen(
+          page,
+          "buyer-only",
+          "Đúng người thu mua được gán",
+          "buyer",
+        );
+        const url = page.url();
+        await context.clearCookies();
+        await start(page, "nhanvien.demo");
+        await expect(page.getByRole("link", { name: "Hàng hóa" })).toHaveCount(
+          0,
+        );
+        await page.goto(url);
+        await expect(page.locator(".permission-message")).toBeVisible();
+        await expect(page.locator("table,dialog")).toHaveCount(0);
+        await screen(
+          page,
+          "staff-denied",
+          "Không truy cập bằng liên kết cũ",
+          "staff",
+        );
+      });
+      test("Hủy sao chép khi có dữ liệu và đăng xuất từ tab khác", async ({
+        page,
+        context,
+      }) => {
+        await start(page);
+        await open(page, "Kế hoạch tháng");
+        const sale = page.getByLabel("Bán hàng cũ", { exact: true });
+        await expect(sale).toHaveValue("7.673.073.345");
+        const copy = button(page, "Sao chép tháng trước");
+        // Bộ 71 ngày có dữ liệu tháng 11. CI hai ngày chỉ có nguồn tháng 12.
+        const full = await copy.isEnabled();
+        if (!full) {
+          await page.getByLabel("Tháng kế hoạch").fill("01/2027");
+          await expect(sale).toHaveValue("");
+          await sale.fill("0");
+        }
+        await copy.click();
+        await expect(page.getByRole("dialog")).toContainText(
+          full ? "Từ 11/2026 sang 12/2026" : "Từ 12/2026 sang 01/2027",
+        );
+        await expect(page.getByRole("dialog")).toContainText(
+          "giá trị đã nhập ở tháng đích",
+        );
+        await screen(
+          page,
+          "copy-existing",
+          "Cảnh báo thay khoản tháng đích, hủy trước khi lưu",
+        );
+        await page.keyboard.press("Escape");
+        await expect(copy).toBeFocused();
+        await expect(sale).toHaveValue(full ? "7.673.073.345" : "0");
+        const second = await context.newPage();
+        await second.goto("/tong-quan");
+        await sale.fill("12345678");
+        page.on("dialog", (d) => d.accept());
+        await button(second, "Đăng xuất").click();
+        await page.waitForURL("**/dang-nhap");
+        await expect(sale).toHaveCount(0);
+        await page.goBack();
+        await expect(page.getByLabel("Tên đăng nhập")).toBeVisible();
+        await expect(page.locator("main .money")).toHaveCount(0);
+        expect(failures.get(page)).toEqual([]);
+      });
+    });
     test("Kế hoạch mới, điều chỉnh, lịch sử và phát hành", async ({ page }) => {
       test.setTimeout(240000);
       await start(page);
@@ -618,7 +822,7 @@ if (process.env.M5_DISPOSABLE === "1") {
       expect(blank.progress[0].completed.plan).toBeNull();
       for (const amount of ["10000000000", "11000000000"]) {
         await open(page, "Kế hoạch tháng");
-        await page.getByLabel("Tháng kế hoạch").fill("2026-10");
+        await page.getByLabel("Tháng kế hoạch").fill("10/2026");
         const sale = page.getByLabel("Bán hàng cũ", { exact: true });
         if (amount === "10000000000") {
           await expect(sale).toHaveValue("");
@@ -728,8 +932,10 @@ if (process.env.M5_DISPOSABLE === "1") {
             total - 1 + " mã phù hợp",
           );
         } else {
-          await page.getByLabel("Mã, tên hoặc họ sản phẩm").fill("");
-          await button(page, "Tìm kiếm").click();
+          await expect(page.locator("main")).toContainText(
+            "Toàn công ty vẫn còn 1 mã",
+          );
+          await button(page, "Xóa bộ lọc · Xem 1 mã chờ").click();
           await expect(page.locator("main h2").first()).toHaveText(
             "1 mã phù hợp",
           );
@@ -737,7 +943,24 @@ if (process.env.M5_DISPOSABLE === "1") {
         await button(page, "Xem và phân loại").first().click();
         await page.getByLabel("Nhóm sản phẩm").selectOption("G1");
         if (i) await page.getByLabel("Phạm vi áp dụng").selectOption("family");
+        await page.getByLabel("Sản phẩm mẹ").fill("Bàn mẫu thử nghiệm");
+        await page
+          .getByLabel("Căn cứ xác nhận")
+          .fill("Bộ mẫu giả lập đã đối chiếu riêng cho thử nghiệm");
         await button(page, "Tiếp tục").click();
+        const impact = page.locator("dialog .impact");
+        await expect(impact).toContainText(
+          "Giải quyết " + [1, 25, 1][i] + " mã chờ",
+        );
+        if (i === 1) {
+          // 25 chờ, một quyết định theo mã và một mã Hà Nội đã thuộc G1 theo nhóm nguồn.
+          await expect(impact).toContainText("27 mã khớp");
+          await expect(impact).toContainText("25 đổi nhóm");
+          await expect(impact).toContainText("0 mã đã có nhóm sẽ đổi");
+          await expect(impact).toContainText("1 giữ theo ưu tiên");
+          await impact.locator("summary").click();
+        }
+        await screen(page, "impact-" + i, "Kiểm tra tác động trước khi duyệt");
         await elapsed("approve", async () => {
           const response = page.waitForResponse(
             (r) =>
@@ -768,4 +991,92 @@ if (process.env.M5_DISPOSABLE === "1") {
       ).toBe("33114461760");
     });
   }
+}
+
+if (process.env.M5_DISPOSABLE === "1" && !process.env.M5_BLOCK) {
+  test.describe("Điều hướng và định dạng độc lập ngôn ngữ máy", () => {
+    test.use({ locale: "en-US", hasTouch: true });
+    test("Kỳ, ngày và menu đầy đủ, giữ bộ lọc sau khi xem mã", async ({
+      page,
+    }) => {
+      await start(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open(page, "Kế hoạch tháng");
+      await expect(page.getByLabel("Tháng kế hoạch")).toHaveValue("12/2026");
+      await button(page, "Thu mua cũ").click();
+      await expect(page.locator(".plan-people input")).toHaveCount(1);
+      await expect(page.locator(".plan-people")).toContainText(
+        "Bộ phận cần xác minh",
+      );
+      const menu = button(page, "Mở điều hướng");
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        if (width <= 1010) await menu.tap();
+        const nav = page.locator(".sidebar nav");
+        await expect(nav).toBeVisible();
+        await expect(nav.getByRole("link")).toHaveCount(9);
+        await expect(nav.locator("[aria-current]")).toHaveText(
+          "Kế hoạch tháng",
+        );
+        expect(
+          await nav
+            .getByRole("link")
+            .evaluateAll((links) =>
+              links.every(
+                (el) =>
+                  el.clientWidth + 1 >= el.scrollWidth &&
+                  el.getBoundingClientRect().right <= innerWidth,
+              ),
+            ),
+        ).toBe(true);
+        if (width <= 1010) {
+          if ([320, 820, 844].includes(width))
+            await screen(page, "menu-" + width, "Toàn bộ 9 mục quản trị");
+          await page.keyboard.press("Escape");
+          await expect(menu).toBeFocused();
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open(page, "Hàng hóa");
+      await page.locator("tbody tr").first().waitFor();
+      const filters = page.locator(".search-toggle");
+      await filters.tap();
+      await page.getByLabel("Ngày dữ liệu").fill("29/02/2026");
+      await button(page, "Áp dụng").tap();
+      await expect(page.locator("main").getByRole("alert")).toContainText(
+        "Ngày không hợp lệ",
+      );
+      await page.getByLabel("Ngày dữ liệu").fill("10/12/2026");
+      const search = page.getByLabel("Mã hoặc tên hàng");
+      await search.fill("C020826TT1585");
+      const found = page.waitForResponse(
+        (r) =>
+          r.url().includes("/api/products?") &&
+          r.url().includes("day=2026-12-10"),
+      );
+      await button(page, "Áp dụng").tap();
+      expect((await found).ok()).toBe(true);
+      const item = page.locator("tbody button").first();
+      await expect(item).toHaveText("C020826TT1585");
+      const trigger = await item.elementHandle();
+      await item.tap();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText("2.694.340 đ");
+      await expect(dialog).toContainText("Không suy ngược");
+      expect(
+        await trigger!.evaluate((node) => node.isConnected),
+        "Giữ nút đã mở chi tiết trong bảng",
+      ).toBe(true);
+      await trigger!.dispose();
+      await screen(
+        page,
+        "product-independent",
+        "Giá trị tồn độc lập với giá vốn thiếu",
+      );
+      await page.keyboard.press("Escape");
+      await expect(item).toBeFocused();
+      await expect(search).toHaveValue("C020826TT1585");
+      await expect(filters).toContainText("2");
+    });
+  });
 }

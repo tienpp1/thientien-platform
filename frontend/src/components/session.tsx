@@ -10,7 +10,16 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { api, can, message, type Schema } from "@/lib/api";
+import { flushSync } from "react-dom";
+import {
+  api,
+  can,
+  message,
+  endSession,
+  signedOut,
+  logoutKey,
+  type Schema,
+} from "@/lib/api";
 import { Icon } from "./icon";
 import { reportsAllowed } from "@/lib/report";
 import { roles } from "@/lib/api";
@@ -92,6 +101,10 @@ function businessAllowed(user: Schema["AuthContext"], page: string) {
 }
 
 export function Workspace({ children }: { children: ReactNode }) {
+  const [expanded, expand] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const sessionChannel = useRef<BroadcastChannel | null>(null);
+  const loggingOut = useRef(false);
   const [collapsed, toggle] = useState(false);
   const pathname = usePathname();
   const [user, setUser] = useState<Schema["AuthContext"]>();
@@ -101,14 +114,21 @@ export function Workspace({ children }: { children: ReactNode }) {
   const retry = useRef<() => void>(() => {});
   useEffect(() => {
     let sequence = 0;
-    async function check(shield = false) {
+    async function check(shield = false, passive = false) {
+      if (loggingOut.current) return;
+      if (signedOut()) {
+        queueMicrotask(endSession);
+        return;
+      }
       if (shield) {
         setFailed(false);
         setChecking(true);
       }
       const request = ++sequence;
       try {
-        const { data, error } = await api.GET("/api/auth/me");
+        const { data, error } = await api.GET("/api/auth/me", {
+          headers: passive ? { "X-Session-Check": "passive" } : {},
+        });
         if (request !== sequence) return;
         setFailed(!data);
         setChecking(false);
@@ -132,51 +152,72 @@ export function Workspace({ children }: { children: ReactNode }) {
     };
     const expire = () => {
       sequence++;
-      setUser(undefined);
+      // Gỡ cả hộp thoại và cảnh báo rời biểu mẫu trước khi đổi trang.
+      flushSync(() => setUser(undefined));
     };
     const poll = () => {
-      if (!document.hidden) void check();
+      if (!document.hidden) void check(false, true);
     };
-    void check();
-    if (!pathname.startsWith("/quan-tri/"))
-      return () => {
-        sequence++;
+    const channel =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("tt-session")
+        : null;
+    sessionChannel.current = channel;
+    if (channel)
+      channel.onmessage = ({ data }) => {
+        if (data === "logout") endSession();
       };
-    const timer = window.setInterval(poll, 60000);
+    const storage = (event: StorageEvent) => {
+      if (event.key === logoutKey && event.newValue) endSession();
+    };
+    if (!channel) window.addEventListener("storage", storage);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) verify();
+    };
+    const hide = () => {
+      sequence++;
+      setChecking(true);
+    };
+    const timer = window.setInterval(poll, 20000);
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("scope-denied", verify);
     window.addEventListener("session-expired", expire);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restore);
+    void check();
     return () => {
       sequence++;
+      sessionChannel.current = null;
+      channel?.close();
+      window.removeEventListener("storage", storage);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("scope-denied", verify);
       window.removeEventListener("session-expired", expire);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restore);
     };
   }, [pathname]);
-  useEffect(() => {
-    const link = document.querySelector<HTMLElement>(
-      ".sidebar [aria-current=page]",
-    );
-    const strip = link?.parentElement;
-    if (!link || !strip) return;
-    const observer = new ResizeObserver(() => {
-      if (strip.scrollWidth > strip.clientWidth)
-        strip.scrollLeft +=
-          link.getBoundingClientRect().left -
-          strip.getBoundingClientRect().left -
-          10;
-    });
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, [user, pathname]);
   async function logout() {
+    if (loggingOut.current) return;
+    loggingOut.current = true;
     try {
       const { response, error } = await api.POST("/api/auth/logout");
-      if (response.ok) window.location.replace("/dang-nhap");
-      else setError(message(error));
+      if (response.ok) {
+        try {
+          localStorage.setItem(logoutKey, String(Date.now()));
+        } catch {
+          // Không chặn đăng xuất khi trình duyệt cấm lưu trữ.
+        }
+        // Phát trên chính kênh đang nghe để tab này không tự hỏi lại
+        // quyền của phiên vừa bị thu hồi trong lúc chuyển trang.
+        sessionChannel.current?.postMessage("logout");
+        endSession();
+      } else setError(message(error));
     } catch (e) {
       setError(message(e));
+    } finally {
+      loggingOut.current = false;
     }
   }
   const verification = failed ? (
@@ -207,12 +248,32 @@ export function Workspace({ children }: { children: ReactNode }) {
         className={collapsed ? "workspace compact" : "workspace"}
         style={checking || failed ? { display: "none" } : undefined}
       >
-        <aside className="sidebar">
+        <aside
+          className="sidebar"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && expanded) {
+              expand(false);
+              opener.current?.focus();
+            }
+          }}
+        >
           <Brand />
-          <nav aria-label="Điều hướng">
+          <button
+            className="pages-toggle"
+            ref={opener}
+            aria-label="Mở điều hướng"
+            aria-expanded={expanded}
+            aria-controls="pages"
+            onClick={() => expand(!expanded)}
+          >
+            <Icon name="menu" size={20} />
+            {menu.find((p) => p.url === pathname)?.title ?? "Danh mục"}
+          </button>
+          <nav id="pages" data-open={expanded} aria-label="Điều hướng">
             {menu.map((page) => (
               <Link
                 key={page.url}
+                onClick={() => expand(false)}
                 href={page.url}
                 aria-label={page.title}
                 title={page.title}
@@ -269,7 +330,7 @@ export function Workspace({ children }: { children: ReactNode }) {
             </button>
           </header>
           <main
-            key={JSON.stringify([user.user_id, user.role, user.scope])}
+            key={JSON.stringify(user)}
             className={
               pathname === "/quan-tri/bao-cao-ceo"
                 ? "report-shell"

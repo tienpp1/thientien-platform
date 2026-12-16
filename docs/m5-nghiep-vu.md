@@ -57,3 +57,38 @@ Xem [ma trận nghiệm thu M5](m5-nghiem-thu.md) để biết giới hạn đã
 Khi thấy **Đang đối soát và kiểm tra phát hành**, đợi kết quả. Nút gửi và đóng hộp thoại được khóa để tránh gửi thêm. Nếu mất phản hồi, giữ nguyên nội dung và chọn **Thử lại** trong hộp xác nhận. Với lưới kế hoạch, bấm lưu và xác nhận lại khi chưa sửa thêm ô. Nếu dữ liệu đã được ghi, hệ thống trả lại biên nhận. Nếu đã thoát trang, kiểm tra lịch sử và số bản đang dùng trước khi quyết định nhập lại. Khi bản mới bị chặn, rà soát nguyên nhân trên Báo cáo CEO. Không tự đổi nhóm để bỏ cảnh báo.
 
 Nếu cần kiểm tra việc đổi tài khoản, dùng hai tab cùng trình duyệt. Quay lại tab cũ sau khi đăng xuất hoặc đổi người dùng ở tab kia. Dữ liệu bị ẩn trong lúc xác minh lại. Kiểm tra tên tài khoản, chi nhánh được phép và các nút thao tác trước khi tiếp tục. Với nội dung đã nhập nhưng chưa lưu, nên lưu hoặc hoàn tác trước khi đăng xuất.
+
+## Bổ sung M5.1
+
+Trên màn hình hẹp, mở nút mang tên trang hiện tại ở đầu trang để chọn chức năng. Dùng Escape để đóng. Trên Hàng hóa, nhập mã hoặc tên trực tiếp, mở **Bộ lọc** để chọn thêm, sau đó **Áp dụng**. Ngày dùng DD/MM/YYYY, kỳ kế hoạch dùng MM/YYYY. Giá trị tồn và giá vốn lấy từ hai trường nguồn độc lập. Nếu thiếu giá vốn hoặc nguồn báo vốn bằng 0, kiểm tra danh mục trước khi diễn giải biên dự kiến. Không chia giá trị tồn cho số lượng để điền giá vốn. Excel hàng hóa ghi thêm số bản ở cột cuối.
+
+### Tư cách nhận chỉ tiêu
+
+Giai đoạn A chưa có danh mục nhân sự kèm ngày hiệu lực. Để giao mới cần liên kết duy nhất với tài khoản đang hoạt động trong phạm vi chi nhánh qua bí danh thu mua hoặc bán hàng. Tên trùng chưa phân giải, không có liên kết, tài khoản nghỉ hay ngoài phạm vi, nhãn chưa xác định, nhóm Đồ gia dụng và bộ phận Kho kiểm hoặc Kiểm hàng chỉ dùng đối chiếu. Tiền tố dùng để đọc mã. Sửa tiền tố không cấp quyền nhận chỉ tiêu. Đây là giới hạn an toàn của demo, cần thay bằng danh mục nhân sự có định danh ổn định trước khi dùng thật.
+
+- Số cá nhân chưa giao chỉ đếm người đủ điều kiện. Tổng phân bổ giữ tất cả khoản đã ghi trong kỳ, kể cả dòng chỉ xem. Nhân viên mới không kế thừa chỉ tiêu khác tên. Khi tái sử dụng cùng tên qua nhiều kỳ, cần đối chiếu lịch sử nhân sự trước khi sao chép.
+- Sao chép xem trước kỳ nguồn, kỳ đích, ô thay đổi và số ô có nguy cơ bị thay thế. Giữ nguyên ô đích khi nguồn trống hoặc dòng bị khóa. Số 0 có thể thay thế giá trị cũ. Đóng hộp thoại để hủy, hoặc chọn sao chép vào lưới rồi rà soát chênh lệch trước khi lưu.
+- Tệp mẫu chỉ chứa các dòng được sửa. Cột E có định dạng văn bản. Từ 16 chữ số, dán **văn bản gốc**. Nếu bảng tính đã làm tròn, đổi định dạng sau đó không khôi phục được số ban đầu. API từ chối ô kiểu số từ 10¹⁵, công thức, số âm, số lẻ, định dạng sai và giá trị quá 18 chữ số.
+- Lưu lại lưới sau khi sửa quyền hoặc khi xuất hiện xung đột cần tải phiên bản mới, xem lịch sử và nhập lại những ô còn cần đổi. Không ghi đè tự động.
+
+### Duyệt và kiểm tra kết quả
+
+1. Bắt đầu với một mã tại một Kiot. Đối chiếu nguồn và sản phẩm mẹ cho phụ kiện. Chưa có căn cứ thì để chờ. Khi dùng họ hoặc từ khóa phải có căn cứ cho cả phạm vi. Không chọn Nhóm khác để hết cảnh báo.
+2. Chọn **Tiếp tục**. Đọc phạm vi trên bản phát hành mới nhất, Kiot liên quan, số mã khớp, đổi nhóm, chờ được xử lý, có nhóm bị thay đổi, giữ theo ưu tiên và ví dụ trước/sau. So khớp theo mã rồi họ rồi cụm từ. Cùng cấp xét ưu tiên giảm dần rồi mã quy tắc tăng dần. Phạm vi còn có thể ảnh hưởng mã mới ở các lần xử lý sau. Căn cứ sản phẩm mẹ do người duyệt chịu trách nhiệm đối chiếu.
+3. Đổi nhóm hoặc ngừng quy tắc cũng phải xem trước và ghi lý do. Quy tắc cũ được lưu ở trạng thái ngừng. Không có nút tự kích hoạt lại. Xem **Cài đặt nghiệp vụ → Lịch sử thay đổi** để tra người thực hiện, thời gian, căn cứ và bản phát hành.
+4. Chờ biên nhận. Tính lại và phát hành trong một giao dịch. Khi bị chặn, xem lý do và số bản vẫn còn hiệu lực, kiểm tra nguồn và chạy lại khi đã xử lý xong. Khi mất phản hồi, giữ nguyên nội dung và thử lại để tra biên nhận trước. Không tạo yêu cầu mới khi chưa xác định kết quả yêu cầu cũ.
+
+| API bổ sung | Điều kiện và ý nghĩa |
+|---|---|
+| POST /api/classification/preview | Cùng quyền với phê duyệt, cùng yêu cầu CSRF. Trả phạm vi và dấu kiểm tra nội dung. Không ghi quy tắc. |
+| POST /api/classification | Quyết định nhóm gửi lại nội dung cùng dấu kiểm tra ở trường `preview`. Tính lại sau khi lấy khóa. Trả 409 khi cũ, 422 khi thiếu căn cứ bắt buộc. |
+| POST /api/plans/receipt và /api/classification/receipt | Cùng quyền ghi, người thực hiện, khóa và nội dung yêu cầu. Tra trong khóa phát hành. Biên nhận đã có trả lại với `repeated=true`. Không tìm thấy trả null. |
+| GET /api/products?negative=true | Lọc số lượng tồn âm. Quyền xem giá trị tồn và giá vốn vẫn kiểm tra riêng. |
+
+Không thêm migration sau 0006. Thông tin căn cứ và phạm vi lưu tại `business_change.detail`.
+
+### Phiên đăng nhập và nhiều tab
+
+Khi đăng xuất, chờ máy chủ xác nhận. Các tab cùng trình duyệt đang dùng phiên chung sẽ đóng cả chi tiết và biểu mẫu chưa lưu. Nên lưu trước khi thoát. Mở lại trang cũ bằng nút Quay lại vẫn yêu cầu đăng nhập. Khi mất quyền, hệ thống che nội dung trong lúc kiểm tra. Nếu lần kiểm tra thất bại, chọn **Thử lại** sau khi có kết nối. Khi đổi tài khoản hoặc phạm vi, các màn hình trước đó bị gỡ khỏi giao diện.
+
+Tab đang hiện kiểm tra quyền mỗi 20 giây, thêm một lần khi quay lại tab. Việc kiểm tra định kỳ không kéo dài hạn phiên. Trình duyệt có thể trì hoãn hẹn giờ khi thiếu tài nguyên. Máy chủ vẫn kiểm tra quyền trên từng yêu cầu và trước khi ghi biên nhận.

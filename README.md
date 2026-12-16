@@ -59,4 +59,4 @@ Hook pre-commit chạy Gitleaks bằng Docker trên thay đổi đã stage và c
 
 ## Quản trị M5
 
-Xem [hướng dẫn Hàng hóa, Kế hoạch tháng, Phân loại và Cài đặt nghiệp vụ](docs/m5-nghiep-vu.md) và [nghiệm thu M5](docs/m5-nghiem-thu.md). Chạy migration trước khi mở phiên bản mới. Chỉ thử lưu, duyệt và chạy lại báo cáo trên bản sao demo riêng.
+Xem [hướng dẫn Hàng hóa, Kế hoạch tháng, Phân loại và Cài đặt nghiệp vụ](docs/m5-nghiep-vu.md), [nghiệm thu M5](docs/m5-nghiem-thu.md) và [kiểm toán M5.1](docs/m5-1-nghiem-thu.md). Chạy migration trước khi mở phiên bản mới. Chỉ thử lưu, duyệt và chạy lại báo cáo trên bản sao demo riêng.

@@ -1,6 +1,6 @@
 """Nghiệm thu M5 bằng các tệp xuất thật và các phiên bản còn trong PostgreSQL."""
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -13,7 +13,27 @@ from app.core.config import Settings
 from app.core.db import create_db_engine
 from app.modules.quan_tri.reports.models import Report
 
-ROOT = Path(__file__).resolve().parents[2] / "data/m5/exports"
+ROOT = Path(__file__).resolve().parents[2] / "data/m5-1/exports"
+
+
+def check_plan_metrics(api: Report, content: str, suffix: str) -> None:
+    completed, forecast = api.progress[0].completed, api.progress[0].forecast
+    plan = completed.plan
+    assert plan and forecast.plan == plan
+    required = (plan * 10 / 31).quantize(Decimal(1), ROUND_HALF_UP)
+    assert f"#{api.run_id}" in content
+    assert f"{required:,}".replace(",", ".") in content
+    for metric in (completed, forecast):
+        pace = metric.actual * 31 / (plan * 10)
+        assert metric.pace == pace and metric.target == plan * 10 / 31
+        assert metric.variance is not None
+        ahead = metric.variance.quantize(Decimal(1), ROUND_HALF_UP)
+        assert ahead == metric.actual - required
+        pct = (pace * 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        assert f"{pct}%".replace(".", ",") in content.replace(" ", "")
+        if suffix == "-print.pdf":
+            assert f"{ahead:,}".replace(",", ".") in content
+        print(api.run_id, suffix, metric.actual, required, pct, ahead)
 
 
 def verify_files(name: str) -> Report:
@@ -27,6 +47,13 @@ def verify_files(name: str) -> Report:
                 metric.actual,
                 "—" if metric.plan is None else metric.plan,
             )
+            if name.startswith("plan-") and j < 2:
+                assert metric.target is not None and metric.pace is not None
+                row_cells = cells[i * 3 + j]
+                assert row_cells[3] == metric.target.quantize(Decimal(1), ROUND_HALF_UP)
+                assert Decimal(str(row_cells[5])).quantize(
+                    Decimal("0.0001")
+                ) == metric.pace.quantize(Decimal("0.0001"))
     for suffix in (".pdf", "-print.pdf"):
         pages = PdfReader(ROOT / (name + suffix)).pages
         content = " ".join(" ".join(p.extract_text() for p in pages).split())
@@ -35,6 +62,8 @@ def verify_files(name: str) -> Report:
         assert f"{first.actual:,}".replace(",", ".") in content
         if first.plan is not None:
             assert f"{first.plan:,}".replace(",", ".") in content
+        if name.startswith("plan-"):
+            check_plan_metrics(api, content, suffix)
         if name in ("group-ready", "blocked"):
             assert api.tables[-1].title in content
             assert "33.114.461.760" in content and "14.456.689.470" in content
@@ -54,7 +83,8 @@ def verify(db: Session) -> None:
             {"r": api.run_id},
         )
         kpi = api.progress[0].completed
-        assert kpi.actual == actual and kpi.plan == amount
+        assert kpi.actual == actual == 5069586780 and kpi.plan == amount
+        assert api.progress[0].forecast.actual == 5341750370
         assert kpi.pace == (Decimal(actual) * 31 / (amount * 10) if amount else None)
         assert db.scalar(text("SELECT status FROM report_run WHERE id=:r"), {"r": api.run_id}) == (
             "PUBLISHED" if i == 2 else "SUPERSEDED"
@@ -111,6 +141,13 @@ def verify(db: Session) -> None:
         WHERE action='group.approve' ORDER BY id""")
     ).all() == [row.id for row in stages[1:]]
     approved = verify_files("group-ready")
+    if len(approved.dates) == 71:
+        note = approved.tables[-1].note
+        assert "Thiếu bản chụp tồn ngày 03/12." in note
+        assert (
+            "Chưa phát hành bảng nhóm ngày 09/12, 08/12, 07/12, 06/12, 05/12, 04/12, 02/12, 01/12."
+            in note
+        )
     blocked = verify_files("blocked")
     assert not approved.blocked and blocked.blocked
     assert approved.run_id == blocked.run_id and approved.tables == blocked.tables

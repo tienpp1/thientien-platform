@@ -96,7 +96,7 @@ jobs:
           make e2e
           (cd backend && uv run --locked python tests/verify_exports.py)
           (cd frontend && MEASURE_REPORT=1 pnpm exec playwright test measure.e2e.ts)
-          cat data/m5/regression/benchmarks/metrics.json
+          cat data/m5-1/regression/benchmarks/metrics.json
           createdb -h 127.0.0.1 -U thientien thientien_e2e
           export DATABASE_URL="${DATABASE_URL%/*}/thientien_e2e" M41_GROUP=1
           make migrate

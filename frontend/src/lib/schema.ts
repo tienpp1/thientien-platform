@@ -228,6 +228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan Receipt */
+        post: operations["plan_receipt_api_plans_receipt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/template": {
         parameters: {
             query?: never;
@@ -365,6 +382,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/classification/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_classification_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classification/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirmation Receipt */
+        post: operations["confirmation_receipt_api_classification_receipt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -417,6 +468,12 @@ export interface components {
             run: number;
             /** Summary */
             summary: string;
+            /** Reason */
+            reason: string;
+            /** Parent */
+            parent: string;
+            /** Affected */
+            affected: number | null;
         };
         /** Allocation */
         Allocation: {
@@ -448,6 +505,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Preview
+             * @default
+             */
+            preview: string;
+            /**
+             * Parent
+             * @default
+             */
+            parent: string;
             /** Item */
             item: number;
             /**
@@ -514,6 +581,8 @@ export interface components {
             name: string;
             /** Amount */
             amount: string | null;
+            /** Restriction */
+            restriction?: string | null;
             /** Previous */
             previous: string | null;
         };
@@ -687,6 +756,27 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** Example */
+        Example: {
+            /** Branch */
+            branch: string;
+            /** Kiot */
+            kiot: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Before */
+            before: string[];
+            /** After */
+            after: string[];
+            /** Changed */
+            changed: boolean;
+            /** Protected */
+            protected: boolean;
+            /** Conflict */
+            conflict: boolean;
+        };
         /** @enum {string} */
         Flag: "see_cost" | "see_margin" | "see_plan" | "see_purchase" | "export_data" | "manage_users" | "manage_rules" | "manage_plans" | "publish_report" | "manage_documents" | "manage_connections" | "view_audit" | "view_status";
         /** Grid */
@@ -731,6 +821,32 @@ export interface components {
              */
             db: "ok" | "unavailable" | "unconfigured";
         };
+        /** Impact */
+        Impact: {
+            scope: components["schemas"]["Proposal"];
+            /** Token */
+            token: string;
+            /** Locations */
+            locations: {
+                [key: string]: string;
+            };
+            /** Matched */
+            matched: number;
+            /** Changed */
+            changed: number;
+            /** Resolved */
+            resolved: number;
+            /** Replaced */
+            replaced: number;
+            /** Protected */
+            protected: number;
+            /** Conflicts */
+            conflicts: number;
+            /** Accessories */
+            accessories: number;
+            /** Examples */
+            examples: components["schemas"]["Example"][];
+        };
         /** Issue */
         Issue: {
             /** Code */
@@ -763,10 +879,10 @@ export interface components {
         Kind: "OLD" | "NEW";
         /** Learned */
         Learned: {
-            /** Id */
-            id: number;
             /** Scope */
             scope: string;
+            /** Id */
+            id: number;
             /** Kiot Code */
             kiot_code: string | null;
             /** Pattern */
@@ -987,6 +1103,30 @@ export interface components {
             forecast: components["schemas"]["Metric"];
             purchase: components["schemas"]["Metric"];
         };
+        /** Proposal */
+        Proposal: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "code" | "family" | "keyword";
+            /** Pattern */
+            pattern: string;
+            /** Kiot Code */
+            kiot_code: string | null;
+            /** Old */
+            old: number | null;
+            group: components["schemas"]["Group"] | null;
+            /** Priority */
+            priority: number;
+            /** Origin */
+            origin: string;
+            /** Selected */
+            selected: [
+                string,
+                string
+            ] | null;
+        };
         /** Receipt */
         Receipt: {
             /** Change */
@@ -1091,6 +1231,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Preview
+             * @default
+             */
+            preview: string;
+            /**
+             * Parent
+             * @default
+             */
+            parent: string;
             /** Rule */
             rule: number;
             group: components["schemas"]["Group"] | null;
@@ -1689,6 +1839,39 @@ export interface operations {
             };
         };
     };
+    plan_receipt_api_plans_receipt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     plan_template_api_plans_template_get: {
         parameters: {
             query: {
@@ -1803,6 +1986,7 @@ export interface operations {
                 min_cost?: number | null;
                 max_cost?: number | null;
                 stocked?: boolean | null;
+                negative?: boolean;
                 photo?: boolean | null;
                 warning?: string;
                 inactive?: boolean | null;
@@ -1891,6 +2075,7 @@ export interface operations {
                 min_cost?: number | null;
                 max_cost?: number | null;
                 stocked?: boolean | null;
+                negative?: boolean;
                 photo?: boolean | null;
                 warning?: string;
                 inactive?: boolean | null;
@@ -2011,6 +2196,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Options"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_classification_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"] | components["schemas"]["Revision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Impact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmation_receipt_api_classification_receipt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"] | components["schemas"]["Revision"] | components["schemas"]["Prefix"] | components["schemas"]["Confirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"] | null;
                 };
             };
             /** @description Validation Error */

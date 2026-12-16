@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## Chưa phát hành · M5.1 trong PR M5
+
+- Kiểm tra tư cách nhận phân bổ, khóa giao mới cho nhãn chưa xác minh, giữ số liệu cũ. Rà soát bản sao kế hoạch và dữ liệu số lớn khi nhập Excel.
+- Xem trước theo mã, họ và từ khóa. Kiểm tra lại tác động và quyền khi lưu. Đối soát biên nhận nếu mất phản hồi.
+- Phân biệt ngày chưa phát hành, thiếu tồn và chưa có bảng nhóm. Cải thiện bộ lọc, hiển thị mã, giải thích thiếu giá vốn, điều hướng, phiên và ngày tháng.
+- Đồng bộ đăng xuất trên nhiều tab, gỡ dữ liệu phiên cũ, tránh gửi yêu cầu sau khi thoát và xử lý nhiều phản hồi hết phiên cùng lúc.
+- Sửa truy vấn Hàng hóa bị chậm sau phát hành khi PostgreSQL chưa có thống kê của bản mới.
+- Không có migration mới sau 0006. [Báo cáo kiểm toán M5.1](m5-1-nghiem-thu.md).
+
 ## Chưa phát hành · M5
 
 - Tra cứu hàng hóa theo Kiot, lịch sử, cảnh báo chất lượng và Excel có kiểm tra quyền. Phân trang phía máy chủ theo bộ lọc trên URL.

@@ -8,10 +8,13 @@ from uuid import UUID
 from fastapi import Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import insert, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.platform.audit.log import audit
+from app.platform.auth.dependencies import load_context
+from app.platform.models import User, UserScope
 from app.platform.permissions.policy import AuthContext
 
 from ..pipeline import tables as t
@@ -63,6 +66,18 @@ def record(
     detail: dict[str, Any],
     run: int | None = None,
 ) -> Receipt:
+    # Xác minh lại sau khi chờ khóa hoặc tái xử lý dài. Không gọi require
+    # ở đây vì nhánh từ chối của require tự commit nhật ký M1.
+    # Không chờ khóa ngược thứ tự khi quản trị viên khác đang khóa tài khoản.
+    try:
+        user = db.get(User, ctx.user_id, populate_existing=True, with_for_update={"nowait": True})
+    except OperationalError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "55P03":
+            raise
+        raise stale() from exc
+    grant = db.get(UserScope, ctx.user_id, populate_existing=True, with_for_update=True)
+    if not user or not grant or load_context(db, user) != ctx:
+        raise ApiError(403, "SCOPE_CHANGED", "Quyền đã thay đổi. Giao dịch đã hoàn tác.")
     change = db.execute(
         insert(t.operation)
         .values(

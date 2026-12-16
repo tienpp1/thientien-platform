@@ -19,7 +19,7 @@ function summary(input: number[]) {
 if (process.env.MEASURE_REPORT === "1") {
   test("Đo báo cáo trên bản production", async ({ page }) => {
     test.setTimeout(1200000);
-    const path = "../data/m5/regression/benchmarks/";
+    const path = "../data/m5-1/regression/benchmarks/";
     mkdirSync(path, { recursive: true });
     const password = process.env.DEMO_PASSWORD;
     if (!password) throw Error("Cần cấu hình demo");

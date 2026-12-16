@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { cellKey, measures, parseMoney, type Row } from "./plan";
+import {
+  isoDay,
+  copyPreview,
+  cellKey,
+  measures,
+  parseMoney,
+  type Row,
+} from "./plan";
 describe("Tiền đồng", () => {
   it.each([
     ["", ""],
@@ -44,3 +51,37 @@ it("Thu mua nhân viên chỉ đối chiếu hàng cũ, từng đồng", () => {
   data[cellKey(rows[4])] = "";
   expect(measures(rows, "DN", "SELLER", data).target).toBeNull();
 });
+
+it("Sao chép giữ số 0, bỏ ô trống và lịch sử chưa xác minh", () => {
+  const a = { ...rows[0], previous: "0" },
+    b = { ...rows[2], previous: "42", restriction: "Chuyển chi nhánh" };
+  const source = [a, rows[1], b];
+  expect(copyPreview(source, { [cellKey(a)]: "123" })).toEqual({
+    edits: [a],
+    skipped: [b],
+    overwritten: [a],
+  });
+  expect(copyPreview(source, { [cellKey(a)]: "0" }).edits).toEqual([]);
+  const stats = measures(source, "DN", "BUYER", {
+    [cellKey(a)]: "41",
+    [cellKey(b)]: "42",
+  });
+  expect(stats.eligible).toHaveLength(0);
+  expect(stats.delta).toBe(1n);
+  expect(
+    measures(rows, "DN", "BUYER", { [cellKey(rows[2])]: "-1" }).assigned,
+  ).toBeNull();
+});
+it.each([
+  "01/02/2026",
+  "02/01/2026",
+  "10/12/2026",
+  "12/10/2026",
+  "13/11/2026",
+  "31/12/2026",
+  "01/01/2027",
+  "29/02/2028",
+])("Ngày Việt Nam %s", (v) =>
+  expect(isoDay(v)).toBe(v.split("/").reverse().join("-")),
+);
+it("Từ chối ngày không có thật", () => expect(isoDay("29/02/2026")).toBeNull());

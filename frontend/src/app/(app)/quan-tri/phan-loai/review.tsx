@@ -49,10 +49,23 @@ export default function Review({ settings = false }: { settings?: boolean }) {
       }),
     settings,
   );
+  const rule =
+    command && ("item" in command || "rule" in command) ? command : undefined;
+  const preview = useRead(
+    JSON.stringify(rule) ?? "",
+    (signal) =>
+      api.POST("/api/classification/preview", { signal, body: rule! }),
+    !!rule,
+  );
+  const impact = preview.value;
+  const [uncertain, unknown] = useState(false);
+  const [draft, remember] = useState<typeof rule>();
   const data = result.value;
   const opts = options.value;
   function refresh() {
     tell("");
+    unknown(false);
+    remember(undefined);
     fail("");
     ask(undefined);
     open(undefined);
@@ -62,17 +75,34 @@ export default function Review({ settings = false }: { settings?: boolean }) {
     options.refresh();
   }
   async function submit() {
-    if (!command || lock.current) return;
+    if (!command || lock.current || (rule && !impact)) return;
     lock.current = true;
     wait(true);
     fail("");
     try {
-      const r = await api.POST("/api/classification", { body: command });
+      const body = rule ? { ...rule, preview: impact!.token } : command;
+      const prior = uncertain
+        ? await api.POST("/api/classification/receipt", { body })
+        : undefined;
+      if (prior && !prior.response.ok) throw prior.error;
+      const r = prior?.data
+        ? prior
+        : await api.POST("/api/classification", { body });
+      unknown(false);
+      // Lỗi cổng trung gian có thể xảy ra sau khi máy chủ đã ghi.
+      if (r.response.status >= 500 || (r.response.ok && !r.data))
+        throw new Error();
       if (!r.data) throw r.error;
       refresh();
       tell("Đã lưu quyết định và phát hành bản #" + r.data.run + ".");
     } catch (e) {
-      fail(message(e));
+      if (e instanceof Error) {
+        unknown(true);
+        fail(
+          message(e) +
+            " Chưa rõ kết quả. Thử lại để tra biên nhận. Chỉ gửi lại cùng yêu cầu nếu chưa ghi nhận.",
+        );
+      } else fail(message(e));
     } finally {
       lock.current = false;
       wait(false);
@@ -121,6 +151,13 @@ export default function Review({ settings = false }: { settings?: boolean }) {
             {opts.history.map((h) => (
               <div key={h.run} className="line">
                 <b>{h.summary}</b>
+                {h.affected != null && (
+                  <p>
+                    {h.affected} mã đổi nhóm
+                    {h.parent && " · Sản phẩm mẹ " + h.parent}
+                  </p>
+                )}
+                {h.reason && <p>Căn cứ · {h.reason}</p>}
                 <small>
                   {h.actor} · {timeLabel(h.at)} · Bản #{h.run}
                 </small>
@@ -181,6 +218,7 @@ export default function Review({ settings = false }: { settings?: boolean }) {
       ) : (
         <>
           <form
+            key={JSON.stringify([q, branch, reason])}
             className="panel fields"
             onSubmit={(e) => {
               e.preventDefault();
@@ -220,6 +258,20 @@ export default function Review({ settings = false }: { settings?: boolean }) {
               </select>
             </label>
             <button className="button">Tìm kiếm</button>
+            {(q || branch || reason) && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  find("");
+                  select("");
+                  why("");
+                  go(1);
+                }}
+              >
+                Xóa bộ lọc · Xem {data.total} mã chờ
+              </button>
+            )}
           </form>
           <div className={"notice " + (data.total ? "warn" : "")}>
             {data.total
@@ -232,7 +284,13 @@ export default function Review({ settings = false }: { settings?: boolean }) {
               <Pager page={page} go={go} size={15} total={data.matches} />
             </div>
             {!data.pending.length && (
-              <p className="empty">Không có sản phẩm phù hợp.</p>
+              <p className="empty">
+                {data.total
+                  ? "Không có mã khớp bộ lọc. Toàn công ty vẫn còn " +
+                    data.total +
+                    " mã chờ."
+                  : "Đã xử lý hết danh sách."}
+              </p>
             )}
             {data.pending.map((p, i) => (
               <div key={p.id}>
@@ -266,15 +324,21 @@ export default function Review({ settings = false }: { settings?: boolean }) {
       {selected && !command && (
         <Decision
           entry={selected}
+          draft={draft}
           data={data}
           ask={ask}
-          close={() => open(undefined)}
+          close={() => {
+            open(undefined);
+            remember(undefined);
+          }}
         />
       )}
       {command && (
         <Modal
           title="Xác nhận thay đổi"
           close={() => {
+            remember(rule);
+            unknown(false);
             ask(undefined);
             fail("");
           }}
@@ -311,6 +375,12 @@ export default function Review({ settings = false }: { settings?: boolean }) {
                     " → " +
                     (command.branch || "Hủy xác nhận")}
           </strong>
+          {rule &&
+            (!impact ? (
+              <Loading {...preview} />
+            ) : (
+              <ImpactSummary data={data} impact={impact} />
+            ))}
           <p className="notice warn">
             Hệ thống sẽ tính lại ngày {dateLabel(data.day)}, kiểm tra đối soát
             và phát hành phiên bản mới nếu đủ điều kiện. Quy tắc có hiệu lực cho
@@ -322,12 +392,30 @@ export default function Review({ settings = false }: { settings?: boolean }) {
             </p>
           )}
           {busy ? (
-            <p role="status">Đang đối soát và kiểm tra phát hành…</p>
+            <p role="status">
+              Đang đối soát và kiểm tra phát hành… Chờ biên nhận, chưa xác nhận
+              lưu.
+            </p>
           ) : (
             <div className="controls">
-              <button className="button" onClick={submit}>
-                {error ? "Thử lại" : "Xác nhận và xử lý"}
-              </button>
+              {(!error || uncertain) && (!rule || impact) && (
+                <button
+                  className="button"
+                  onClick={submit}
+                  disabled={
+                    !!(
+                      rule?.group &&
+                      impact &&
+                      (impact.conflicts ||
+                        (impact.accessories &&
+                          ((rule.parent?.trim().length ?? 0) < 3 ||
+                            !rule.note?.trim())))
+                    )
+                  }
+                >
+                  {error ? "Thử lại" : "Xác nhận và xử lý"}
+                </button>
+              )}
               {error && (
                 <button className="secondary" onClick={refresh}>
                   Tải lại danh sách
@@ -341,22 +429,98 @@ export default function Review({ settings = false }: { settings?: boolean }) {
   );
 }
 
+function ImpactSummary({
+  impact: i,
+  data,
+}: {
+  impact: Schema["Impact"];
+  data: ReviewData;
+}) {
+  const groups = (ids: string[]) =>
+    ids.map((id) => data.groups[id] || "Chờ phân loại").join(", ");
+  return (
+    <section className="impact">
+      <h3>
+        {i.scope.origin} · {i.scope.pattern}
+      </h3>
+      <small>
+        {Object.entries(i.locations)
+          .map(([k, b]) => k + " (" + data.branches[b] + ")")
+          .join(" · ") || "Không có mã khớp"}
+      </small>
+      <p>
+        <strong>
+          {i.matched} mã khớp · {i.changed} đổi nhóm
+        </strong>{" "}
+        · Giải quyết {i.resolved} mã chờ · {i.protected} giữ theo ưu tiên
+      </p>
+      {i.matched > 1 && (
+        <p className="notice warn">
+          Tác động ngoài mã đang xem. Có {i.replaced} mã đã có nhóm sẽ đổi. Chỉ
+          duyệt rộng nếu có căn cứ cho toàn bộ phạm vi.
+        </p>
+      )}
+      {i.conflicts > 0 && (
+        <p className="notice danger">
+          C073 · {i.conflicts} mã xung đột. Đóng để chỉnh lại quy tắc.
+        </p>
+      )}
+      {!!i.scope.group && i.accessories > 0 && (
+        <p>
+          {i.accessories} mã phụ kiện cần xác định sản phẩm mẹ và ghi căn cứ cho
+          toàn bộ phạm vi. Đóng để bổ sung nếu còn thiếu.
+        </p>
+      )}
+      <details>
+        <summary>Xem {i.examples.length} mã minh họa</summary>
+        {i.examples.map((r) => (
+          <div className="line" key={JSON.stringify([r.kiot, r.code])}>
+            <b>
+              {r.kiot} · {r.code} · {r.name}
+            </b>
+            <small>
+              {groups(r.before)} → {groups(r.after)}{" "}
+              {r.protected && " · Giữ theo ưu tiên"}{" "}
+              {r.conflict && " · Xung đột"}
+            </small>
+          </div>
+        ))}
+      </details>
+    </section>
+  );
+}
+
 function Decision({
+  draft,
   entry,
   data,
   ask,
   close,
 }: {
+  draft?: Schema["Approval" | "Revision"];
   entry: Schema["Pending"] | Schema["Learned"];
   data: ReviewData;
   ask: (cmd: Change) => void;
   close: () => void;
 }) {
-  const [scope, set] = useState<keyof typeof scopes>("code");
-  const [group, pick] = useState<Group | "">("");
-  const [keyword, type] = useState("");
-  const [note, write] = useState("");
-  const base = () => ({ run: data.run, note, request_id: id() });
+  const [scope, set] = useState<keyof typeof scopes>(
+    draft && "scope" in draft ? draft.scope : "code",
+  );
+  const [group, pick] = useState<Group | "">(draft?.group || "");
+  const [keyword, type] = useState(
+    draft && "keyword" in draft ? (draft.keyword ?? "") : "",
+  );
+  const [note, write] = useState(draft?.note ?? "");
+  const [parent, identify] = useState(draft?.parent ?? "");
+  const required =
+    scope !== "code" || group === "G4" || "pattern" in entry || !!parent.trim();
+  const base = () => ({
+    run: data.run,
+    note,
+    parent,
+    preview: "",
+    request_id: id(),
+  });
   return (
     <Modal
       title={"code" in entry ? "Sản phẩm chờ phân loại" : "Điều chỉnh quy tắc"}
@@ -428,7 +592,16 @@ function Decision({
         <small className="group-choice">Đã chọn · {data.groups[group]}</small>
       )}
       <label>
-        Căn cứ xác nhận {group === "G4" ? "(bắt buộc)" : "(nếu có)"}
+        Sản phẩm mẹ (bắt buộc với phụ kiện)
+        <input
+          value={parent}
+          maxLength={120}
+          onChange={(e) => identify(e.target.value)}
+          placeholder="Mã hoặc tên đã đối chiếu"
+        />
+      </label>
+      <label>
+        Căn cứ xác nhận {required ? "(bắt buộc)" : "(nếu có)"}
         <textarea
           value={note}
           maxLength={250}
@@ -446,7 +619,7 @@ function Decision({
           className="button"
           disabled={
             !group ||
-            (group === "G4" && !note.trim()) ||
+            (required && !note.trim()) ||
             (scope === "keyword" && !keyword.trim())
           }
           onClick={() => {
@@ -469,6 +642,7 @@ function Decision({
         {"pattern" in entry && (
           <button
             className="secondary"
+            disabled={!note.trim()}
             onClick={() => ask({ ...base(), rule: entry.id, group: null })}
           >
             Vô hiệu hóa

@@ -118,6 +118,14 @@ for (const account of [
       ).toBeVisible();
       await expect(page.getByText("admin.demo")).toHaveCount(0);
     }
+    let ended = false;
+    page.on("response", (r) => {
+      if (r.url().endsWith("/api/auth/logout") && r.ok()) ended = true;
+    });
+    page.on("request", (r) => {
+      if (ended && r.url().endsWith("/api/auth/me"))
+        errors.push("Xác minh lại phiên đã đăng xuất");
+    });
     await page.getByRole("button", { name: "Đăng xuất" }).click();
     await expect(page).toHaveURL(/dang-nhap$/);
     expect(errors).toEqual([]);

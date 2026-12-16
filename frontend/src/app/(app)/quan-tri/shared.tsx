@@ -1,6 +1,7 @@
 "use client";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useEffectEvent,
@@ -101,10 +102,16 @@ export function Modal({
   busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Đóng trước khi React tháo dialog khỏi DOM để trả focus về nút mở.
+  useLayoutEffect(() => {
     const node = ref.current!;
+    const opener = document.activeElement;
     node.showModal();
-    return () => node.close();
+    return () => {
+      node.close();
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
@@ -199,6 +206,7 @@ export function Scroll({
       const box = heads[i].getBoundingClientRect();
       const hide =
         box.width <= end - edge && (box.left < edge - 1 || box.right > end + 1);
+      heads[i].classList.toggle("clipped", hide);
       el.querySelectorAll("tbody tr > :nth-child(" + (i + 1) + ")").forEach(
         (cell) => cell.classList.toggle("clipped", hide),
       );

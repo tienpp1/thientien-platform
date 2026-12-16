@@ -113,3 +113,19 @@ def test_admin_revocation_and_scope_reload(platform_db: Platform) -> None:
     assert p.client.get("/api/auth/me").status_code == 401
     actions = set(p.db.scalars(select(AuditLog.action)))
     assert {"user.locked", "user.active", "user.scope"} <= actions
+
+
+def test_passive_permission_check_does_not_extend_session(platform_db: Platform) -> None:
+    p = platform_db
+    assert p.login("sales.demo") == 200
+    session = p.db.get(LoginSession, digest(p.client.cookies[SESSION]))
+    assert session
+    expires = datetime.now(UTC) + timedelta(minutes=15)
+    session.expires_at = expires
+    p.db.commit()
+    assert p.client.get("/api/auth/me", headers={"X-Session-Check": "passive"}).status_code == 200
+    p.db.refresh(session)
+    assert session.expires_at == expires
+    assert p.client.get("/api/auth/me").status_code == 200
+    p.db.refresh(session)
+    assert session.expires_at > expires

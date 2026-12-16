@@ -4,14 +4,44 @@ import type { components, paths } from "./schema";
 export type Schema = components["schemas"];
 export const api = createClient<paths>({ cache: "no-store" });
 
+// Một lần cho mỗi tài liệu, kể cả khi nhiều yêu cầu cùng nhận 401.
+// Đăng nhập thành công luôn tải tài liệu mới.
+let ended = false;
+export const logoutKey = "tt-signed-out";
+export function endSession() {
+  if (ended) return;
+  ended = true;
+  window.dispatchEvent(new Event("session-expired"));
+  window.location.replace("/dang-nhap");
+}
+
+export function signedOut() {
+  if (ended) return true;
+  try {
+    return localStorage.getItem(logoutKey) !== null;
+  } catch {
+    return false;
+  }
+}
+
 api.use({
   async onRequest({ request }) {
+    if (ended) throw new DOMException("Phiên đã kết thúc.", "AbortError");
     if (request.method === "GET") return;
     const { data } = await api.GET("/api/auth/csrf");
+    if (ended) throw new DOMException("Phiên đã kết thúc.", "AbortError");
     if (!data) throw new Error("Không lấy được mã xác thực.");
     request.headers.set("X-CSRF-Token", data.token);
   },
   onResponse({ response, schemaPath }) {
+    if (ended) throw new DOMException("Phiên đã kết thúc.", "AbortError");
+    if (response.ok && schemaPath === "/api/auth/login") {
+      try {
+        localStorage.removeItem(logoutKey);
+      } catch {
+        // Khi không có lưu trữ, vẫn kiểm tra phiên với máy chủ.
+      }
+    }
     if (
       response.status === 403 &&
       schemaPath !== "/api/auth/me" &&
@@ -23,8 +53,7 @@ api.use({
       schemaPath !== "/api/auth/login" &&
       typeof window !== "undefined"
     ) {
-      window.dispatchEvent(new Event("session-expired"));
-      window.location.replace("/dang-nhap");
+      endSession();
     }
   },
 });

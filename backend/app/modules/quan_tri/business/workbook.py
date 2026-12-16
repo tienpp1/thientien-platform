@@ -7,6 +7,7 @@ from io import BytesIO
 from zipfile import ZipFile
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -42,6 +43,11 @@ def template(month: date, revision: str, rows: list[tuple[Key, str | None]]) -> 
         cell = ws.cell(2, i)
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="155449")
+    ws["E2"].comment = Comment(
+        "Chỉ sửa cột E. Nhập số nguyên đồng. Từ 16 đến 18 chữ số phải giữ dạng văn bản. "
+        "Ô trống gỡ chỉ tiêu. Chỉ gồm các dòng được phép sửa.",
+        "Thiên Tiến",
+    )
     for (branch, level, segment, name), value in rows:
         ws.append([branch, LABELS[level], LABELS[segment], name, value])
         for cell in ws[ws.max_row]:
