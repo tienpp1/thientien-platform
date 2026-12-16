@@ -285,9 +285,19 @@ Ngày 16/12/2026, tiếp tục nhánh `feat/m5-business-modules` trên [PR #9](h
 - Đã kiểm tra lại 355 báo cáo, 57.283 dòng và 544.672 ô. Bản sao thử riêng có hai phiên bản kế hoạch 10 và 11 tỷ. W001 từ 27 về 0, bản lệch một đồng bị chặn. Demo chuẩn còn 27 mã chờ.
 - Kết quả cục bộ gồm 495 pytest, 41 Vitest, 13 ca Playwright chuẩn và 2 ca phân nhóm. Kiểm tra bổ sung đăng xuất ba tab, thu hồi quyền, nhiều phiên ghi, tương tác 14 cỡ và đối chiếu tệp. P90 mở Dashboard 705 ms, đổi ngày 627 ms, tìm kiếm 550 ms và lọc chi nhánh 450 ms. Xem ma trận để phân biệt các lượt chạy tiếp nối, giới hạn và kiểm tra chưa thực hiện.
 
+## M6 · Trợ lý AI quản trị
+
+PR [#9](https://github.com/tienpp1/thientien-platform/pull/9) đã merge ngày 16/12/2026 vào `main` ở `73669da`. M6 dùng nhánh `feat/m6-ai-assistant`.
+
+- Tái sử dụng V1, Báo cáo CEO, Hàng hóa, Kế hoạch và phân quyền. Trợ lý chỉ đọc dữ liệu hoặc gợi ý. Bổ sung trạng thái hội thoại và truy vết bằng migration `0007_assistant`.
+- Chạy được trên demo với chế độ cơ bản. Đường gọi Responses kiểm thử qua HTTP giả. Kết nối có phí, nghiệm thu của doanh nghiệp và chính sách cho phép dữ liệu thật có điều kiện riêng.
+- Đánh giá lại 125/125 ca gồm 100 ca phát triển và 25 ca để riêng sau khi sửa tra mã. Bổ sung [5 hội thoại và 34 ví dụ](../m6-nghiep-vu.md). OpenAI thật và dữ liệu thật chưa được kiểm thử.
+- Kiểm tra cục bộ trên mã `f6d943d` có 603 pytest, 41 Vitest, 24 Playwright chuẩn, 25 ảnh trợ lý. P90 mở Dashboard 726 ms, đổi ngày 630 ms, lọc chi nhánh Hàng hóa 1.266 ms. Thời gian tính lại M5 khi có tải cần đo thêm tại M8.
+- Xem [thử ba hội thoại và bàn giao](../m6-tro-ly.md), [ma trận kiểm tra M6](../m6-nghiem-thu.md). Chưa triển khai hoặc thực hiện M7.
+
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ sau khi PR M5 đã merge và có yêu cầu tiếp tục mới làm M6 `feat/m6-ai-assistant`, M7 `feat/m7-knowledge-base`, M8 `feat/m8-deploy-demo`.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ bắt đầu M7 `feat/m7-knowledge-base` sau khi Tiến xác nhận merge M6 và yêu cầu tiếp tục. M8 `feat/m8-deploy-demo` tiếp tục tuân thủ quy trình này.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.

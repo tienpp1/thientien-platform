@@ -1,6 +1,14 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M5.1 trong PR M5
+## Chưa phát hành · M6
+
+- Lọc mã hàng và Kiot trước khi ghép danh mục, kiểm soát truy vấn quá hạn. Giữ ngữ cảnh trong quyền khi hỏi lại, phân biệt W001 và ngày thiếu tồn. Khi mất phản hồi phát hành, Dashboard đọc lại cùng ngày và nhắc đối chiếu phiên bản.
+- Thêm Trợ lý AI quản trị bằng tiếng Việt. Chín công cụ dùng dữ liệu trong quyền, giữ kỳ và phạm vi khi hỏi tiếp, có đường dẫn về nguồn và phản hồi theo mã tra cứu.
+- Thêm chế độ cơ bản ngoại tuyến và bộ kết nối OpenAI Responses cấu hình tại backend. Bảo vệ hạn mức, lọc dữ liệu trước khi gọi, kiểm tra tham chiếu và dựng số liệu tại máy chủ.
+- Migration `0007_assistant` lưu trạng thái hội thoại có thời hạn và thông tin vận hành. Không thay đổi V1, báo cáo lịch sử hoặc quy tắc tính tiền.
+- Bổ sung kiểm tra quyền, HTTP giả, Playwright, bộ đánh giá 125 ca và [hướng dẫn bàn giao](m6-tro-ly.md). Tách đầu ra hồi quy khỏi thư mục bằng chứng các mốc cũ.
+
+## M5.1 trong PR M5 · đã merge #9
 
 - Kiểm tra tư cách nhận phân bổ, khóa giao mới cho nhãn chưa xác minh, giữ số liệu cũ. Rà soát bản sao kế hoạch và dữ liệu số lớn khi nhập Excel.
 - Xem trước theo mã, họ và từ khóa. Kiểm tra lại tác động và quyền khi lưu. Đối soát biên nhận nếu mất phản hồi.
