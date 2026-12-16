@@ -4,12 +4,12 @@ import json
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from pypdf import PdfReader
 
 from app.modules.quan_tri.reports.models import Report
 
-ROOT = Path(__file__).resolve().parents[2] / "data" / "m4" / "refinement-v2" / "exports"
+ROOT = Path(__file__).resolve().parents[2] / "data" / "m5-1" / "regression" / "exports"
 
 
 def verify_allocations() -> None:
@@ -50,6 +50,30 @@ def verify_allocations() -> None:
         print(key, len(report.allocations), "allocations PASS", len(pages), "print pages")
 
 
+def verify_cells(api: Report, book: Workbook) -> None:
+    assert len(book.worksheets) == len(api.tables) + 1
+    for sheet, table in zip(book.worksheets[1:], api.tables, strict=True):
+        if not table.rows:
+            continue
+        cells = list(sheet.values)[-len(table.rows) :]
+        for result, line in zip(cells, table.rows, strict=True):
+            assert result[0] == (line.caption or line.label)
+            assert all(x is None for x in result[1 + len(table.columns) :])
+            for value, col, x in zip(
+                line.values, table.columns, result[1 : 1 + len(table.columns)], strict=True
+            ):
+                if value is None:
+                    assert x == ("—" if col.unit != "day" else None)
+                elif col.unit == "ratio":
+                    assert Decimal(str(x)).quantize(
+                        Decimal(".0001"), rounding=ROUND_HALF_UP
+                    ) == value.quantize(Decimal(".0001"), rounding=ROUND_HALF_UP)
+                else:
+                    assert isinstance(x, int) and x == value.quantize(
+                        Decimal(1), rounding=ROUND_HALF_UP
+                    )
+
+
 def verify() -> None:
     verify_allocations()
     api = Report.model_validate_json((ROOT / "api.json").read_text())
@@ -81,27 +105,7 @@ def verify() -> None:
             assert expected_title in normalized, expected_title
     assert all("Thiên Tiến" in p.extract_text() for p in pdf.pages)
     assert any(p.mediabox.width > p.mediabox.height for p in printed.pages)
-    assert len(book.worksheets) == len(api.tables) + 1
-    for sheet, table in zip(book.worksheets[1:], api.tables, strict=True):
-        if not table.rows:
-            continue
-        cells = list(sheet.values)[-len(table.rows) :]
-        for result, line in zip(cells, table.rows, strict=True):
-            assert result[0] == (line.caption or line.label)
-            assert all(x is None for x in result[1 + len(table.columns) :])
-            for value, col, x in zip(
-                line.values, table.columns, result[1 : 1 + len(table.columns)], strict=True
-            ):
-                if value is None:
-                    assert x == ("—" if col.unit != "day" else None)
-                elif col.unit == "ratio":
-                    assert Decimal(str(x)).quantize(
-                        Decimal(".0001"), rounding=ROUND_HALF_UP
-                    ) == value.quantize(Decimal(".0001"), rounding=ROUND_HALF_UP)
-                else:
-                    assert isinstance(x, int) and x == value.quantize(
-                        Decimal(1), rounding=ROUND_HALF_UP
-                    )
+    verify_cells(api, book)
     for pos, index, column in [
         (0, 0, 4),
         (0, 0, 3),

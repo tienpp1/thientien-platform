@@ -96,7 +96,7 @@ jobs:
           make e2e
           (cd backend && uv run --locked python tests/verify_exports.py)
           (cd frontend && MEASURE_REPORT=1 pnpm exec playwright test measure.e2e.ts)
-          cat data/m4/refinement-v2/benchmarks/metrics.json
+          cat data/m5-1/regression/benchmarks/metrics.json
           createdb -h 127.0.0.1 -U thientien thientien_e2e
           export DATABASE_URL="${DATABASE_URL%/*}/thientien_e2e" M41_GROUP=1
           make migrate
@@ -104,6 +104,15 @@ jobs:
           (cd backend && uv run --locked python tests/block_demo_report.py)
           (cd frontend && pnpm exec playwright test group.e2e.ts)
           (cd backend && uv run --locked python tests/group_demo_report.py verify)
+
+          createdb -h 127.0.0.1 -U thientien thientien_m5
+          export DATABASE_URL="${DATABASE_URL%/*}/thientien_m5" M5_DISPOSABLE=1
+          make migrate
+          (cd backend && uv run --locked python tests/business_demo.py)
+          (cd frontend && pnpm exec playwright test business.e2e.ts)
+          (cd backend && uv run --locked python tests/block_demo_report.py)
+          (cd frontend && M5_BLOCK=1 pnpm exec playwright test business.e2e.ts)
+          (cd backend && uv run --locked python tests/verify_business.py)
 
   demo:
     runs-on: ubuntu-latest

@@ -21,7 +21,7 @@ def simulate() -> None:
     url = make_url(cfg.database_url.get_secret_value())
     if (
         url.host != "127.0.0.1"
-        or url.database not in ("thientien_e2e", "thientien_test")
+        or url.database not in ("thientien_e2e", "thientien_test", "thientien_m5", "thientien_m4")
         or url.query
     ):
         raise SystemExit("Cần database thử nghiệm trên loopback.")

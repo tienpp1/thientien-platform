@@ -86,7 +86,9 @@ def current_user(db: DB, request: Request) -> AuthContext:
     user = db.get(User, session.user_id)
     if not user or user.status != "active":
         raise ApiError(401, "ACCOUNT_LOCKED", "Tài khoản không hoạt động.")
-    session.expires_at = min(now + IDLE, session.created_at + MAX_AGE)
+    # Xác minh quyền thụ động không phải hoạt động của người dùng.
+    if request.headers.get("X-Session-Check") != "passive":
+        session.expires_at = min(now + IDLE, session.created_at + MAX_AGE)
     if user.role == "tech_admin":
         audit(db, request, user.id, "tech." + request.scope["route"].name)
     return load_context(db, user)

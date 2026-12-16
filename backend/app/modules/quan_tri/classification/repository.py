@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from datetime import date
 from itertools import batched
 
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import bindparam, func, literal_column, select
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Session
 
 from app.modules.quan_tri.rules.engine import Catalog, RuleEngine
@@ -48,12 +48,26 @@ def save_catalog(db: Session, engine: RuleEngine, products: Sequence[RuleLine]) 
 
 def persist_catalog(db: Session, catalog: Catalog) -> None:
     """Ghi lại đúng kết quả M2 đã dùng cho V1 khi cổng kiểm tra cho phép."""
+    # M5 duyệt quy tắc trên cả danh mục. Một tham số JSONB mỗi lô để tránh
+    # biên dịch hàng nghìn biểu thức SQL cho từng lần phát hành.
+    table = ProductClassification.__table__
+    columns = [c.name for c in table.c if c.server_default is None]
+    batch_rows = func.jsonb_populate_recordset(
+        literal_column("NULL::product_classification"), bindparam("items", type_=JSONB)
+    ).table_valued(*columns)
+    stmt = insert(ProductClassification).from_select(columns, select(batch_rows))
+    changes = {c: stmt.excluded[c] for c in columns if not table.c[c].primary_key}
+    upsert = stmt.on_conflict_do_update(
+        index_elements=["kiot_code", "product_code", "rule_version"],
+        set_=changes | {"updated_at": func.now(), "classified_at": func.now()},
+    )
     for batch in batched(catalog.items(), 1000):
         rows = [
             {
                 "kiot_code": kiot,
                 "product_code": code,
                 **entry.result.model_dump(
+                    mode="json",
                     exclude={
                         "branch_code",
                         "seller_name",
@@ -61,17 +75,9 @@ def persist_catalog(db: Session, catalog: Catalog) -> None:
                         "blocks",
                         "is_service",
                         "family_key",
-                    }
+                    },
                 ),
             }
             for (kiot, code), entry in batch
         ]
-        stmt = insert(ProductClassification).values(list(rows))
-        immutable = {"kiot_code", "product_code", "rule_version", "created_at"}
-        changes = {col.name: col for col in stmt.excluded if col.name not in immutable}
-        db.execute(
-            stmt.on_conflict_do_update(
-                index_elements=["kiot_code", "product_code", "rule_version"],
-                set_=changes | {"updated_at": func.now(), "classified_at": func.now()},
-            )
-        )
+        db.connection().execute(upsert, {"items": rows})

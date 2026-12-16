@@ -111,7 +111,15 @@ def generate(config: Settings, seed: int, start: date, end: date) -> None:
                         for k in db.scalars(select(Kiot).where(Kiot.is_active).order_by(Kiot.code))
                     ]
                     result = process(db, day, bundles, cache)
-                    if result.status == "PUBLISHED" and day in (date(2026, 11, 30), END):
+                    if (
+                        result.status == "PUBLISHED"
+                        and day in (date(2026, 11, 30), END)
+                        and not db.scalar(
+                            select(t.history.c.id)
+                            .where(t.history.c.month == day.replace(day=1))
+                            .limit(1)
+                        )
+                    ):
                         plans(db, day, result.id)
                         ids = list(
                             db.scalars(

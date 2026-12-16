@@ -124,21 +124,41 @@ export const Section = memo(function Section({
     if (!el) return;
     let branches: { start: number; name: string }[] = [];
     let frame = 0;
+    let resized = true;
     function update() {
       frame = 0;
       if (!el) return;
+      // Đọc kích thước sau khi tất cả bảng đã đặt xong chiều rộng.
+      if (resized) {
+        resized = false;
+        const top = el.querySelector("thead")!.getBoundingClientRect().height;
+        branches = Array.from(
+          el.querySelectorAll<HTMLTableRowElement>('tr[data-level="1"]'),
+        )
+          .filter((row) =>
+            Object.values(report.branches).includes(
+              row.cells[0].textContent!.split(" · ")[0],
+            ),
+          )
+          .map((row) => ({
+            start: row.offsetTop - top,
+            name: row.cells[0].textContent!,
+          }))
+          .reverse();
+      }
       const left = el.scrollLeft > 1;
       const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 1;
       setEdge((left ? 1 : 0) + (right ? 2 : 0));
       const name = branches.find((b) => el.scrollTop > b.start)?.name ?? "";
-      if (context.current && context.current.textContent !== name)
-        context.current.textContent = name;
+      const position = name ? "Dòng đầu · " + name : "";
+      if (context.current && context.current.textContent !== position)
+        context.current.textContent = position;
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
     }
-    const observer = new ResizeObserver(() => {
-      const width = el.clientWidth;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
       el.toggleAttribute("data-fit", width <= 1050);
       const label =
         width < 560 ? 116 : width < 720 ? 140 : width <= 1050 ? 160 : 200;
@@ -149,20 +169,7 @@ export const Section = memo(function Section({
         String(Math.max(1, Math.floor((width - label) / minimum))),
       );
       el.style.scrollPaddingInlineStart = label + "px";
-      const top = el.querySelector("thead")!.getBoundingClientRect().height;
-      branches = Array.from(
-        el.querySelectorAll<HTMLTableRowElement>('tr[data-level="1"]'),
-      )
-        .filter((row) =>
-          Object.values(report.branches).includes(
-            row.cells[0].textContent!.split(" · ")[0],
-          ),
-        )
-        .map((row) => ({
-          start: row.offsetTop - top,
-          name: row.cells[0].textContent!,
-        }))
-        .reverse();
+      resized = true;
       schedule();
     });
     observer.observe(el);

@@ -74,6 +74,16 @@ def test_complete_groups_and_gap() -> None:
     ]
     groups = inventory(period, {d: values}, set())[-1]
     assert groups.rows[0].values == [13, None]
+    assert "Chưa có bản phát hành" in groups.note and "Thiếu bản chụp" not in groups.note
+    prior = date(2026, 12, 1)
+    data.history[prior] = 1
+    gap = inventory(period, {d: values}, set())[-1]
+    assert "Thiếu bản chụp tồn ngày 01/12" in gap.note
+    restricted = inventory(period, {d: values, prior: values}, {prior})
+    assert "Chưa phát hành bảng nhóm ngày 01/12" in restricted[-1].note
+    assert "Thiếu bản chụp" not in restricted[-1].note
+    assert restricted[-1].rows[0].values == [13, None]
+    assert restricted[0].rows[0].values == [13, 13]
     for code in ("G1", "G2", "G3", "G4"):
         assert [r.label for r in groups.rows].count(GROUP_NAMES[code]) == 2
     assert sum(v.values[0] or 0 for v in groups.rows if v.level == 3) == 13

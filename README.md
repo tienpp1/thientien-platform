@@ -56,3 +56,7 @@ docker compose -f infra/docker-compose.prod.yml config -q
 Dừng API và Next.js dev trước khi chạy Playwright. Giữ Postgres với đủ 71 ngày đã xử lý bằng `make demo-seed`. Tải Chromium một lần bằng `(cd frontend && pnpm exec playwright install chromium --only-shell)`. Chạy `make e2e` sau khi build. Playwright tự bật API và Next.js tạm thời trên cổng 8000 và 3000. Kiểm thử chỉ dùng máy cục bộ.
 
 Hook pre-commit chạy Gitleaks bằng Docker trên thay đổi đã stage và chạy lint. CI kiểm tra toàn bộ lịch sử Git, cấu hình Compose, backend trên PostgreSQL 16, client OpenAPI, frontend và đăng nhập sáu tài khoản.
+
+## Quản trị M5
+
+Xem [hướng dẫn Hàng hóa, Kế hoạch tháng, Phân loại và Cài đặt nghiệp vụ](docs/m5-nghiep-vu.md), [nghiệm thu M5](docs/m5-nghiem-thu.md) và [kiểm toán M5.1](docs/m5-1-nghiem-thu.md). Chạy migration trước khi mở phiên bản mới. Chỉ thử lưu, duyệt và chạy lại báo cáo trên bản sao demo riêng.

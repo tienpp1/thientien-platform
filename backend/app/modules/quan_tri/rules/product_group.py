@@ -26,6 +26,17 @@ def family_key(name: str) -> str:
     return words(value)
 
 
+def matches(rule: GroupRule, kiot: str, code: str, family: str, title: str) -> bool:
+    if rule.kiot_code and rule.kiot_code != kiot:
+        return False
+    if rule.scope == "code":
+        return clean(rule.pattern).upper() == clean(code).upper()
+    pattern = words(rule.pattern)
+    return bool(pattern) and (
+        pattern == family if rule.scope == "family" else f" {pattern} " in f" {title} "
+    )
+
+
 class GroupClassifier:
     def __init__(self, config: RuleConfig, learned: tuple[GroupRule, ...]) -> None:
         # Thứ tự cố định kể cả sau khi lưu JSONB.
@@ -41,16 +52,9 @@ class GroupClassifier:
             key=lambda rule: (rank[rule.scope], -rule.priority, rule.id),
         )
 
-    def _learned(self, code: str, family: str, title: str) -> GroupRule | None:
+    def _learned(self, kiot: str, code: str, family: str, title: str) -> GroupRule | None:
         for rule in self.learned:
-            if rule.scope == "code" and clean(rule.pattern).upper() == clean(code).upper():
-                return rule
-            pattern = words(rule.pattern)
-            if not pattern:
-                continue
-            if rule.scope == "family" and pattern == family:
-                return rule
-            if rule.scope == "keyword" and f" {pattern} " in f" {title} ":
+            if matches(rule, kiot, code, family, title):
                 return rule
         return None
 
@@ -88,7 +92,7 @@ class GroupClassifier:
             else [main]
         )
         normalized = [words(part) for part in parts]
-        learned = self._learned(row.code, family, title)
+        learned = self._learned(row.kiot, row.code, family, title)
         if learned:
             group: ProductGroup = learned.group_code
             rule = "R58"

@@ -4,7 +4,7 @@ import { parseEnv } from "node:util";
 import type { Schema } from "../src/lib/api";
 import { valueText } from "../src/lib/report";
 
-const root = "../data/m4/refinement-v2/";
+const root = "../data/m5-1/regression/";
 const screens = root + "screens/";
 const sizes = [
   [320, 568],
@@ -69,6 +69,21 @@ async function shot(page: Page, name: string) {
 }
 async function jump(page: Page, id: string) {
   const link = page.locator('.jump a[href="#' + id + '"]');
+  // Trên điện thoại, mở phần bị khuất bằng nút mũi tên trước khi chạm.
+  const direction = await link.evaluate((a) => {
+    const box = a.parentElement!.getBoundingClientRect();
+    const bounds = a.getBoundingClientRect();
+    return bounds.right > box.right + 1
+      ? "phải"
+      : bounds.left < box.left - 1
+        ? "trái"
+        : "";
+  });
+  if (direction)
+    await page
+      .getByRole("button", { name: "Các mục bên " + direction })
+      .click();
+  await expect(link).toHaveCSS("opacity", "1");
   await link.click();
   await expect(link).toHaveAttribute("aria-current", "location");
   await expect(link).toBeInViewport({ ratio: 0.98 });
@@ -134,10 +149,27 @@ test("Điều hướng, cuộn và số liệu trên 14 khung nhìn", async ({ p
       ).toBeVisible();
     await jump(page, "detail");
     if (await bar.evaluate((e) => e.clientWidth < e.scrollWidth)) {
-      if (width === 390) await shot(page, "navigation-mobile-start");
+      if (width === 390) {
+        const partial = bar
+          .locator("a[data-partial]:not([aria-current])")
+          .first();
+        await expect(partial).toHaveCSS("opacity", "0");
+        await expect(partial).toHaveCSS("pointer-events", "none");
+        await shot(page, "navigation-mobile-start");
+      }
       const b = (await bar.boundingBox())!;
       const x = Math.floor(b.x + b.width - 12),
         y = Math.floor(b.y + 18);
+      // Đợi cả quán tính vuốt và căn chỉnh của trình duyệt trước khi
+      // chuyển riêng tới cuối thanh, tránh hai chuyển động tranh nhau.
+      await bar.evaluate((e) => {
+        e.removeAttribute("data-swipe-end");
+        e.addEventListener(
+          "scrollend",
+          () => e.setAttribute("data-swipe-end", ""),
+          { once: true },
+        );
+      });
       for (const delta of [0, 40, 90, 150]) {
         await cdp.send("Input.dispatchTouchEvent", {
           type: delta ? "touchMove" : "touchStart",
@@ -151,7 +183,21 @@ test("Điều hướng, cuộn và số liệu trên 14 khung nhìn", async ({ p
       await expect
         .poll(() => bar.evaluate((e) => e.scrollLeft))
         .toBeGreaterThan(0);
+      await expect(bar).toHaveAttribute("data-swipe-end", "");
+      await expect(bar.locator("a:not([data-partial])").first()).toBeInViewport(
+        { ratio: 0.98 },
+      );
       await bar.evaluate((e) => (e.scrollLeft = e.scrollWidth));
+      // scrollLeft thay đổi trước khi trình duyệt phát scroll và React
+      // cập nhật mép thanh. Kiểm tra mục cuối đã dùng được trước khi chụp.
+      const last = bar.locator('a[href="#group"]');
+      await expect(page.locator(".jump")).toHaveAttribute("data-edge", "end");
+      await expect(last).toHaveCSS("opacity", "1");
+      await expect(last).toHaveCSS("pointer-events", "auto");
+      await expect(last).toBeInViewport({ ratio: 0.98 });
+      await expect(
+        page.getByRole("button", { name: "Các mục bên phải" }),
+      ).toBeDisabled();
       if (width === 390) await shot(page, "navigation-mobile-end");
       await page.locator(".jump button").first().click();
       await bar.evaluate((e) => (e.scrollLeft = 0));
