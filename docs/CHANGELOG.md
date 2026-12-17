@@ -2,6 +2,11 @@
 
 ## Chưa phát hành · M6
 
+- Sửa kỳ của trợ lý trên PR #10 sau `62a4a50`. Lời dẫn “cho tôi xem” giữ nguyên ngày được hỏi. Khi so sánh, tính hai ngày riêng hoặc hai kỳ lũy kế theo yêu cầu. Nêu ngày thiếu dữ liệu, hỏi lại nếu thiếu vế và từ chối chi nhánh ngoài quyền trước khi xử lý câu mơ hồ.
+
+- Giữ chỉ tiêu qua câu hỏi nối tiếp về ngày và chi nhánh. Phân biệt “không tính đơn chờ”, “đơn chưa hoàn thành” và “tính cả đơn chờ”. So sánh đúng chỉ tiêu trên hai nguồn và kiểm quyền khi hỏi tiền bán dự kiến của hàng mua.
+- Sửa xếp hạng và tỷ trọng theo chỉ tiêu đã chọn. Ví dụ, yêu cầu doanh thu dự kiến dùng cả phần đơn chờ khi tìm chi nhánh đứng đầu.
+- Bổ sung đối chiếu SQL nguồn cho tìm kiếm không dấu và danh sách xếp theo giá. Kiểm tổng trước khi phân trang, thứ tự và cảnh báo giới hạn.
 - Rà soát PR #10. Phân biệt loại trừ với chỉ xem giao dịch nội bộ, giữ ngày bắt đầu của kỳ viết tắt, kế thừa riêng ngày hay lũy kế và tách tiến độ kế hoạch khỏi so sánh hai ngày.
 - Chấm từng lượt theo phạm vi và nguồn đã xác định trước. Thêm kiểm thử tráo bộ lọc, bản phát hành và mốc so sánh. Giữ nguyên đề 125 tình huống.
 - Cho mô hình chọn nghiệp vụ từ tín hiệu đã lọc khi đủ quyền, kiểm tra hướng giao dịch và tham chiếu trước khi trả số. Tôn trọng `LLM_ALLOW_EXTERNAL=false` cả trong demo. Đã thử SDK bằng HTTP mô phỏng.

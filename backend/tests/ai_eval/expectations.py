@@ -419,6 +419,47 @@ def audit_catalog(db: Session, e: Evidence, t: Target, account: str, run: int) -
         assert cells["inventory"] == str(value or 0)
 
 
+def audit_listing(db: Session, e: Evidence, run: int, *, by_price: bool) -> None:
+    """Reconcile the two CEO listings against raw demo records, before pagination."""
+    # Demo codes are already canonical. Include stock-only SKUs independently
+    # of the catalogue service and compute the totals over all matching rows.
+    result = db.execute(
+        text("""
+        with stock as (
+            select kiot_code, product_code as code, min(product_name) as name,
+                   sum(close_qty) as units, sum(close_value) as amount
+            from src_stock_line where run_id=:r group by kiot_code,product_code
+        ), entries as (
+            select kiot_code,code,coalesce(p.name,s.name) as name,p.base_price,
+                   coalesce(s.units,p.on_hand) as qty,coalesce(s.amount,0) as amount
+            from (select * from src_product where run_id=:r) p
+            full join stock s using (kiot_code,code)
+        )
+        select kiot_code,code,base_price,qty,amount,count(*) over () as matches,
+               sum(qty) over () as units,sum(amount) over () as total
+        from entries
+        where :price or (kiot_code in ('DN_CU','DN_MOI') and qty<>0
+                         and lower(unaccent(name)) like '%may lanh den%')
+        order by case when :price then base_price end desc nulls last, kiot_code,code
+        limit :cap
+        """),
+        dict(r=run, price=by_price, cap=50 if by_price else 15),
+    ).all()
+    assert result
+    totals = {x.key: x.value for x in e.data}
+    for field in ("matches", "units", "total"):
+        assert totals[field] == str(result[0]._mapping[field])
+    assert len(e.rows) == len(result)
+    for row, item in zip(e.rows, result, strict=True):
+        assert row.label.split(" · ", 2)[:2] == [item.code, item.kiot_code]
+        cells = {x.key: x.value for x in row.data}
+        assert cells["price"] == (str(item.base_price) if item.base_price is not None else None)
+        assert cells["quantity"] == str(item.qty)
+        assert cells["inventory"] == str(item.amount)
+    if result[0].matches > len(result):
+        assert any(f"Hiển thị {len(result)} mã đầu tiên" in w for w in e.warnings)
+
+
 def audit_turns(case: dict[str, Any], turns: list[Answer], db: Session) -> None:
     assert len(turns) == len(case["turns"])
     for j, a in enumerate(turns, 1):
@@ -442,6 +483,8 @@ def audit_turns(case: dict[str, Any], turns: list[Answer], db: Session) -> None:
                 audit_plan(db, e, t, run, expected)
             if t.tool == "search_products":
                 audit_catalog(db, e, t, case["account"], run)
+                if case["id"] in {"HANG-050", "HANG-051"}:
+                    audit_listing(db, e, run, by_price=case["id"] == "HANG-051")
             if t.tool in {"get_sales", "get_purchases", "get_inventory"} and case["account"] in {
                 "ceo.demo",
                 "qlcn.danang.demo",

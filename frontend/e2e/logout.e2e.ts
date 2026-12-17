@@ -148,10 +148,15 @@ if (process.env.M4_DISPOSABLE === "1") {
       await both;
       await route.fulfill({ response });
     });
-    await page.evaluate(() => {
-      window.dispatchEvent(new Event("scope-denied"));
-      window.dispatchEvent(new Event("scope-denied"));
-    });
+    // Observe each request leaving the page. The barrier above keeps both
+    // responses pending until the server has rejected both session checks.
+    for (let i = 0; i < 2; i++) {
+      const issued = page.waitForRequest("**/api/auth/me", { timeout: 5000 });
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event("scope-denied")),
+      );
+      await issued;
+    }
     await cleared(page);
     expect({ auth, redirects }).toEqual({ auth: 2, redirects: 1 });
   });

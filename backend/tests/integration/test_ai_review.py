@@ -4,6 +4,7 @@ import json
 import secrets
 from dataclasses import replace
 from datetime import date
+from decimal import Decimal
 from typing import cast
 from unittest.mock import patch
 from uuid import uuid4
@@ -275,3 +276,119 @@ def test_auditor_rejects_self_consistent_wrong_answers(platform_db: Platform) ->
     result.evidence.reverse()
     with pytest.raises(AssertionError):
         audit_turns(case, [result], p.db)
+
+
+@pytest.mark.parametrize("use_sdk", [False, True])
+def test_periods_against_published_documents(platform_db: Platform, use_sdk: bool) -> None:
+    """Expected dates come from the question, never from a tool or the returned evidence."""
+    p = platform_db
+    cfg = p.config
+    cfg.llm_provider = "openai" if use_sdk else "auto"
+    cfg.llm_allow_external = True
+    cfg.llm_daily_tokens = 1000000
+    cfg.llm_model = "synthetic"
+    cfg.openai_api_key = SecretStr(secrets.token_hex()) if use_sdk else None
+    wire = Responses("interpret")
+    cast(FastAPI, p.client.app).state.ai_transport = httpx.MockTransport(wire)
+    assert p.login("ceo.demo") == 200
+    source = DemoSource(2026, {k: 80 for k in SIZES})
+    first, second = date(2026, 12, 8), date(2026, 12, 7)
+    runs = {d: process(p.db, d, source.day(d)).id for d in (second, first)}
+    p.db.commit()
+
+    def ask(question: str) -> Answer:
+        before = len(wire.payloads)
+        response = p.client.post(
+            "/api/quan-tri/ai/ask",
+            headers=p.csrf(),
+            json=dict(
+                conversation=str(uuid4()), turn=1, request_id=str(uuid4()), question=question
+            ),
+        )
+        assert response.status_code == 200
+        answer = Answer.model_validate(response.json())
+        if answer.outcome == "answer":
+            assert answer.provider == ("openai" if use_sdk else "mock")
+            assert len(wire.payloads) - before == (2 if use_sdk else 0)
+        return answer
+
+    for question, daily in [
+        ("Cho tôi xem doanh thu ngày 08/12/2026 tại Đà Nẵng so với hôm liền trước", True),
+        ("So sanh DT ngay 08/12/26 voi ngay 07/12/26 o Da Nang", True),
+        ("Doanh thu lũy kế đến ngày 08/12/2026 tại Đà Nẵng so với ngày trước", False),
+    ]:
+        a = ask(question)
+        assert a.outcome == "answer" and len(a.evidence) == 2
+        amounts = []
+        for day, item in zip((first, second), a.evidence, strict=True):
+            start = day if daily else day.replace(day=1)
+            expected = p.db.scalar(
+                text(
+                    "select sum(amount) from v1_sale where status='COMPLETED' and not is_internal "
+                    "and branch_code='DN' and run_id=:run and doc_date between :start and :end"
+                ),
+                dict(run=runs[day], start=start, end=day),
+            )
+            assert expected is not None
+            amounts.append(int(expected))
+            assert item.data_date == day and item.run_id == runs[day]
+            assert item.scope_applied == "Đà Nẵng" and item.source == "V1 đã phát hành"
+            assert item.period == ("" if daily else "01/12/2026 - ") + f"{day:%d/%m/%Y}"
+            assert {f.key: f.value for f in item.data}["sales"] == str(expected)
+        assert {f.key: f.value for f in a.evidence[0].data}["delta"] == str(amounts[0] - amounts[1])
+
+    for metric, condition, label in [
+        ("Đơn chưa hoàn thành", "status='PENDING'", "Đơn chưa hoàn thành"),
+        ("Doanh thu không tính đơn chờ", "status='COMPLETED'", "Hoàn thành"),
+        ("Doanh thu dự kiến", "true", "Dự kiến"),
+    ]:
+        pair = ask(f"{metric} ngày 08/12/2026 so với ngày trước")
+        assert pair.outcome == "answer" and pair.message.startswith(label + " · ")
+        totals = [
+            int(
+                p.db.scalar(
+                    text(
+                        "select coalesce(sum(amount),0) from v1_sale where run_id=:run "
+                        "and doc_date=:day and not is_internal and " + condition
+                    ),
+                    dict(run=runs[d], day=d),
+                )
+                or 0
+            )
+            for d in (first, second)
+        ]
+        assert {f.key: f.value for f in pair.evidence[0].data}["delta"] == str(
+            totals[0] - totals[1]
+        )
+
+    for metric, condition, key in [
+        ("doanh thu dự kiến", "true", "forecast"),
+        ("đơn chưa hoàn thành", "v.status='PENDING'", "pending"),
+    ]:
+        ranking = ask(f"Chi nhánh nào có {metric} cao nhất ngày 08/12/2026?")
+        assert ranking.outcome == "answer"
+        expected_rows = p.db.execute(
+            text(
+                "select b.name,coalesce(sum(v.amount) filter(where " + condition + "),0) "
+                "from v1_sale v join branch b on b.code=v.branch_code "
+                "where run_id=:run and doc_date=:day and not is_internal group by b.name"
+            ),
+            dict(run=runs[first], day=first),
+        ).all()
+        ordered = sorted(expected_rows, key=lambda row: (-row[1], row[0]))
+        assert ordered
+        rows = ranking.evidence[0].rows
+        assert [(r.label, r.data[0].key, r.data[0].value) for r in rows] == [
+            (branch, key, str(amount)) for branch, amount in ordered
+        ]
+        assert rows[0].data[0].formatted in ranking.message
+        assert rows[0].label in ranking.message
+        basis = sum(amount for _, amount in ordered)
+        for row, (_, amount) in zip(rows, ordered, strict=True):
+            share = next(f for f in row.data if f.key == "share")
+            assert share.value == (str(Decimal(amount) / basis) if basis else None)
+
+    missing = ask("Doanh thu ngày 08/12/2026 so với ngày sau")
+    assert missing.outcome == "missing" and "Chưa thể so sánh" in missing.message
+    assert "08/12/2026" in missing.message and "09/12/2026" in missing.message
+    assert not any(f.key == "delta" for item in missing.evidence for f in item.data)

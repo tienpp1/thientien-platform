@@ -16,6 +16,14 @@ Dùng **Hội thoại mới** trước mỗi chuỗi. Enter gửi, Shift+Enter x
 
 Quản lý Đà Nẵng thử “Tồn kho” rồi “Còn Hà Nội?”. Thu mua thử “Thu mua thuần”. Hai tài khoản chỉ nhận dữ liệu thuộc phạm vi được cấp. Tài khoản nhân viên không có mô-đun Quản trị không được sử dụng. Giao diện không có lệnh phê duyệt, sửa số hay phát hành qua chat.
 
+## Chọn kỳ và so sánh
+
+- Với doanh thu và thu mua, ghi “ngày 08/12/2026” để hỏi số phát sinh trong ngày. Ghi “tới ngày 08/12/2026” hoặc “lũy kế đến ngày 08/12/2026” để tính từ đầu tháng. “Từ 05/12 tới 08/12/2026” tính cả hai đầu.
+- “Ngày trước” và “ngày sau” theo mốc đầu của phép so sánh hoặc ngày đã chọn trong hội thoại. “Hôm qua” và “hôm nay” theo lịch Việt Nam. Khi hỏi lại, kiểm tra tên chi nhánh trên thẻ số liệu.
+- “Không tính đơn chờ” chọn doanh thu hoàn thành. “Tính cả đơn chờ” chọn doanh thu dự kiến. “Đơn chưa hoàn thành” chỉ xem phần chờ. Hỏi tiếp “Còn ngày trước?” để giữ chỉ tiêu. Khi so sánh hãy kiểm tra cả nhãn chỉ tiêu và hai mốc trên thẻ.
+- Mỗi vế dùng bản phát hành tương ứng. Chênh lệch bằng vế đầu trừ vế sau. Với hai kỳ lũy kế, mỗi kỳ bắt đầu từ ngày 01 tháng của chính mốc đó. Khi thiếu bản phát hành, mốc gần nhất là gợi ý để hỏi lại.
+- Nên nêu rõ ngày, tháng và năm ở cả hai vế khi qua năm. Nếu muốn đối chiếu một khoảng nhiều ngày với một ngày riêng, hãy hỏi thành hai câu độc lập. Nguồn V1 hiện phục vụ câu hỏi theo ngày, không tách ca sáng hoặc tối. Xem [các cặp số trên demo](m6-nghiep-vu.md#kiểm-tra-kỳ-ngay-trên-thẻ-trả-lời).
+
 ## Dữ liệu, quyền và giới hạn
 
 Áp dụng AGENTS §§0, 3–10, 12–14 và ADR-005. Backend nhận `POST /api/quan-tri/ai/ask` với cookie phiên, CSRF, UUID hội thoại, số lượt tăng dần, UUID yêu cầu, câu hỏi tối đa 600 ký tự và ngữ cảnh trang tùy chọn. OpenAPI sinh kiểu ở `frontend/src/lib/schema.ts`. Ý định đóng trong `ai/contracts.py`, kiểm quyền trong `policy.py`, điều phối trong `router.py`. Chỉ chạy các truy vấn đọc đã định nghĩa trong `tools.py`. Kiểm lại phiên, phạm vi và mốc thay đổi dữ liệu trước khi trả kết quả. Trường tiền là chuỗi đồng, tỷ lệ tính bằng Decimal. Không có SQL do mô hình tạo.

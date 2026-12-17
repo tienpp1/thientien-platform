@@ -547,7 +547,17 @@ def aggregate(
             fact("forecast", "Điều chuyển dự kiến" if i.internal else "Dự kiến", done + pending),
         ]
 
-    e.data = amounts(selected)
+    # Ranking, shares and the headline must use the same amount. Preserve
+    # every other fact and the default order for ungrouped results.
+    metric_key = i.focus or ("forecast" if i.forecast and tool == Tool.SALE else "")
+
+    def measures(items: list[Any]) -> list[Fact]:
+        values = amounts(items)
+        if metric_key and grouped:
+            values.sort(key=lambda x: x.key != metric_key)
+        return values
+
+    e.data = measures(selected)
     if tool == Tool.SALE:
         e.warnings.append(
             "Điều chuyển nội bộ, đã loại khỏi doanh thu."
@@ -567,15 +577,19 @@ def aggregate(
         else:
             e.warnings.append("Đã tách nhập nội bộ khỏi thu mua.")
     ranked = sorted(
-        ((k, amounts(v)) for k, v in grouped.items()),
-        key=lambda x: (-int(x[1][0].value or 0), x[0]),
+        ((k, measures(v)) for k, v in grouped.items()),
+        key=lambda x: (x[1][0].value is None, -int(x[1][0].value or 0), x[0]),
     )
+    basis = e.data[0].value
     for key, values in ranked[: i.limit]:
+        amount = values[0].value
         values.append(
             fact(
                 "share",
                 "Tỷ trọng",
-                safe_ratio(int(values[0].value or 0), int(e.data[0].value or 0)),
+                safe_ratio(int(amount), int(basis))
+                if amount is not None and basis is not None
+                else None,
                 "%",
             )
         )

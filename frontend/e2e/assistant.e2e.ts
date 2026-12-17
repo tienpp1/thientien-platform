@@ -78,6 +78,169 @@ async function ask(p: Page, q: string) {
 }
 
 if (process.env.M4_DISPOSABLE === "1") {
+  test("Kỳ ngày · lời dẫn, hai ngày riêng và hai mốc lũy kế", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 1100 });
+    await login(page, "ceo");
+    const day = "08/12/2026",
+      previous = "07/12/2026";
+    const daily = [day, previous];
+    const figures = ["1.122.105.600", "1.100.070.840"];
+    for (const [name, question, periods, amounts, headline] of [
+      [
+        "polite",
+        "Cho tôi xem doanh thu ngày 08/12/2026",
+        [day],
+        [figures[0]],
+        figures[0],
+      ],
+      [
+        "ascii",
+        "Cho toi xem doanh thu ngay 08/12/2026",
+        [day],
+        [figures[0]],
+        figures[0],
+      ],
+      [
+        "purchase",
+        "Tôi muốn xem thu mua ngày 08/12/2026",
+        [day],
+        ["531.039.050"],
+        "531.039.050",
+      ],
+      [
+        "dates",
+        "So sánh doanh thu ngày 08/12/2026 với ngày 07/12/2026",
+        daily,
+        figures,
+        "22.034.760",
+      ],
+      [
+        "relative",
+        "Doanh thu ngày 08/12/2026 so với ngày trước",
+        daily,
+        figures,
+        "22.034.760",
+      ],
+      [
+        "mtd",
+        "So sánh doanh thu lũy kế đến ngày 08/12/2026 với ngày 07/12/2026",
+        daily.map((d) => "01/12/2026 - " + d),
+        ["8.721.239.090", "7.599.133.490"],
+        "1.122.105.600",
+      ],
+    ] as const) {
+      await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+      const { card, result } = await ask(page, question);
+      expect(result.evidence?.map((e) => e.period)).toEqual(periods);
+      const title = card.getByRole("heading", { level: 2 });
+      await expect(title).toContainText(headline + " đ");
+      for (const [n, period] of periods.entries()) {
+        const source = result.evidence![n];
+        expect(source.scope_applied).toBe("Toàn công ty");
+        expect(source.source).toBe("V1 đã phát hành");
+        await expect(card).toContainText(period);
+        await expect(card).toContainText(amounts[n] + " đ");
+        await expect(
+          card.getByRole("link", { name: /Mở nguồn/ }).nth(n),
+        ).toHaveAttribute("href", new RegExp("run_id=" + source.run_id + "$"));
+        if (periods.length === 2) await expect(title).toContainText(period);
+      }
+      await expect(card).toContainText("V1 đã phát hành");
+      await screen(page, "ceo", "review-day-" + name);
+    }
+    for (const [metric, label, value] of [
+      ["doanh thu dự kiến", "Dự kiến", "547.067.160"],
+      ["đơn chưa hoàn thành", "Đơn chưa hoàn thành", "30.729.820"],
+    ]) {
+      await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+      const { card } = await ask(
+        page,
+        "Chi nhánh nào có " + metric + " cao nhất ngày 08/12/2026?",
+      );
+      await expect(card.getByRole("heading", { level: 2 })).toContainText(
+        "Đà Nẵng đứng đầu · " + label + " · " + value + " đ",
+      );
+      await screen(
+        page,
+        "ceo",
+        metric.startsWith("doanh thu")
+          ? "review-rank-forecast"
+          : "review-rank-pending",
+      );
+    }
+  });
+
+  for (const role of ["ceo", "qlcn.danang"]) {
+    test(
+      "Kỳ ngày · giữ phạm vi Đà Nẵng khi lùi một ngày · " + role,
+      async ({ page }) => {
+        await page.setViewportSize({
+          width: role === "ceo" ? 1200 : 390,
+          height: role === "ceo" ? 1080 : 844,
+        });
+        await login(page, role);
+        for (const [name, question, day, amount] of [
+          [
+            "branch",
+            "Cho tôi xem doanh thu ngày 09/12/2026" +
+              (role === "ceo" ? " ở Đà Nẵng" : ""),
+            "09/12/2026",
+            "475.037.000",
+          ],
+          ["follow", "Còn ngày trước?", "08/12/2026", "516.337.340"],
+        ]) {
+          const { card, result } = await ask(page, question);
+          expect(result.evidence).toMatchObject([
+            {
+              period: day,
+              scope_applied: "Đà Nẵng",
+              source: "V1 đã phát hành",
+            },
+          ]);
+          await expect(card.getByRole("heading", { level: 2 })).toContainText(
+            amount + " đ",
+          );
+          for (const s of [day, "Đà Nẵng", "V1 đã phát hành"])
+            await expect(card).toContainText(s);
+          await screen(page, role, "review-day-" + name + "-" + role);
+        }
+        const comparison = await ask(page, "So với Hà Nội?");
+        if (role === "ceo") {
+          expect(comparison.result.evidence).toMatchObject(
+            ["Đà Nẵng", "Hà Nội"].map((scope_applied) => ({
+              period: "08/12/2026",
+              scope_applied,
+              source: "V1 đã phát hành",
+            })),
+          );
+          for (const value of ["516.337.340", "370.774.600", "145.562.740"])
+            await expect(comparison.card).toContainText(value + " đ");
+        } else {
+          expect(comparison.result).toMatchObject({
+            outcome: "deny",
+            evidence: [],
+            suggestions: [],
+            reference: "",
+          });
+          expect(comparison.result.message).not.toMatch(/\d|Hà Nội|chênh/i);
+          await expect(comparison.card.getByRole("link")).toHaveCount(0);
+        }
+        await screen(page, role, "review-scope-" + role);
+        if (role !== "ceo") {
+          const next = await ask(page, "Doanh thu ngày 08/12/2026 tại Đà Nẵng");
+          expect(next.result.evidence).toMatchObject([
+            { period: "08/12/2026", scope_applied: "Đà Nẵng" },
+          ]);
+          await expect(
+            next.card.getByRole("heading", { level: 2 }),
+          ).toContainText("516.337.340 đ");
+        }
+      },
+    );
+  }
+
   test("Rà PR10 · loại giao dịch, ngày rút gọn và ngữ cảnh", async ({
     page,
   }) => {

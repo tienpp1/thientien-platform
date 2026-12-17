@@ -10,18 +10,60 @@ from app.platform.permissions.policy import AuthContext
 from ..rules.normalize import clean, fold
 from .contracts import Intent, Movement, Question, Stop, Tool
 from .knowledge import lookup
-from .policy import deny
+from .policy import check_branch, deny
 
 
 def contains(text: str, pattern: str) -> bool:
     return bool(re.search(rf"\b(?:{pattern})\b", text))
 
 
-def periods(s: str, today: date, last: date, i: Intent) -> None:
-    """§8.1. Resolve relative dates against local time, never against the demo clock."""
+# Accept either the time word or its ASCII spelling. A different accented
+# word ("tôi", "đèn", "thắng", …) is a boundary, even next to a date.
+_TIME_WORDS = {fold(word): word for word in ("tới", "đến", "từ", "tháng", "hôm", "trước", "sau")}
+
+
+def _time_token(match: re.Match[str]) -> str:
+    word = match[0]
+    plain = fold(word)
+    if plain in _TIME_WORDS and word not in (plain, _TIME_WORDS[plain]):
+        return "_"
+    return plain
+
+
+def _time_text(raw: str, today: date) -> str:
+    """Keep Vietnamese homographs distinct in the time grammar only (§8.1, §12)."""
+    original = clean(raw).casefold()
+    if re.search(r"\b(?:tối|sáng|chiều|đêm) (?:ngày|hôm|\d{1,2}/)", original):
+        raise Stop("clarify", "Nguồn báo cáo chỉ có số theo ngày. Bạn muốn xem cả ngày nào?")
+    s = re.sub(r"\w+", _time_token, original)
+    # "Cho tới ngày" is an endpoint. In "cho toi xem", the verb already
+    # separates the pronoun from the date. Only mask possessives and requests
+    # for help that may put the unaccented pronoun right beside "ngay".
+    s = re.sub(r"\b(giup|dum|cua|chung) toi\b", r"\1 _", s)
+    if contains(s, r"buoi (?:sang|chieu|toi)|ban dem"):
+        raise Stop("clarify", "Bạn muốn xem số liệu cho cả ngày nào?")
     s = re.sub(r"(\d{1,2}) thang (\d{1,2}) nam (\d{4})", r"\1/\2/\3", s)
+    s = re.sub(r"\b(ngay|hom) (\d{1,2}) thang (\d{1,2})\b", r"\1 \2/\3", s)
+    # Absolute deictic dates use the business clock. “Ngày trước” instead
+    # refers to a date in this request or to the last conversational anchor.
+    for pattern, offset in ((r"(?:ngay )?hom nay", 0), (r"(?:ngay )?hom qua", -1), ("ngay mai", 1)):
+        s = re.sub(rf"\b{pattern}\b", f"ngay {today + timedelta(days=offset):%d/%m/%Y}", s)
+    return re.sub(r"\b(?:hom|ngay) (?:lien |ke )?(truoc|sau)\b", r"ngay \1", s)
+
+
+def _date_mode(prefix: str) -> str:
+    """Qualify a date by the words directly introducing it, never by a global token."""
+    if re.search(r"\b(?:den|toi|chot)(?: het)?(?: cuoi)?(?: ngay| hom| moc)?\s*$", prefix):
+        return "cumulative"
+    if re.search(r"\b(?:ngay|hom|rieng)(?: la)?\s*$", prefix):
+        return "daily"
+    return ""
+
+
+def periods(raw: str, today: date, last: date, i: Intent) -> None:
+    """§8.1. Resolve the primary period, then the comparison against that anchor."""
+    s = _time_text(raw, today)
     prev = i.day or last
-    s = re.sub(r"\b(?:hom|ngay) (?:lien )?(truoc|sau)\b", r"ngay \1", s)
     if (
         not i.tools or Tool.SALE in i.tools or Tool.BUY in i.tools or Tool.PLAN in i.tools
     ) and re.search(
@@ -36,71 +78,104 @@ def periods(s: str, today: date, last: date, i: Intent) -> None:
         lambda m: m[1] + m[2][m[2].index("/") :] + " den " + m[2],
         s,
     )
-    explicit = re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])", s)
+    # A month may precede an endpoint ("tháng 12/2026 đến ngày 10").
+    # Resolve it before rejecting genuinely incomplete numeric dates.
+    s = re.sub(
+        r"\bthang (\d{1,2})(?:[/ ](?:nam )?(\d{4}))? (?:cho )?(?:den|toi)(?: het)? "
+        r"ngay (\d{1,2})(?![\d/])",
+        lambda m: f"den ngay {m[3]}/{m[1]}/{m[2] or prev.year}",
+        s,
+    )
+    if re.search(r"\bngay \d{1,2}(?![\d/])", s):
+        raise Stop("clarify", "Hãy nêu đủ ngày và tháng cho từng mốc cần xem.")
+    matches = list(re.finditer(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])", s))
     # Don't quietly discard malformed components of a date interval.
     without_months = re.sub(r"\bthang \d{1,2}/\d{4}\b", "", s)
-    if len(explicit) != len(re.findall(r"(?<![\d/])\d+/\d+(?:/\d+)*", without_months)):
+    if len(matches) != len(re.findall(r"(?<![\d/])\d+/\d+(?:/\d+)*", without_months)):
         raise ValueError
-    shared_year = next((y for _, _, y in reversed(explicit) if y), str(prev.year))
+    shared_year = next((m[3] for m in reversed(matches) if m[3]), str(prev.year))
     dates = [
-        date(int(year) + (2000 if len(year) == 2 else 0), int(month), int(day))
-        for day, month, y in explicit
-        for year in [y or shared_year]
+        date(int(year) + (2000 if len(year) == 2 else 0), int(m[2]), int(m[1]))
+        for m in matches
+        for year in [m[3] or shared_year]
     ]
+    if len(dates) > 2:
+        raise ValueError
     daily = i.start == prev
-    # “Riêng” qualifies a day only when attached to it. It can equally
-    # narrow a transaction type or location in a cumulative request.
-    one_day = contains(s, r"rieng (?:ngay|hom|\d{1,2}/\d{1,2})|trong ngay|phat sinh ngay|hom do")
+    total = r"luy ke|tu dau thang"
+    cumulative = contains(s, total)
+    relative = list(re.finditer(r"\bngay (truoc|sau)\b", s))
+    comparing = contains(s, "so sanh|so voi|doi chieu voi")
+    ambiguous = Stop("clarify", "Bạn muốn so sánh hai ngày nào? Hãy nêu rõ riêng ngày hay lũy kế.")
+    if contains(s, "khong (?:tinh )?luy ke"):
+        raise Stop("clarify", "Bạn muốn xem riêng ngày nào hay một khoảng ngày?")
+    if len(relative) > 1 or (relative and len(dates) > 1):
+        raise ambiguous
     if dates:
-        if len(dates) > 2:
-            raise ValueError
-        i.day = dates[-1]
+        prior_start = i.start
+        i.day = dates[0]
         i.start = None
+        before = s[: matches[0].start()]
+        mode = _date_mode(before)
+        if relative:
+            qualifier = s[matches[0].end() : relative[0].start()]
+            if mode == "daily" and not contains(before, total) and contains(qualifier, total):
+                raise ambiguous
         if len(dates) == 2:
-            if contains(s, "so sanh|so voi|doi chieu|voi") and not contains(s, "tu .* (?:den|toi)"):
-                i.compare_day = dates[-1]
-                i.day = dates[0]
-                if one_day:
-                    i.start = i.day
+            between = s[matches[0].end() : matches[1].start()]
+            if re.match(r"\s*(?:(?:den|toi)\b|[-\u2013])", between):
+                i.start, i.day = dates
+            elif comparing or contains(between, "voi|doi chieu"):
+                i.compare_day = dates[1]
+                other = _date_mode(between)
+                # A shared "lũy kế" qualifies the pair. An explicit switch
+                # between granularities cannot be represented by one Intent.
+                if (
+                    mode == "daily"
+                    and not contains(before, total)
+                    and (other == "cumulative" or contains(between, total))
+                ) or (
+                    (mode == "cumulative" or contains(before, total))
+                    and contains(between, "rieng ngay|rieng hom")
+                ):
+                    raise ambiguous
+                mode = mode or other
             else:
-                i.start = dates[0]
+                raise ambiguous
         elif contains(s, "cung ky thang truoc"):
             end = i.day.replace(day=1) - timedelta(days=1)
             i.compare_day = end.replace(day=min(i.day.day, end.day))
-        elif contains(s, r"(?:so voi|doi chieu voi) (?:ngay |moc )?\d{1,2}/"):
-            i.compare_day = i.day
-            i.day = prev
-            i.start = prev if daily else None
-        elif one_day or (
-            contains(s, "ngay")
-            and not contains(s, "luy ke|den|tu dau|toi|chot|ke hoach|tien do|bao cao")
+        elif re.search(r"\b(?:so voi|doi chieu voi) (?:ngay |moc )?$", before):
+            # A follow-up supplies only the second date. Inherit the first
+            # period's granularity, including a cumulative period on day one.
+            if not daily and prior_start and prior_start.day != 1:
+                raise ambiguous
+            i.compare_day, i.day = i.day, prev
+            mode = "daily" if daily else "cumulative"
+        if (
+            not i.start
+            and not cumulative
+            and mode == "daily"
+            and (Tool.SALE in i.tools or Tool.BUY in i.tools or i.movement)
         ):
             i.start = i.day
-    elif contains(s, "hom nay|hom qua|thang nay"):
-        i.day = today - timedelta(days=int("hom qua" in s))
-        i.start = None if "thang nay" in s else i.day
+    elif contains(s, "thang nay"):
+        i.day, i.start = today, None
     elif contains(s, "quay lai (?:moc|ngay) (?:truoc|vua xem)") and i.prior_day:
         i.day, i.start = i.prior_day, i.prior_day if daily else None
-    elif contains(s, "ngay sau|ngay truoc|cung ky|thang truoc"):
-        if contains(s, "ngay sau|ngay truoc"):
-            when = prev + timedelta(days=1 if "ngay sau" in s else -1)
-        else:
-            end = prev.replace(day=1) - timedelta(days=1)
-            when = end.replace(day=min(prev.day, end.day)) if "cung ky" in s else end
-        if contains(s, "so voi|so sanh|cung ky"):
+        relative = []
+    elif contains(s, "cung ky|thang truoc"):
+        end = prev.replace(day=1) - timedelta(days=1)
+        when = end.replace(day=min(prev.day, end.day)) if contains(s, "cung ky") else end
+        if comparing or contains(s, "cung ky"):
             i.compare_day = when
         else:
-            i.day = when
-            i.start = when if (daily or one_day) and contains(s, "ngay sau|ngay truoc") else None
+            i.day, i.start = when, None
     elif m := re.search(r"\bthang (\d{1,2})(?:[/ ](?:nam )?(\d{4}))?\b", s):
         year, month = int(m[2] or prev.year), int(m[1])
         n = monthrange(year, month)[1]
-        d = re.search(r"(?:den ngay |(\d+) ngay dau thang|tuan dau thang)(\d+)?", s)
-        day = (
-            int(d[1] or d[2] or 7)
-            if d
-            else (last.day if (year, month) == (last.year, last.month) else n)
-        )
+        d = re.search(r"(\d+) ngay dau thang|tuan dau thang", s)
+        day = int(d[1] or 7) if d else (last.day if (year, month) == (last.year, last.month) else n)
         i.day = date(year, month, day)
         i.start = None
     elif contains(s, "gan nhat|moi nhat"):
@@ -108,8 +183,40 @@ def periods(s: str, today: date, last: date, i: Intent) -> None:
         i.start = None
     else:
         i.day = prev
-    if len(dates) < 2 and contains(s, "luy ke|tu dau thang"):
+    if len(dates) < 2 and cumulative:
         i.start = None
+    if relative:
+        marker = relative[0]
+        anchor = i.day or prev
+        when = anchor + timedelta(days=1 if marker[1] == "sau" else -1)
+        if comparing or (matches and contains(s[matches[0].end() :], "voi")):
+            qualifier = s[matches[0].end() if matches else 0 : marker.start()]
+            if (i.start == anchor and _date_mode(qualifier) == "cumulative") or (
+                i.start != anchor and contains(qualifier, "rieng")
+            ):
+                raise ambiguous
+            if i.compare_day or (i.start and i.start != anchor):
+                raise ambiguous
+            if matches and marker.start() < matches[0].end():
+                raise ambiguous
+            i.compare_day = when
+        elif dates:
+            raise ambiguous
+        else:
+            i.day = when
+            if contains(s, "rieng ngay") or (daily and not cumulative):
+                i.start = when
+            else:
+                i.start = None
+    if (
+        comparing
+        and not (i.compare_day or i.compare_branch)
+        and (Tool.SALE in i.tools or Tool.BUY in i.tools or Tool.STOCK in i.tools or i.movement)
+        and len(i.tools) <= 1
+    ):
+        raise ambiguous
+    if i.compare_day and i.start and i.start != i.day and i.start.day != 1:
+        raise Stop("clarify", "Hãy chọn hai ngày riêng hoặc hai mốc lũy kế để so sánh.")
     if i.compare_day is not None and i.compare_day == i.day:
         raise Stop("clarify", "Bạn muốn so sánh hai ngày nào khác nhau?")
     if i.start and i.day:
@@ -146,7 +253,7 @@ def internal_filter(s: str, i: Intent) -> None:
         r"(?:khong (?:tinh|cong|gom|bao gom|ke|lay|xem)|loai(?: tru| ra| bo)?|tru|bo(?: qua)?)"
         + obj,
     )
-    only = contains(s, r"(?:chi (?:lay|xem|tinh|gom|hien thi)|tach rieng|rieng)" + obj)
+    only = contains(s, r"(?:chi(?: lay| xem| tinh| gom| hien thi)?|tach rieng|rieng)" + obj)
     if contains(s, "chi (?:lay|xem|tinh) va (?:loai|tru|bo qua)"):
         raise unclear
     if (only and exclude) or contains(s, "khong (?:loai|tru|bo qua)|khong chi|khong phai"):
@@ -169,6 +276,42 @@ def internal_filter(s: str, i: Intent) -> None:
         raise unclear
 
 
+def select_measure(s: str, i: Intent, old: Intent) -> None:
+    """Keep the requested amount distinct from other amounts on the same card."""
+    if Tool.BUY in i.tools and contains(s, "tien ban du kien"):
+        i.focus = "resale"
+        i.forecast = False
+        return
+
+    pending = r"don (?:cho|chua hoan thanh)"
+    excludes = contains(
+        s,
+        r"(?:khong (?:tinh|cong|gom|bao gom|ke|lay)|loai(?: tru| bo)?|tru|bo qua) "
+        r"(?:(?:cac|nhung|ca|phan|gia tri) )*" + pending,
+    )
+    if excludes:
+        if contains(s, "du kien") or len(re.findall(pending, s)) > 1:
+            raise Stop("clarify", "Bạn muốn xem doanh thu hoàn thành hay cả đơn chưa hoàn thành?")
+        i.forecast = False
+    elif contains(s, pending):
+        i.forecast = Tool.PLAN in i.tools or contains(
+            s, "du kien|tinh|neu|ca don|cong|gom|kem|bao gom"
+        )
+        if not i.forecast:
+            i.focus = "pending"
+    elif contains(s, "du kien"):
+        i.forecast = True
+    elif i.tools == old.tools and not contains(
+        s, "doanh thu|doanh so|dt|hoan thanh|thu mua|mua hang|ban hang|thuan|noi bo|chi tinh"
+    ):
+        # A date or location follow-up changes the slice, not the indicator.
+        i.forecast = old.forecast
+        if old.focus in ("pending", "resale"):
+            i.focus = old.focus
+    else:
+        i.forecast = False
+
+
 def movement_hint(s: str, locations: list[str]) -> Movement | None:
     """Incomplete vocabulary is not consent to send the remaining question.
 
@@ -188,7 +331,7 @@ def movement_hint(s: str, locations: list[str]) -> Movement | None:
     rest = re.sub(
         r"\b(?:hang cu|hang moi|cho toi|xin|xem|tinh|tong|gia tri|so tien|hang|tien|da|la|"
         r"bao nhieu|luy ke|den|het|tu|ngay|tai|o|chi nhanh|kiot|toan cong ty|toan chuoi|"
-        r"rieng|hom qua|hom nay)\b",
+        r"rieng|hom qua|hom nay|toi|so voi|truoc|sau|lien)\b",
         " ",
         rest,
     )
@@ -350,13 +493,21 @@ def parse(
         if ctx.scope.branch_codes is not None or ctx.scope.kiot_codes is not None:
             raise deny()
         raise Stop("clarify", "Bạn muốn xem toàn công ty hay chỉ một chi nhánh?")
+    for branch in locs:
+        check_branch(ctx, branch, kiots)
     if locs or kios:
         new = locs[0] if locs else kiots[kios[0]]
         if len(locs) == 2:
             if not has("voi|so sanh|chenh|doi chieu"):
                 raise ValueError
             i.compare_branch = locs[-1]
-        elif has("so voi") and i.branch:
+        elif any(
+            has(r"so voi (?:chi nhanh |cn )?" + re.escape(place))
+            for place, code in locations.items()
+            if code == new
+        ):
+            if not i.branch or i.branch == new:
+                raise Stop("clarify", "Bạn muốn so sánh hai chi nhánh nào?")
             i.compare_branch = new
             new = i.branch
         if i.axis == "branch":
@@ -474,7 +625,7 @@ def parse(
             elif (
                 old.tools
                 and has(
-                    "con|thi sao|chi xem|tach|chia|bo loc|xem|so voi|quay lai|noi bo|"
+                    "con|thi sao|chi xem|tach|chia|bo loc|xem|so voi|doi chieu|quay lai|noi bo|"
                     "chuyen sang|hom qua|hom truoc|hom lien|cung ky|luy ke|vi sao|tai sao|ngay|"
                     "theo|thuc|du kien|vua roi|hang cu|hang moi|du kien|don cho|"
                     "moc gan nhat|kiem tra|bao nhieu"
@@ -551,7 +702,7 @@ def parse(
             i.day = last
         else:
             i.day = request.day.replace(day=monthrange(request.day.year, request.day.month)[1])
-    periods(s, today, last, i)
+    periods(raw, today, last, i)
     if old.day and old.day != i.day:
         i.prior_day = old.day
     if has("cu (?:va )?(?:hang )?moi|ca cu lan moi"):
@@ -594,15 +745,10 @@ def parse(
             i.focus = "PRODUCT_GROUP_PENDING"
         elif has("loai canh bao"):
             i.focus = "types"
-    elif has("tien ban du kien") and Tool.BUY in i.tools:
-        i.focus = "resale"
-    elif has("dong cho|don cho|don chua hoan thanh") and not has("du kien|tinh|neu|ca don"):
-        i.focus = "pending"
+    elif any(t in i.tools for t in (Tool.SALE, Tool.BUY, Tool.CEO, Tool.PLAN)):
+        select_measure(s, i, old)
     internal_filter(s, i)
     i.monthly = Tool.PLAN in i.tools and has("ca thang|ty le thang")
-    i.forecast = has("du kien|don cho|chua hoan thanh") or (
-        i.monthly and old.forecast and not has("chi tinh|chi (?:don )?hoan thanh")
-    )
     i.cost = has("gia von|khong co von")
     i.margin = has("bien loi|loi nhuan|lng")
     i.allocation = has("phan bo")

@@ -36,6 +36,15 @@ def deny() -> Stop:
     return Stop("deny", "Tài khoản của bạn không có quyền xem nội dung hoặc phạm vi này.")
 
 
+def check_branch(ctx: AuthContext, branch: str, kiots: dict[str, str]) -> None:
+    """Reject an out-of-scope target even if its comparison is incomplete."""
+    s = ctx.scope
+    if (s.branch_codes is not None and branch not in s.branch_codes) or not any(
+        v == branch and (s.kiot_codes is None or k in s.kiot_codes) for k, v in kiots.items()
+    ):
+        raise deny()
+
+
 def check_candidates(ctx: AuthContext, i: Intent, kiots: dict[str, str]) -> None:
     """Check all potential tools up front. Execution still requires a concrete selection."""
     if i.movement:
@@ -56,7 +65,7 @@ def check(ctx: AuthContext, i: Intent, kiots: dict[str, str]) -> None:
     ):
         raise deny()
     if (i.cost and not ctx.allows("quan_tri", "see_cost")) or (
-        i.margin and not ctx.allows("quan_tri", "see_margin", "see_cost")
+        (i.margin or i.focus == "resale") and not ctx.allows("quan_tri", "see_margin", "see_cost")
     ):
         raise deny()
     if i.kiot and (
@@ -64,13 +73,8 @@ def check(ctx: AuthContext, i: Intent, kiots: dict[str, str]) -> None:
     ):
         raise deny()
     for b in (i.branch, i.compare_branch, kiots.get(i.kiot)):
-        if b and (
-            (s.branch_codes is not None and b not in s.branch_codes)
-            or not any(
-                v == b and (s.kiot_codes is None or k in s.kiot_codes) for k, v in kiots.items()
-            )
-        ):
-            raise deny()
+        if b:
+            check_branch(ctx, b, kiots)
     if i.kiot and i.branch and kiots[i.kiot] != i.branch:
         raise Stop("clarify", "Kiot và chi nhánh khác nhau. Bạn muốn xem nơi nào?")
     if i.kiot and any(t in i.tools for t in (Tool.PLAN, Tool.CEO)):

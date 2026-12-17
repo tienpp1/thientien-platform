@@ -90,6 +90,11 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
             answer.message = (
                 f"Chưa có bản phát hành ngày {day:%d/%m/%Y}. Mốc gần nhất là {latest.day:%d/%m/%Y}."
             )
+            if i.compare_day and i.day:
+                answer.message = (
+                    f"Chưa thể so sánh {i.day:%d/%m/%Y} với {i.compare_day:%d/%m/%Y}. "
+                    + answer.message
+                )
             answer.suggestions = ["Xem mốc gần nhất"]
             answer.outcome = "missing"
             if Tool.STATUS in available(ctx):
@@ -248,25 +253,30 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
     if (i.compare_day or i.compare_branch) and len(answer.evidence) == 2:
         second = answer.evidence[1]
         if first.data and second.data and first.tool in (Tool.STOCK, Tool.SALE, Tool.BUY):
-            target = "forecast" if i.forecast and first.tool == Tool.SALE else first.data[0].key
-            a = next(f for f in first.data if f.key == target)
-            b = next(f for f in second.data if f.key == target)
-            if a.key == b.key and a.value and b.value:
-                delta = Decimal(a.value) - Decimal(b.value)
-                diff = fact("delta", "Mốc đầu trừ mốc sau", delta, a.unit)
-                first.data.append(diff)
-                answer.message = (
-                    f"{a.label} · {first.scope_applied} ({first.period}) "
-                    f"so với {second.scope_applied} ({second.period}) chênh {diff.formatted}."
-                )
-                if (
-                    first.tool != Tool.STOCK
-                    and i.compare_day
-                    and i.day
-                    and i.compare_day.day != i.day.day
-                    and i.start != i.day
-                ):
-                    first.warnings.append("Hai kỳ có số ngày lũy kế khác nhau.")
+            target = i.focus or (
+                "forecast" if i.forecast and first.tool == Tool.SALE else first.data[0].key
+            )
+            a = next((f for f in first.data if f.key == target), None)
+            b = next((f for f in second.data if f.key == target), None)
+            if not a or not b or a.value is None or b.value is None:
+                answer.outcome = "missing"
+                answer.message = "Chưa đủ dữ liệu của cùng chỉ tiêu ở cả hai mốc để so sánh."
+                return answer
+            delta = Decimal(a.value) - Decimal(b.value)
+            diff = fact("delta", "Mốc đầu trừ mốc sau", delta, a.unit)
+            first.data.append(diff)
+            answer.message = (
+                f"{a.label} · {first.scope_applied} ({first.period}) "
+                f"so với {second.scope_applied} ({second.period}) chênh {diff.formatted}."
+            )
+            if (
+                first.tool != Tool.STOCK
+                and i.compare_day
+                and i.day
+                and i.compare_day.day != i.day.day
+                and i.start != i.day
+            ):
+                first.warnings.append("Hai kỳ có số ngày lũy kế khác nhau.")
     if not answer.message:
         primary = next(
             (
@@ -298,7 +308,14 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
                 f"Đã ghi chỉ tiêu trên {info['recorded']}. Có {info['eligible']} được xác minh."
             )
         elif i.rank and first.rows and first.tool in (Tool.BUY, Tool.SALE, Tool.STOCK):
-            answer.message = f"{first.rows[0].label} đứng đầu · {first.rows[0].data[0].formatted}."
+            leading = first.rows[0].data[0]
+            if first.data[0].value is None:
+                answer.outcome = "missing"
+                answer.message = "Chưa đủ dữ liệu để xếp hạng theo chỉ tiêu này."
+            else:
+                answer.message = (
+                    f"{first.rows[0].label} đứng đầu · {leading.label} · {leading.formatted}."
+                )
         elif primary:
             answer.message = f"{primary.label} · {primary.formatted}."
         else:

@@ -309,3 +309,296 @@ def test_purchase_default_after_transfer_turn() -> None:
     assert read("Thu mua lũy kế", only).internal is None
     assert read("Thu mua không bao gồm giá trị nhập nội bộ", only).internal is False
     assert read("Doanh thu trừ giá trị điều chuyển nội bộ").internal is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Doanh thu ngày 08/12/2026",
+        "Cho tôi xem doanh thu ngày 08/12/2026",
+        "Cho toi xem doanh thu ngay 08/12/2026",
+        "Tôi muốn xem thu mua ngày 08/12/2026",
+    ],
+)
+def test_politeness_preserves_day(question: str) -> None:
+    item = read(question)
+    assert item.start == item.day == date(2026, 12, 8)
+    assert item.compare_day is None
+
+
+def test_day_after_polite_request() -> None:
+    before = read("Cho tôi xem doanh thu ngày 09/12/2026 ở Đà Nẵng")
+    item = read("Còn ngày trước?", before)
+    assert item.branch == "DN"
+    assert item.start == item.day == date(2026, 12, 8)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "So sánh doanh thu ngày 08/12/2026 với ngày 07/12/2026",
+        "Doanh thu ngày 08/12/2026 so với ngày trước",
+        "Doanh thu riêng ngày 08/12/2026 so với 07/12/2026",
+    ],
+)
+def test_compare_daily_values(question: str) -> None:
+    item = read(question)
+    assert item.start == item.day == date(2026, 12, 8)
+    assert item.compare_day == date(2026, 12, 7)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Doanh thu tới ngày 08/12/2026",
+        "Doanh thu đến ngày 08/12/2026",
+        "Cho tôi xem doanh thu lũy kế tới ngày 08/12/2026",
+        "Cho toi xem doanh thu luy ke toi ngay 08/12/2026",
+    ],
+)
+def test_until_date_stays_cumulative(question: str) -> None:
+    item = read(question)
+    assert item.day == date(2026, 12, 8)
+    assert item.start in (None, date(2026, 12, 1))
+    assert item.compare_day is None
+
+
+@pytest.mark.parametrize(
+    ("phrase", "second"),
+    [
+        ("DT ngày 08/12/2026 so với ngày sau", date(2026, 12, 9)),
+        ("So sanh DT ngay 08/12/2026 voi hom lien truoc", date(2026, 12, 7)),
+        ("Tôi muốn đối chiếu thu mua ngày 08/12/2026 với ngày 07/12", date(2026, 12, 7)),
+        ("Thu mua ngày 08/12/2026 so với ngày liền sau", date(2026, 12, 9)),
+        ("Doanh thu ngày 08/12/2026 so với hôm trước", date(2026, 12, 7)),
+    ],
+)
+def test_explicit_primary_day(phrase: str, second: date) -> None:
+    i = read(phrase)
+    assert i.day == i.start == date(2026, 12, 8)
+    assert i.compare_day == second
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Cho tôi xem doanh thu lũy kế đến ngày 08/12/2026 so với ngày trước",
+        "So sánh doanh thu từ đầu tháng tới 08/12/26 với ngày 07/12",
+        "DT den het ngay 08/12/2026 so voi hom lien truoc",
+        "Thu mua tới ngày 08/12/2026 so với tới ngày 07/12/26",
+    ],
+)
+def test_compare_month_to_date(phrase: str) -> None:
+    i = read(phrase)
+    assert i.start is None and i.day == date(2026, 12, 8)
+    assert i.compare_day == date(2026, 12, 7)
+
+
+def test_time_words_belong_to_date_expressions() -> None:
+    d = date(2026, 12, 8)
+    for q in ("Xem giúp tôi DT ngày", "Doanh thu của tôi ngày", "Tôi cần xem doanh số ngày"):
+        assert read(q + " 08/12/26").start == d
+    for q in ("Doanh thu từ 5 tới", "Cho tôi xem doanh thu từ ngày 5/12 tới hết ngày"):
+        assert read(q + " 08/12/2026").start == d.replace(day=5)
+    assert read("Tôi muốn xem doanh thu tới ngày 08/12/2026").start is None
+    assert read("Thu mua đến hết 08/12/2026").start is None
+    assert read("Cho tôi xem doanh thu ngày 8 tháng 12 năm 2026").start == d
+
+
+def test_followup_boundary_and_branch_vs_time() -> None:
+    d = read("Cho tôi xem doanh thu ngày 01/12/2026 ở Đà Nẵng so với ngày trước")
+    assert d.day == d.start == date(2026, 12, 1)
+    assert d.compare_day == date(2026, 11, 30)
+    prev = read("Còn hôm liền trước?", d)
+    assert prev.compare_day is None and prev.start == prev.day == d.compare_day
+    branch = read("So với Hà Nội", prev)
+    assert branch.compare_branch == "HN" and branch.compare_day is None
+    changed = read("Thu mua ở Hà Nội ngày 01/01/2027 so với ngày trước", d)
+    assert changed.branch == "HN" and not changed.compare_branch
+    assert changed.compare_day == date(2026, 12, 31)
+    assert read("DT ngày 01/03/24 so với ngày trước").compare_day == date(2024, 2, 29)
+    relative = read("Doanh thu hôm nay so với hôm qua")
+    assert relative.start == relative.day == date(2024, 3, 15)
+    assert relative.compare_day == date(2024, 3, 14)
+    kpi = read("Cho tôi xem thu mua ở Hà Nội đến 10/12/26 so với tiến độ", d)
+    assert not kpi.compare_branch and not kpi.compare_day and kpi.branch == "HN"
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Doanh thu ngày 08/12/26 so với",
+        "So sánh doanh thu ngày 08/12/26",
+        "Doanh thu ngày 08/12/26 so với tuần trước",
+        "Doanh thu ngày 08/12/26 so với ngày trước và ngày sau",
+        "Doanh thu từ 05/12 đến 08/12/26 so với ngày trước",
+        "Doanh thu riêng ngày 08/12/26 so với lũy kế đến 07/12/26",
+        "Doanh thu tối ngày 08/12/26",
+        "DT ngày 08/12/26 so với đến ngày trước",
+        "DT lũy kế đến ngày 08/12/26 so với riêng ngày trước",
+        "DT lũy kế đến ngày 08/12/26 so với riêng ngày 07/12/26",
+        "Doanh thu sáng ngày 08/12/26",
+    ],
+)
+def test_no_silent_time_assumption(phrase: str) -> None:
+    with pytest.raises(Stop) as exc:
+        read(phrase)
+    assert exc.value.outcome == "clarify"
+
+
+def test_accents_and_qualifiers_do_not_leak_into_other_dates() -> None:
+    end = date(2026, 12, 8)
+    for q in (
+        "Xem giúp tôi ngày",
+        "Xem giup toi ngay",
+        "của tôi ngày",
+        "cua toi ngay",
+        "đèn ngày",
+        "đen ngày",
+        "ngày",
+    ):
+        assert read(f"Doanh thu {q} 08/12/26").start == end
+    assert read("Cho toi xem thu mua toi ngay 08/12/26").start is None
+    assert read(
+        "Doanh thu ngày 8 tháng 12 năm 2026 so với ngày 7 tháng 12"
+    ).compare_day == end.replace(day=7)
+    assert read("Chuyển sang ngày 08/12/26", read("Doanh thu đến hôm qua")).start == end
+    assert read("Doanh thu tới hôm qua").start is None
+    assert read("So sánh thu mua lũy kế ngày 08/12/26 với lũy kế ngày 07/12/26").start is None
+    cumulative = read("Từ đầu tháng tới ngày 08/12/26 doanh thu bao nhiêu?")
+    next_day = read("Còn hôm liền sau?", cumulative)
+    assert next_day.day == date(2026, 12, 9) and next_day.start is None
+    assert read("So với ngày 07/12?", next_day).start is None
+    span = read("Doanh thu từ 05/12 đến 08/12/2026")
+    for follow in ("So với ngày 07/12", "So với ngày trước", "So với cùng kỳ tháng trước"):
+        with pytest.raises(Stop) as exc:
+            read(follow, span)
+        assert exc.value.outcome == "clarify"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Cho tôi xem doanh thu cho tới ngày 08/12/2026",
+        "Doanh thu cho tới hôm qua",
+        "Thu mua cho toi ngay 08/12/26",
+    ],
+)
+def test_until_after_another_word(question: str) -> None:
+    assert read(question).start is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "So sánh doanh thu ngày 08/12/26 với lũy kế ngày trước",
+        "Doanh thu ngày 08 so với ngày trước",
+        "Doanh thu của buổi tối 08/12/26",
+        "Doanh thu ngày 08/12/26 so với ngày 7",
+    ],
+)
+def test_incomplete_or_mixed_periods(question: str) -> None:
+    with pytest.raises(Stop) as exc:
+        read(question)
+    assert exc.value.outcome == "clarify"
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Tổng mua hàng cũ Đà Nẵng tháng 12/2026 đến ngày 10",
+        "Kế hoạch bán tháng 12/2026 đến ngày 10",
+        "Doanh thu tháng 12/2026 cho tới hết ngày 10",
+        "Doanh thu từ đầu tháng 12/2026 tới ngày 10",
+    ],
+)
+def test_month_before_day_is_a_complete_endpoint(phrase: str) -> None:
+    item = read(phrase)
+    assert item.day == date(2026, 12, 10)
+    assert item.start is None and item.compare_day is None
+
+
+@pytest.mark.parametrize("prefix", ["", "Cho tôi xem ", "Cho toi xem ", "Tôi muốn biết "])
+@pytest.mark.parametrize(("metric", "tool"), [("doanh thu", Tool.SALE), ("thu mua", Tool.BUY)])
+@pytest.mark.parametrize(
+    ("when", "daily"),
+    [
+        ("ngày 08/12/2026", True),
+        ("ngay 8/12/26", True),
+        ("ngày 8 tháng 12 năm 2026", True),
+        ("tới ngày 08/12/2026", False),
+        ("đến hết ngày 8/12/26", False),
+        ("tháng 12/2026 tới ngày 08", False),
+    ],
+)
+def test_equivalent_periods_and_word_order(
+    prefix: str, metric: str, tool: Tool, when: str, daily: bool
+) -> None:
+    day = date(2026, 12, 8)
+    for question in (f"{prefix}{metric} {when} tại Đà Nẵng", f"{when}, {prefix}{metric} ở Da Nang"):
+        item = read(question)
+        assert item.tools == [tool] and item.day == day
+        assert item.start == (day if daily else None)
+        assert item.branch == "DN" and not item.compare_branch and item.compare_day is None
+        assert item.internal is None and not item.forecast and not item.focus
+
+
+@pytest.mark.parametrize(
+    ("verb", "only"),
+    [
+        ("không tính", False),
+        ("loại trừ", False),
+        ("khong gom", False),
+        ("chỉ", True),
+        ("chi xem", True),
+        ("chỉ tính", True),
+        ("riêng", True),
+    ],
+)
+def test_change_only_transaction_selector(verb: str, only: bool) -> None:
+    for noun, tool in (("Thu mua", Tool.BUY), ("Doanh thu", Tool.SALE)):
+        for q in (
+            f"{noun} ngày 08/12/2026 {verb} nội bộ ở Đà Nẵng",
+            f"Tại Đà Nẵng, {verb} nội bộ, {noun} ngay 8/12/26",
+        ):
+            item = read(q)
+            assert item.tools == [tool] and item.internal is only
+            assert item.day == item.start == date(2026, 12, 8) and item.branch == "DN"
+            assert item.compare_day is None and not item.forecast and not item.focus
+
+
+@pytest.mark.parametrize("metric", ["Doanh thu", "Tiến độ bán hàng"])
+@pytest.mark.parametrize(
+    "suffix",
+    ["không tính đơn chờ", "khong gom don chua hoan thanh", "loại trừ đơn chưa hoàn thành"],
+)
+def test_excluding_pending_is_not_a_forecast(metric: str, suffix: str) -> None:
+    original = read(f"{metric} đến 08/12/2026 tại Đà Nẵng tính cả đơn chờ")
+    assert original.forecast
+    item = read(suffix, original)
+    assert item.tools == original.tools and item.branch == "DN"
+    assert item.day == original.day and item.start is None
+    assert not item.forecast and not item.focus
+
+
+@pytest.mark.parametrize(
+    ("metric", "focus", "forecast"),
+    [
+        ("Đơn chưa hoàn thành", "pending", False),
+        ("Doanh thu dự kiến", "", True),
+        ("Doanh thu không tính đơn chờ", "", False),
+        ("Tiền bán dự kiến của hàng mua", "resale", False),
+    ],
+)
+def test_followup_keeps_measure_until_explicit_change(
+    metric: str, focus: str, forecast: bool
+) -> None:
+    first = read(metric + " ngày 09/12/2026 ở Đà Nẵng")
+    prior = read("Còn ngày trước?", first)
+    compare = read("So với Hà Nội?", prior)
+    for item in (first, prior, compare):
+        assert item.focus == focus and item.forecast is forecast
+    assert compare.day == compare.start == date(2026, 12, 8)
+    assert compare.branch == "DN" and compare.compare_branch == "HN"
+    changed = read("Doanh thu hoàn thành", compare)
+    assert not changed.focus and not changed.forecast

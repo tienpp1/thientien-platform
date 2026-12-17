@@ -2,6 +2,83 @@
 
 Nhánh `feat/m6-ai-assistant` từ `73669da` sau khi [PR #9](https://github.com/tienpp1/thientien-platform/pull/9) đã merge. Phạm vi demo theo AGENTS §§0, 3–10, 12–14, 18, 23–25. Xem [cách dùng, nguồn số liệu, phân quyền và quy trình vận hành](m6-tro-ly.md).
 
+## Kiểm toán bổ sung kỳ ngày trên PR #10 · 17/12/2026
+
+Mốc trước sửa là `62a4a50`. Bằng chứng cục bộ của đợt này nằm riêng trong `data/m6/review10/period-20261217/`. Dùng PostgreSQL 16 trên các bản sao demo `thientien_m6_eval` cho API, `thientien_m4` cho Chromium và `thientien_test` cho pytest. Không thay đổi công thức, V1, dữ liệu chuẩn, quyền được cấp, migration hoặc đề gốc.
+
+### Số liệu kiểm chứng
+
+Đơn vị đồng, tháng 12/2026 nếu không ghi khác. Mỗi câu bắt đầu hội thoại mới, riêng dòng có mũi tên dùng tiếp hội thoại đó. Cột cuối lấy từ SQL viết riêng, chọn ngày và phạm vi theo đề trước khi gọi API.
+
+| Câu rút gọn | Kỳ và số trước sửa | Kỳ và số sau sửa | Đối chứng V1 |
+|---|---|---|---|
+| Doanh thu ngày 08, không lời dẫn | 08 · 1.122.105.600 | 08 · 1.122.105.600 | #69 · 1.122.105.600 |
+| Cho tôi xem doanh thu ngày 08, cả không dấu | 01–08 · 8.721.239.090 | 08 · 1.122.105.600 | #69 · 1.122.105.600 |
+| Tôi muốn xem thu mua ngày 08 | 01–08 · 5.061.820.920 | 08 · 531.039.050 | #69 · 531.039.050 |
+| Đà Nẵng ngày 09 → Còn ngày trước? | 01–09 · 4.659.053.160 → 01–08 · 4.184.016.160 | 09 · 475.037.000 → 08 · 516.337.340 | #70 và #69 lọc DN · 475.037.000 → 516.337.340 |
+| So sánh doanh thu ngày 08 với ngày 07 | Hai kỳ từ 01, chênh +1.122.105.600 | Hai ngày riêng, chênh +22.034.760 | #69 trừ #68 · 1.122.105.600 − 1.100.070.840 |
+| Ngày 08 so với ngày trước | Chỉ trả 08 | 08 trừ 07 · +22.034.760 | 1.122.105.600 − 1.100.070.840 |
+| Ngày 08 so với ngày sau | Chỉ trả 08 | 08 trừ 09 · +80.726.360 | 1.122.105.600 − 1.041.379.240 |
+| Ngày 01 so với ngày trước | Chỉ trả 01 | 01/12 trừ 30/11 · −52.797.010 | 1.084.716.250 − 1.137.513.260 |
+| Lũy kế đến 08 so với 07 | 01–08 trừ 01–07 · +1.122.105.600 | Giữ hai kỳ lũy kế | 8.721.239.090 − 7.599.133.490 |
+| Thu mua ngày 08 so với ngày 07 | Hai kỳ từ 01, chênh +531.039.050 | Hai ngày riêng, chênh −114.206.970 | 531.039.050 − 645.246.020 |
+
+Truy vấn đối chứng lọc `report_run.status='PUBLISHED'` theo ngày kết thúc của từng vế. Cộng `v1_sale.amount` với trạng thái `COMPLETED` hoặc `v1_purchase.net_value`, loại `is_internal`, lọc `doc_date` bao gồm hai đầu và lọc `branch_code` khi cần. Kiểm cả tên công cụ, kỳ ghi trên thẻ, mã bản phát hành, phạm vi, số tiền và chiều trừ. Trong repo, `test_periods_against_published_documents` tạo hai bản phát hành từ nguồn demo thu nhỏ rồi tính lại bằng SQL. Bộ đối chiếu đủ dữ liệu nằm tại `periods.py` và `periods-final.py` trong thư mục bằng chứng.
+
+### Nguyên nhân và cách kiểm tra lại
+
+- `ai/language.py` trước đây bỏ dấu rồi dò “toi” trong cả câu. Giờ chỉ từ đúng nghĩa hoặc cách viết không dấu nằm trong cụm thời gian mới xác định điểm cuối. Phân biệt “giúp tôi”, “cho tới”, “đèn”, “đến” và yêu cầu theo buổi. Giữ chuẩn hóa chung của Rule Engine.
+- Nhánh hai ngày trước đây phụ thuộc từ “riêng”. Nhánh một ngày dừng trước khi xét “ngày trước”. Giờ phân biệt khoảng, ngày riêng, lũy kế, mục tiêu kế hoạch và chi nhánh. Xác định ngày tương đối từ mốc đang hỏi. Nếu hai vế yêu cầu cách tính không tương thích hoặc thiếu mốc, trợ lý hỏi lại. `ai/answer.py` nêu hai mốc khi thiếu bản phát hành và không tính chênh từ số thay thế.
+- Ca Chromium với quản lý Đà Nẵng cho thấy yêu cầu so với Hà Nội từng bị hỏi lại về ngày khi chưa ghi chi nhánh ở lượt trước. Không trả dữ liệu ngoài quyền. `ai/policy.py` kiểm tra chi nhánh được nêu ngay khi nhận diện, đồng thời vẫn kiểm quyền lúc thực thi.
+- Chạy `pytest tests/unit/test_ai_language.py` và `pytest tests/integration/test_ai_review.py` trong môi trường test, sau đó chạy bộ đánh giá bên dưới. Trên bản sao Chromium có `M4_DISPOSABLE=1`, dùng `pnpm exec playwright test assistant.e2e.ts -g "Kỳ ngày"`. Xem [hội thoại đối chứng](m6-nghiep-vu.md#kiểm-tra-kỳ-ngay-trên-thẻ-trả-lời).
+
+### Đối chiếu bổ sung sau khi tiếp quản
+
+Các tệp bên dưới thuộc `data/m6/review10/chot-20261217-1107/`, được Git bỏ qua. Nhật ký `../RESUME.md` ghi các lượt trung gian. `backup/` giữ hai bản diff và danh mục SHA-256 trước tiếp quản. `final-runtime.sha256` nhận diện từng tệp mã và kiểm thử trước khi chạy toàn bộ. Đã đối chiếu đề gốc, AGENTS.md và các bằng chứng cũ. Cả ba DB chạy PostgreSQL 16 trên loopback, phiên bản schema 0007. Hai bản sao dùng cho API và trình duyệt có 71 bản phát hành cùng 27 sản phẩm chờ. Riêng bản trình duyệt có thêm một bản bị chặn. Không dùng chung dữ liệu ghi thử với bộ demo chuẩn.
+
+| Vấn đề | Trước sửa | Kết quả đối chứng | Bằng chứng |
+|---|---|---|---|
+| “Chỉ nội bộ” và phủ định đơn chờ | Thiếu động từ thì không nhận ra loại giao dịch. “Không tính đơn chờ” có thể chọn dự kiến | Loại nhập nội bộ đến 10/12 còn 6.376.839.120 đồng. Riêng nhập nội bộ 950.000 đồng. Ngày 08, bỏ đơn chờ còn 1.122.105.600 đồng | `equiv-pre.log`, `legacy.log`, `rank-post.log` |
+| Nối tiếp và so sánh | Đổi ngày có thể làm mất chỉ tiêu. Phép trừ lấy nhầm cột đầu | Hỏi phần chờ ngày 08 rồi hỏi ngày trước cho 62.268.390 và 44.206.800 đồng. Kiểm tra riêng hiệu số của hoàn thành, dự kiến và chờ | `focus-pre.log`, `rank-post.log`, `test_periods_against_published_documents` |
+| Xếp hạng chi nhánh | Sắp theo cột đầu nên đều báo 516.337.340 đồng cho Đà Nẵng ngày 08 | Dự kiến 547.067.160 đồng. Đơn chờ 30.729.820 đồng. Thứ tự, tiêu đề và tỷ trọng dùng cùng chỉ tiêu. Nếu thiếu cơ sở tính tổng, không kết luận đứng đầu | `rank-pre.log`, `rank-post.log`, `rank-test.log` |
+| Chi nhánh ngoài quyền | Hỏi lại thay vì từ chối | Quản lý Đà Nẵng không nhận số liệu, nguồn, tham chiếu, gợi ý so sánh hay liên kết Hà Nội. Hỏi lại Đà Nẵng được 516.337.340 đồng. CEO có cả hai nguồn và chênh 145.562.740 đồng | `assistant.e2e.ts`, hai ảnh `review-scope-*.png` |
+| Khoảng ngày | Có thể mở rộng về đầu tháng ở phiên cũ | Ba cách ghi ngày bắt đầu 05/12, 05/12/2026 và 5 đều cho 6.512.188.680 đồng từ 05 đến 10/12 | `legacy.log` và ca Chromium kiểm tra từng cách viết |
+
+### Hai tra cứu danh mục từng vượt 7 giây
+
+Lượt cũ `period-20261217/eval.sql.log` ghi 57014 cho cả hai câu khi có nhiều tác vụ. Lượt cũ chạy riêng khoảng 688 và 670 ms. Lỗi xảy ra trong câu SQL danh mục, API trả 503. Không có chuỗi đo tài nguyên đồng thời đủ để quy kết nguyên nhân lần đó. Tín hiệu dừng tiến trình 143 ở lượt pytest cũ cũng không xác định được bên phát tín hiệu.
+
+Dùng TestClient với API thật và PostgreSQL trên bản sao mới, hai phiên CEO đăng nhập riêng, không chạy pytest, eval hay trình duyệt cùng lúc. Mỗi câu chạy một lần đầu, ba lần lặp tuần tự, rồi ba cặp yêu cầu đồng thời. Giữ tất cả mẫu. Số trong bảng là mili giây SQL danh mục / toàn yêu cầu, không gồm đăng nhập. Không chủ động xóa bộ nhớ đệm.
+
+| Câu | Đầu | Lặp, khoảng min–max | Hai phiên, khoảng min–max | Đối chiếu từ nguồn |
+|---|---|---|---|---|
+| HANG-050 | 1.229,5 / 1.887 | 217,9–247,1 / 395–486 | 279,8–300,6 / 476–576 | 21 mã còn tồn tại Đà Nẵng, 58 đơn vị, 118.349.530 đồng. Hiện 15 mã đầu |
+| HANG-051 | 288 / 474 | 273,9–284,9 / 438–505 | 345–365 / 625–697 | 25.001 mã, 12.719 đơn vị, 33.114.461.760 đồng. Hiện 50 mã giá cao nhất dù yêu cầu 200 |
+
+- `bench.log` có 14/14 HTTP 200. Mỗi lượt có 38 câu SQL tính cả xác thực, lưu hội thoại và kiểm tra quyền. Thời gian của câu lấy khóa tư vấn tối đa 86,8 ms. Có mẫu chờ I/O và chờ khóa. Không có deadlock. `load.log` ghi vmstat.
+- `explain.log` có hai lần EXPLAIN ANALYZE, BUFFERS cho từng truy vấn, đọc 28.259 khối đã có trong bộ đệm mỗi lần. HANG-050 ghi 823 khối tạm, HANG-051 ghi 1.670 và đọc 847 khối tạm. Đây là chi phí cần theo dõi khi tải cao. Chưa tái hiện quá hạn ở tải hai phiên. Giữ nguyên truy vấn sản phẩm, chỉ mục và timeout. Bộ chấm `audit_listing` đối chiếu tổng, thứ tự từng mã theo Kiot, số lượng, giá, tồn và thông báo giới hạn với SQL riêng từ `src_product` và `src_stock_line`.
+- `timeout.log` cố ý chèn câu SQL chờ 8 giây trong công cụ trên bản thử. PostgreSQL hủy ở giới hạn 7 giây, có sự kiện rollback, phản hồi 503 `AI_TIMEOUT` không kèm số liệu. Cùng phiên hỏi lại HANG-050 nhận 200 và 15 dòng. `test_statement_timeout_is_a_safe_failure` kiểm tra thêm khả năng hỏi doanh thu sau lỗi.
+
+### Nghiệm thu lại trên bản sửa cuối
+
+| Kiểm tra | Kết quả | Đường dẫn trong `chot-20261217-1107/` |
+|---|---|---|
+| Đề gốc | PASS 125 ID duy nhất gồm 100 ca phát triển và 25 ca hồi quy đã biết, 146 lượt, không có ca lỗi. Không dùng kết quả này như một đánh giá mù | `eval.log`, `eval.exit` bằng 0, `turns-final.tsv`, `proof.log` |
+| Chín công cụ | PASS. Có 103 câu trả lời đầy đủ, 19 từ chối, 8 hỏi rõ, 5 thiếu dữ liệu, 5 một phần, 5 giảm cấp và 1 chạm giới hạn theo đề | `by-tool.log`, `eval.sql.log`. HANG-046…051 và KEHOACH-060…063 đều đạt. SQL HANG-050 và 051 ở lượt này lần lượt 171 và 197 ms |
+| API và SQL độc lập | PASS 28 lượt cơ bản không gửi HTTP ra ngoài, 28 lượt SDK mỗi lượt 2 yêu cầu đến transport mô phỏng. Bộ cũ khớp 14 lượt số và 1 câu hỏi lại. Sau đó kiểm riêng hai câu xếp hạng trên bản sửa cuối | `api-final.log`, `legacy.log`, `proof.py`, `rank-post.log`, `backend-final.log` |
+| Backend | PASS. `make test-backend` thoát 0 sau 760 kiểm thử đạt, 0 bỏ qua. Gồm 329 ca golden và 5 kiểm tra bộ chạy. Pytest mất 172,51 giây. Có cảnh báo Starlette TestClient dùng httpx | `backend-final.log`, `backend-final.exit` |
+| Trình duyệt | PASS. Chạy tuần tự cùng cấu hình Playwright, một worker trên bản dựng Next.js production có sẵn, không thay mã giao diện. 18 ca trợ lý, 9 ca phiên và tài khoản, 3 ca Dashboard gồm 14 khung nhìn, 1 ca báo cáo. Chạy thêm 7 ca SDK mô phỏng. Mỗi nhóm kết thúc mã 0 | `batch-{assistant,session,polish,report,sdk}.log` và các tệp `.exit`. Xem 25 ảnh ở `finalpw/data/m6/screens/T2INQiV9YQeOLJDxcv6TR/`, vai trò, kích thước và SHA-256 trong `manifest.jsonl` |
+| Kiểm tra tĩnh và hợp đồng | PASS Ruff, định dạng, mypy, ESLint, Prettier, TypeScript, 41 Vitest, Alembic check và sinh lại kiểu từ OpenAPI khớp từng byte. Còn cảnh báo React Compiler về TanStack Table ở Hàng hóa | `static.log` |
+| Tệp xuất | PASS. Đọc lại tệp tải từ bản chạy Chromium bằng chương trình `backend/tests/verify_exports.py`, openpyxl và pypdf. PDF công ty 24 trang, Excel 9 sheet, bản in ảo công ty 22 trang và Đà Nẵng 19 trang. Chưa kiểm tra Microsoft Excel hoặc máy in vật lý | `exports-check.log`, `chunks/data/m6/final/regression/exports/` |
+
+Lệnh tái hiện bộ AI nằm ở phần Bộ đánh giá bên dưới. Lần này `verify.py` gọi đúng `ai_eval.runner.main()` với `M6_DEV` đã bỏ, chỉ ghi thêm thời lượng SQL, mã tình huống và siêu dữ liệu từng lượt. Mỗi lượt được chấm theo điều kiện đã định trước. Không đổi đề. `proof.py` so khớp từng bộ ba mã đề, nhóm và số lượt. Bộ API 56 lượt kiểm tra mốc ngày, phạm vi, nguồn và chiều trừ ở cả hai chế độ. Phần xếp hạng sửa sau đó có hai kiểm thử tích hợp trên cả hai chế độ và kiểm tra từng nhánh qua V1.
+
+**Các lượt chưa đạt được giữ riêng**
+
+- `pw-basic.log` ghi sự cố hai yêu cầu mất phiên. Chỉ quan sát một 401 trước khi hết thời gian chờ ở lần đó. Đo riêng bốn lần không tái hiện. Kiểm thử nay chờ trình duyệt phát từng yêu cầu, giữ cả hai phản hồi đến khi nhận đủ hai 401, vẫn đòi đúng một lần chuyển trang. Không đổi cơ chế đăng xuất hay tăng timeout.
+- Hai tiến trình chạy liền bị dừng với mã 143 khi đang kiểm tra báo cáo hoặc khung nhìn. Không có đủ bằng chứng xác định tác nhân gửi tín hiệu. Không tính các lượt dở là kết quả đạt. Các nhóm chạy riêng nêu trên phủ đủ 31 ca, không đặt retry.
+- `pw-sdk.log` ghi 5 ca CEO bị từ chối đúng hạn mức vì bản sao đã có lịch sử và dùng đủ 200 lượt trong ngày. `usage-before.log` xác nhận số lượt. Giữ tài khoản cũ cùng lịch sử ở bản sao, tạo tài khoản thử cùng quyền theo cấu hình demo và giữ mức 200. `new-ceo.log` và `batch-sdk.log` ghi lượt kiểm tra thành công. Chưa gọi OpenAI thật, chưa đo độ chính xác của mô hình thực hay sức chịu tải sản xuất.
+
 ## Đợt kiểm toán trước khi merge [PR #10](https://github.com/tienpp1/thientien-platform/pull/10) · 17/12/2026
 
 Mốc đối chiếu là `cdac764`. Giữ nguyên bộ đề, ngưỡng truy vấn 7 giây, công thức V1, quyền, lịch sử đã phát hành và migration 0007. Chỉ dùng PostgreSQL demo cách ly. Đường dẫn dưới đây tính từ `data/m6/review10/`, lượt tiếp quản ở `20261217-060518/`. Git bỏ qua dữ liệu cục bộ. Bản sao mã đang sửa, hai diff và danh mục kiểm tra nằm trong `backup/`. Quy trình tiếp tục ghi ở `RESUME.md`.

@@ -119,6 +119,18 @@ def test_statement_timeout_is_a_safe_failure(platform_db: Platform) -> None:
         )
     assert res.status_code == 503 and res.json()["code"] == "AI_TIMEOUT"
     assert "private" not in res.text and "evidence" not in res.json()
+    recovered = p.client.post(
+        URL,
+        headers=p.csrf(),
+        json=dict(
+            conversation=str(uuid4()),
+            request_id=str(uuid4()),
+            turn=1,
+            question="Doanh thu ngày 10/12/2026",
+        ),
+    )
+    assert recovered.status_code == 200
+    assert recovered.json()["evidence"][0]["period"] == "10/12/2026"
 
 
 def test_denied_price_preserves_only_authorized_item(platform_db: Platform) -> None:

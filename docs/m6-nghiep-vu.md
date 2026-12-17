@@ -38,6 +38,25 @@ Dùng tài khoản CEO trên bộ demo chuẩn, bấm **Hội thoại mới** ch
 
 Nếu chế độ cơ bản hỏi lại khi gặp “giá trị hàng gom về”, dùng “thu mua thuần” và ghi rõ kỳ, chi nhánh. Khi câu hỏi vừa yêu cầu lấy riêng vừa loại cùng giao dịch, chọn lại một yêu cầu. Với kỳ vượt tháng, tách câu hỏi theo tháng.
 
+## Kiểm tra kỳ ngay trên thẻ trả lời
+
+Mở **+ Hội thoại mới** trước mỗi dòng. Trong cùng dòng, hỏi tiếp sau dấu →. Dùng `ceo.demo` trên bộ demo chuẩn. Kiểm tra cả ngày và chi nhánh ở từng nguồn V1 đã phát hành. Đơn vị là đồng.
+
+| Câu hỏi | Kết quả để đối chiếu |
+|---|---|
+| Cho tôi xem doanh thu ngày 08/12/2026 | Riêng 08/12, hoàn thành 1.122.105.600. Bỏ lời dẫn hoặc gõ không dấu vẫn ra cùng một ngày. |
+| Cho tôi xem doanh thu tới ngày 08/12/2026 | Từ 01 đến 08/12, hoàn thành 8.721.239.090. |
+| Cho tôi xem doanh thu ngày 09/12/2026 ở Đà Nẵng → Còn ngày trước? | 475.037.000 → 516.337.340. Cả hai đều là từng ngày tại Đà Nẵng. |
+| So sánh doanh thu ngày 08/12/2026 với ngày 07/12/2026 | 1.122.105.600 trừ 1.100.070.840, cao hơn 22.034.760. Thay vế sau bằng “so với ngày trước” cũng dùng 07/12. |
+| So sánh doanh thu lũy kế đến ngày 08/12/2026 với ngày 07/12/2026 | 8.721.239.090 trừ 7.599.133.490, chênh 1.122.105.600. Hai kỳ có số ngày khác nhau. |
+| Doanh thu ngày 01/12/2026 so với hôm liền trước | So với 30/11, thấp hơn 52.797.010. |
+| Doanh thu ngày 08/12/2026 ở Đà Nẵng → So với Hà Nội? | Đà Nẵng 516.337.340, Hà Nội 370.774.600, chênh 145.562.740. |
+| Chi nhánh nào có doanh thu dự kiến cao nhất ngày 08/12/2026? | Đà Nẵng 547.067.160. Đổi chỉ tiêu thành “đơn chưa hoàn thành” cho 30.729.820. |
+| Đơn chưa hoàn thành ngày 08/12/2026 → Còn ngày trước? | 62.268.390 → 44.206.800. Xem đúng nhãn của chỉ tiêu chính ở hai lượt. |
+| Doanh thu không tính đơn chờ ngày 08/12/2026 → Nếu tính cả đơn chờ? | Hoàn thành 1.122.105.600 → dự kiến 1.184.373.990. |
+
+Với `qlcn.danang.demo`, thử bỏ “ở Đà Nẵng” trong ví dụ nối tiếp. Quyền tài khoản vẫn giới hạn ở Đà Nẵng. Nếu hỏi thêm “So với Hà Nội”, trợ lý từ chối và không trả số. Khi thiếu bản phát hành ở một vế, kiểm tra ngày thiếu và chọn lại hai mốc có dữ liệu.
+
 ## Câu hỏi để trình diễn
 
 Các câu dưới đây lấy từ [bộ kiểm thử của Tiến](../backend/tests/ai_eval/questions.yaml). Dùng đúng tài khoản demo của từng hàng và mốc dữ liệu 10/12/2026. Với trường hợp chọn dòng thứ hai, phải có ít nhất hai kết quả. Bản dùng ở doanh nghiệp có thể khác số liệu, quyền, cảnh báo và thời điểm.
