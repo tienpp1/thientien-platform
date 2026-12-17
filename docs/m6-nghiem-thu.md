@@ -2,6 +2,52 @@
 
 Nhánh `feat/m6-ai-assistant` từ `73669da` sau khi [PR #9](https://github.com/tienpp1/thientien-platform/pull/9) đã merge. Phạm vi demo theo AGENTS §§0, 3–10, 12–14, 18, 23–25. Xem [cách dùng, nguồn số liệu, phân quyền và quy trình vận hành](m6-tro-ly.md).
 
+## Kiểm tra chỉ tiêu chính và phân quyền sau `5ef1498` · 17/12/2026
+
+Đối chiếu với PostgreSQL 16 trên bản sao dữ liệu giả lập, 71 ngày đã phát hành, 69 ngày đủ bản chụp tồn, 27 mã chờ phân loại. Ngày 13/11 và 03/12 không có bản chụp đủ. Truy vấn đối chứng lọc ngày phát hành, ngày chứng từ, phạm vi và giao dịch nội bộ theo đề bài. Mỗi câu độc lập dùng một hội thoại mới. Đơn vị là đồng.
+
+### Lỗi đã tái hiện
+
+Ngày 08/12/2026, chỉ đổi “toàn chuỗi” thành “toàn công ty” đã làm sai tiêu đề cả trên API lẫn Chromium. Trên thẻ vẫn có số đúng. Việc dò một số bất kỳ trong phản hồi không phát hiện được lỗi này. Trên mã cũ có 14 lượt sai trong 12 cặp câu của CEO và 3 lượt sai trên 5 lượt thử quyền và ngữ cảnh quản lý.
+
+| Trường hợp | Trước | Sau và căn cứ |
+|---|---|---|
+| Đơn chờ toàn chuỗi → toàn công ty, ngày 08 | 62.268.390 → 1.184.373.990 | Cả hai là 62.268.390. Cộng riêng PENDING của bản 69 |
+| Hỏi tiếp ngày trước với câu toàn công ty | 1.144.277.640 | 44.206.800, PENDING của bản 68 |
+| Đơn chờ cao nhất toàn công ty, ngày 08 | Đà Nẵng 547.067.160 | Đà Nẵng 30.729.820. Hoàn thành 516.337.340, dự kiến 547.067.160 |
+| Quản lý Đà Nẵng hỏi xếp hạng toàn công ty | Kết luận đứng đầu trên một chi nhánh | Từ chối trước truy vấn. Chưa thấy số ngoài phạm vi trong lỗi cũ |
+| Hỏi tiếp sau hai lần bị từ chối | Mất ngày và chỉ tiêu | Giữ đơn chờ Đà Nẵng ngày 07, 21.101.670, kiểm quyền lại |
+| Hỏi kế hoạch tháng bán, mua | Tiêu đề nêu khoản thiếu so với tiến độ | Kế hoạch tháng 12 lần lượt 40.618.212.579 và 20.902.216.246 |
+
+Phép cộng nay gắn với đối tượng sau động từ. “Công ty”, “tất cả” và “tổng cộng” không tự đổi trạng thái đơn. Giữ kiểm soát chỉ đọc với yêu cầu thêm dữ liệu. Dùng cùng khóa chỉ tiêu khi chọn số chính, xếp thứ tự, chia tỷ trọng và lấy chênh lệch. Giữ phạm vi công ty khi tách chi nhánh và chỉ tiếp tục từ trạng thái hợp lệ trong cùng phiên. Không đổi công thức, quyền gốc, V1, migration, giới hạn SQL hay dữ liệu chuẩn.
+
+### Đối chiếu trên ứng dụng
+
+| Phép đối chiếu | Kết quả |
+|---|---|
+| Ngày 08 trừ 07, toàn công ty | Hoàn thành +22.034.760, đơn chờ +18.061.590, dự kiến +40.096.350 |
+| Đà Nẵng ngày 09 → 08 → so Hà Nội | Hoàn thành 475.037.000 → 516.337.340, chênh +145.562.740. Nếu đổi sang riêng đơn chờ thì chênh +8.054.550 |
+| Thu mua đến 10/12, loại nội bộ → riêng nội bộ → mặc định | 6.376.839.120 → 950.000 → 6.376.839.120 |
+| Còn thiếu đến ngày 10, theo kế hoạch phát hành nhân 10/31 | Bán 2.215.392.449, tính cả đơn chờ 1.646.736.549, mua 365.811.282 |
+
+### Kiểm soát bộ chấm
+
+- `backend/tests/unit/test_m6_nghiem_thu_doc_lap.py` giữ nguyên cây cú pháp của tệp cung cấp, SHA-256 trước định dạng `45688b14090db80453edd5716e0c066f558088a62b0cefea24e35130a408e398`. Sau bản sửa đầu có 95/96 ca đạt. “Tổng cộng tiền đơn chờ” vẫn bị hiểu là cộng hai chỉ tiêu. Sau sửa đạt cả 96 gồm 12 cặp câu, 72 tổ hợp, 3 so ngày, 6 xếp hạng và 3 hội thoại. Không cộng lại 12 cặp vào tổng.
+- `tests/ai_eval/expectations.py` kiểm từng lượt theo đề và nguồn V1. `headline.py` kiểm nghĩa nhãn, số có dấu ở kết luận, phép trừ và cột đang xếp. `tests/integration/test_ai_review.py` dùng hai chi nhánh dẫn đầu khác nhau cho hoàn thành và đơn chờ, kiểm tỷ trọng trước giới hạn hiển thị, số âm và mẫu số 0. Các bản sao cố ý sai nhãn, số chính, kỳ, chi nhánh, nguồn, chiều trừ, cột xếp hạng, tử số, mẫu số hoặc lộ thông tin khi từ chối đều phải bị bộ chấm loại.
+- `tests/ai_eval/http_app.py` chỉ dùng trong kiểm thử. Mỗi yêu cầu có bộ đếm riêng ở HTTP mô phỏng. Playwright kiểm hai lần gọi khi SDK chọn công cụ và xác minh phản hồi, không gọi khi từ chối. Không dùng khóa thật.
+
+### Bằng chứng chạy trên bản giao
+
+Bằng chứng cục bộ trong `data/m6/review10/` theo nhật ký `RESUME.md`. Hai thư mục dưới đây nằm ngoài Git. Các nhóm dùng lại một số câu hỏi, không cộng dồn số lượt thành số tình huống độc lập.
+
+- `finish-20261217-1400/` lưu lỗi API và Chromium trước sửa, bản sửa đầu trước khi mở bộ 96, 28 lượt cơ bản và 28 lượt SDK mô phỏng so với SQL, 14 phép đối chiếu nghiệp vụ trước đó và một câu mơ hồ cần hỏi lại. Kiểm thêm hội thoại ở ba chế độ cơ bản, tự động và SDK mô phỏng. Chromium qua SDK mô phỏng đạt 9/9, gồm bảy ca trước và hai ca mới. Giữ các giới hạn thử nghiệm của §25.
+- `close-20261217-1912/eval.log` ghi `ai_eval.runner` thoát 0 trên PostgreSQL cách ly. Đủ 125 ID, 100 phát triển và 25 hồi quy, 146 lượt, 9 công cụ, 0 lỗi. Giữ nguyên SHA-256 của `questions.yaml` là `5d1e724f1d90a210f52d05f584e7da0d81b3fc468a0b29e582cccc62537decef`.
+- HANG-046…051, KEHOACH-060…063 và TRANGTHAI-082 đều đạt, bao gồm phản hồi thiếu dữ liệu đúng kỳ vọng. Trong `close-20261217-1912/timeout.log`, PostgreSQL hủy truy vấn cố ý chờ 8 giây ở giới hạn 7 giây, SQLSTATE 57014. Ghi nhận một lần rollback, phản hồi 503 `AI_TIMEOUT` sau 7,148 giây không kèm số liệu. Cùng phiên hỏi lại HANG-050 nhận 200 và 15 dòng. Chưa đủ căn cứ xác định nguyên nhân những lần quá hạn trước.
+- Trên bản sao chuẩn, 1.349/1.349 kiểm tra chặn đạt. W001 cảnh báo và C073 đạt trên cả 71 ngày. Lưới Hàng hóa có 25.001 mã. Tồn toàn công ty 33.114.461.760 đ, Đà Nẵng 14.456.689.470 đ. Trong thử nghiệm lệch 1 đồng riêng, bản 265 bị chặn và bản hợp lệ 264 vẫn đọc được. Các ID này chỉ có ý nghĩa trên bản sao thử.
+- Sau kiểm tra lỗi, chạy lại đối chiếu SQL trên bản sao đã trở về đúng số liệu. `close-20261217-1912/matrix.log` ghi 29/29 lượt cơ bản và 29/29 lượt SDK mô phỏng, mỗi chế độ gồm 12 cặp câu của CEO và 5 lượt của quản lý. Đối chiếu hai cách gọi “toàn chuỗi” và “toàn công ty” cùng ra tiền đơn chờ ở cả ngày 08 và khi hỏi tiếp ngày 07.
+- `make test` đạt 874 pytest, gồm 329 ca golden và bộ 96, cùng 41 Vitest. `make lint`, Alembic, đối chiếu TypeScript với OpenAPI, bản dựng Next.js, cấu hình Compose production và Gitleaks đạt. Còn cảnh báo thư viện về FastAPI TestClient và React Table trên trang Hàng hóa.
+- Lượt Chromium đầu bị ngắt với mã 143, không tính đạt. Lượt chạy bù `make e2e` đạt 33/33, thoát 0 trong 4,2 phút, xem `close-20261217-1912/e2e.log`. Ảnh lưu dưới `close-20261217-1912/recovery/data/m6/screens/`. Xem `review-pending-chain.png`, `review-pending-company.png`, `review-company-rank.png` và `review-last-authorized.png` để kiểm tra số chính trên thẻ, cột đầu xếp hạng và ngữ cảnh hợp lệ sau khi bị từ chối.
+
 ## Kiểm toán bổ sung kỳ ngày trên PR #10 · 17/12/2026
 
 Mốc trước sửa là `62a4a50`. Bằng chứng cục bộ của đợt này nằm riêng trong `data/m6/review10/period-20261217/`. Dùng PostgreSQL 16 trên các bản sao demo `thientien_m6_eval` cho API, `thientien_m4` cho Chromium và `thientien_test` cho pytest. Không thay đổi công thức, V1, dữ liệu chuẩn, quyền được cấp, migration hoặc đề gốc.

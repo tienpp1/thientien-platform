@@ -253,9 +253,7 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
     if (i.compare_day or i.compare_branch) and len(answer.evidence) == 2:
         second = answer.evidence[1]
         if first.data and second.data and first.tool in (Tool.STOCK, Tool.SALE, Tool.BUY):
-            target = i.focus or (
-                "forecast" if i.forecast and first.tool == Tool.SALE else first.data[0].key
-            )
+            target = i.measure(first.tool)
             a = next((f for f in first.data if f.key == target), None)
             b = next((f for f in second.data if f.key == target), None)
             if not a or not b or a.value is None or b.value is None:
@@ -278,27 +276,15 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
             ):
                 first.warnings.append("Hai kỳ có số ngày lũy kế khác nhau.")
     if not answer.message:
-        primary = next(
-            (
-                f
-                for f in first.data
-                if f.key
-                == ("purchase_gap" if i.buying else "forecast_gap" if i.forecast else "sales_gap")
-            ),
-            None,
-        )
-        if first.tool == Tool.PLAN and i.monthly:
-            key = "purchase" if i.buying else "forecast" if i.forecast else "sales"
-            primary = next((f for f in first.data if f.key == key + "_month"), primary)
-        if first.tool != Tool.PLAN:
-            primary = next(
-                (f for f in first.data if f.key == ("forecast" if i.forecast else "sales")), None
-            )
-        if i.focus and first.tool != Tool.PLAN:
-            primary = next((f for f in first.data if f.key == i.focus), primary)
+        target = i.measure(first.tool)
+        primary = next((f for f in first.data if f.key == target), None)
         if first.tool == Tool.PLAN and i.allocation and first.rows:
             primary = next((f for f in first.rows[0].data if f.key == "allocation_delta"), primary)
-        if not primary and first.data:
+        if (
+            not primary
+            and first.data
+            and first.tool in (Tool.SEARCH, Tool.QUALITY, Tool.STATUS, Tool.GROUP)
+        ):
             primary = first.data[0]
         if first.tool == Tool.PLAN and i.allocation and len(first.rows) > 1:
             answer.message = "Chênh lệch bằng số đã phân bổ trừ kế hoạch chi nhánh."
@@ -318,6 +304,8 @@ def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUI
                 )
         elif primary:
             answer.message = f"{primary.label} · {primary.formatted}."
+        elif first.tool == Tool.PLAN:
+            answer.message = "Chưa đủ kế hoạch hợp lệ để tính tiến độ."
         else:
             answer.message = first.title + " theo quy tắc hiện hành."
     if i.explain and first.tool not in (Tool.SEARCH, Tool.QUALITY):

@@ -85,6 +85,18 @@ def check(ctx: AuthContext, i: Intent, kiots: dict[str, str]) -> None:
         raise deny()
     if Tool.SALE in i.tools and s.seller_scope != "ALL" and i.rank:
         raise deny()
+    if i.rank and i.axis == "branch":
+        # A single authorized branch cannot establish a ranking.
+        visible = {
+            branch
+            for kiot, branch in kiots.items()
+            if (s.branch_codes is None or branch in s.branch_codes)
+            and (s.kiot_codes is None or kiot in s.kiot_codes)
+        }
+        if len(visible) < 2:
+            raise deny()
+        if i.branch or i.kiot:
+            raise Stop("clarify", "Bạn muốn so sánh các chi nhánh hay xem riêng một nơi?")
     for tool in i.tools:
         if i.axis and tool in AXES and i.axis not in AXES[tool]:
             raise Stop(

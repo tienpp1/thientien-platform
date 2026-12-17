@@ -69,6 +69,23 @@ async function ask(p: Page, q: string) {
   const response = await answer;
   expect(response.status()).toBe(200);
   const result: Schema["Answer"] = await response.json();
+  if (process.env.M6_HTTP_FIXTURE === "1") {
+    const calls = await response.headerValue("x-test-sdk-calls");
+    if (
+      result.outcome === "deny" ||
+      process.env.LLM_ALLOW_EXTERNAL === "false" ||
+      process.env.LLM_PROVIDER === "mock"
+    ) {
+      expect(calls).toBe("0");
+    } else if (
+      ["answer", "partial"].includes(result.outcome) &&
+      result.evidence?.length &&
+      process.env.LLM_PROVIDER === "openai"
+    ) {
+      expect(result.provider).toBe("openai");
+      expect(calls).toBe("2");
+    }
+  }
   const card = p.locator('[id="' + result.trace_id + '"]');
   await expect(card.getByRole("heading", { level: 2 })).toHaveText(
     result.message,
@@ -78,6 +95,97 @@ async function ask(p: Page, q: string) {
 }
 
 if (process.env.M4_DISPOSABLE === "1") {
+  test("Chỉ tiêu chính · toàn chuỗi, toàn công ty và đổi chỉ tiêu", async ({
+    page,
+  }) => {
+    await login(page, "ceo");
+    for (const [name, scope] of [
+      ["chain", "toàn chuỗi"],
+      ["company", "toàn công ty"],
+    ]) {
+      await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+      const { card, result } = await ask(
+        page,
+        "Đơn chờ " + scope + " ngày 08/12/2026",
+      );
+      await screen(page, "ceo", "review-pending-" + name);
+      const title = await card.getByRole("heading", { level: 2 }).innerText();
+      expect.soft(title).toContain("Đơn chưa hoàn thành · 62.268.390 đ");
+      await expect(card.locator("dt").first()).toHaveText(
+        "Đơn chưa hoàn thành",
+      );
+      await expect(card.locator("dd").first()).toHaveText("62.268.390 đ");
+      expect(result.evidence).toMatchObject([
+        {
+          tool: "get_sales",
+          period: "08/12/2026",
+          scope_applied: "Toàn công ty",
+          source: "V1 đã phát hành",
+        },
+      ]);
+      await expect(
+        card.getByRole("link", { name: /Mở nguồn/ }),
+      ).toHaveAttribute(
+        "href",
+        new RegExp(
+          "day=2026-12-08.*run_id=" + result.evidence![0].run_id + "$",
+        ),
+      );
+    }
+    for (const [question, headline] of [
+      ["Doanh thu không tính đơn chờ", "Hoàn thành · 1.122.105.600 đ"],
+      ["Nếu tính cả đơn chờ?", "Dự kiến · 1.184.373.990 đ"],
+      ["Chỉ tính đơn chưa hoàn thành", "Đơn chưa hoàn thành · 62.268.390 đ"],
+      ["Còn ngày trước?", "Đơn chưa hoàn thành · 44.206.800 đ"],
+    ]) {
+      const { card } = await ask(page, question);
+      expect.soft(await card.locator("h2").innerText()).toContain(headline);
+    }
+    await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+    const { card } = await ask(
+      page,
+      "Chi nhánh nào có đơn chờ cao nhất toàn công ty ngày 08/12/2026?",
+    );
+    await screen(page, "ceo", "review-company-rank");
+    await expect(card.locator("h2")).toContainText(
+      "Đà Nẵng đứng đầu · Đơn chưa hoàn thành · 30.729.820 đ",
+    );
+    await expect(card.locator("tbody tr").first()).toContainText("Đà Nẵng");
+    await expect(
+      card.locator("tbody tr").first().locator("td").nth(1),
+    ).toContainText("30.729.820 đ");
+  });
+
+  test("Chỉ tiêu chính · từ chối toàn công ty và giữ lần hỏi hợp lệ", async ({
+    page,
+  }) => {
+    await login(page, "qlcn.danang");
+    await ask(page, "Đơn chờ tại Đà Nẵng ngày 08/12/2026");
+    for (const q of [
+      "So với Hà Nội?",
+      "Còn toàn công ty?",
+      "Chi nhánh nào có đơn chờ cao nhất toàn công ty?",
+    ]) {
+      const { card, result } = await ask(page, q);
+      expect.soft(result).toMatchObject({
+        outcome: "deny",
+        evidence: [],
+        reference: "",
+        suggestions: [],
+      });
+      expect.soft(result.message).not.toMatch(/\d|Hà Nội|chênh/i);
+      expect.soft(await card.getByRole("link").count()).toBe(0);
+    }
+    const { card, result } = await ask(page, "Còn ngày trước?");
+    await screen(page, "qlcn.danang", "review-last-authorized");
+    expect(result.evidence).toMatchObject([
+      { period: "07/12/2026", scope_applied: "Đà Nẵng", tool: "get_sales" },
+    ]);
+    await expect(card.locator("h2")).toContainText(
+      "Đơn chưa hoàn thành · 21.101.670 đ",
+    );
+  });
+
   test("Kỳ ngày · lời dẫn, hai ngày riêng và hai mốc lũy kế", async ({
     page,
   }) => {
@@ -490,6 +598,7 @@ if (process.env.M4_DISPOSABLE === "1") {
     ]) {
       const { card } = await ask(page, q);
       await expect(card).toContainText(v);
+      await expect(card.locator("h2")).toContainText(v);
     }
     await screen(page, "ceo", "plan");
     const { card, result } = await ask(page, "Mở báo cáo");

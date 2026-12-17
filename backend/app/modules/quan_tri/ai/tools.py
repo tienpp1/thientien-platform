@@ -547,14 +547,13 @@ def aggregate(
             fact("forecast", "Điều chuyển dự kiến" if i.internal else "Dự kiến", done + pending),
         ]
 
-    # Ranking, shares and the headline must use the same amount. Preserve
-    # every other fact and the default order for ungrouped results.
-    metric_key = i.focus or ("forecast" if i.forecast and tool == Tool.SALE else "")
+    metric_key = i.measure(tool)
 
     def measures(items: list[Any]) -> list[Fact]:
         values = amounts(items)
-        if metric_key and grouped:
-            values.sort(key=lambda x: x.key != metric_key)
+        values.sort(key=lambda x: x.key != metric_key)
+        if values[0].key != metric_key:
+            raise Stop("missing", "Chưa có dữ liệu cho chỉ tiêu đã chọn.")
         return values
 
     e.data = measures(selected)

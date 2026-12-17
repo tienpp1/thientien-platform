@@ -276,40 +276,46 @@ def internal_filter(s: str, i: Intent) -> None:
         raise unclear
 
 
+# Match the operator next to its object. "công ty", "tính tổng" and
+# "tất cả đơn chờ" do not combine two sales statuses.
+_PENDING = r"don (?:cho|chua hoan thanh)|dong cho hoan thanh"
+_ORDERS = r"(?:(?:cac|nhung|ca|tat ca|phan|gia tri|tien|so tien) )*(?:" + _PENDING + ")"
+_INCLUDED = (
+    r"(?:(?:cong|tinh) them|(?<!tong )cong|(?:tinh|ke) ca|neu tinh|gom|bao gom|kem) " + _ORDERS
+)
+_EXCLUDED = (
+    r"(?:khong (?:tinh|cong|gom|bao gom|ke|lay|kem)|loai(?: tru| bo)?|tru|bo qua) " + _ORDERS
+)
+
+
 def select_measure(s: str, i: Intent, old: Intent) -> None:
-    """Keep the requested amount distinct from other amounts on the same card."""
+    """An explicit request replaces the old measure, a slice alone retains it."""
+    i.forecast = False
     if Tool.BUY in i.tools and contains(s, "tien ban du kien"):
         i.focus = "resale"
-        i.forecast = False
         return
 
-    pending = r"don (?:cho|chua hoan thanh)"
-    excludes = contains(
-        s,
-        r"(?:khong (?:tinh|cong|gom|bao gom|ke|lay)|loai(?: tru| bo)?|tru|bo qua) "
-        r"(?:(?:cac|nhung|ca|phan|gia tri) )*" + pending,
-    )
-    if excludes:
-        if contains(s, "du kien") or len(re.findall(pending, s)) > 1:
-            raise Stop("clarify", "Bạn muốn xem doanh thu hoàn thành hay cả đơn chưa hoàn thành?")
-        i.forecast = False
-    elif contains(s, pending):
-        i.forecast = Tool.PLAN in i.tools or contains(
-            s, "du kien|tinh|neu|ca don|cong|gom|kem|bao gom"
-        )
+    excluded = contains(s, _EXCLUDED)
+    projected = contains(s, "du kien|neu (?:don hang )?hoan thanh")
+    only = contains(s, r"(?:chi(?: tinh| lay| xem)?|rieng) " + _ORDERS)
+    conflict = Stop("clarify", "Bạn muốn xem doanh thu hoàn thành, riêng đơn chờ hay tổng cả hai?")
+    if excluded:
+        if projected or len(re.findall(rf"\b(?:{_PENDING})\b", s)) > 1:
+            raise conflict
+    elif contains(s, _PENDING):
+        i.forecast = projected or contains(s, _INCLUDED)
+        if only and i.forecast:
+            raise conflict
         if not i.forecast:
             i.focus = "pending"
-    elif contains(s, "du kien"):
+    elif projected:
         i.forecast = True
     elif i.tools == old.tools and not contains(
-        s, "doanh thu|doanh so|dt|hoan thanh|thu mua|mua hang|ban hang|thuan|noi bo|chi tinh"
+        s, "doanh thu|doanh so|dt|hoan thanh|thu mua|mua hang|ban hang|thuan"
     ):
-        # A date or location follow-up changes the slice, not the indicator.
         i.forecast = old.forecast
         if old.focus in ("pending", "resale"):
             i.focus = old.focus
-    else:
-        i.forecast = False
 
 
 def movement_hint(s: str, locations: list[str]) -> Movement | None:
@@ -382,9 +388,13 @@ def parse(
         "truy cap web|tra web|script"
     ):
         raise deny()
-    if has(
+    # "Cộng thêm đơn chờ" is arithmetic. Only consume that phrase so
+    # another write verb in the same request still trips the read-only guard.
+    action = re.sub(r"\b(?:cong|tinh) them " + _ORDERS + r"\b", "", s)
+    if contains(
+        action,
         "sua|them|xoa|doi gia|dat lai|ghi de|cap nhat|tao|duyet|"
-        "phat hanh lai|luu|chay lai ngay|phan quyen|chinh sua"
+        "phat hanh lai|luu|chay lai ngay|phan quyen|chinh sua",
     ) and not has(
         "sau luot duyet|da duyet|cach|huong dan|chua duyet|da luu|vua luu|cap nhat lan|lan cap nhat"
     ):
@@ -593,7 +603,11 @@ def parse(
             tools = [Tool.SEARCH]
         elif has(
             "ke hoach|kh|chi tieu|tien do|phan bo|can dat|con thieu|nhan vien thu mua|theo tien do"
-        ) or (has("don cho|don chua hoan thanh") and Tool.PLAN in old.tools):
+        ) or (
+            Tool.PLAN in old.tools
+            and (has(_INCLUDED) or has(_EXCLUDED))
+            and not has("doanh thu|doanh so|dt|ban hang")
+        ):
             tools = [Tool.PLAN]
         elif has("bao cao|tong quan|tom tat|buc tranh|tinh hinh chung") and not has(
             "ban hang|thu mua|ton kho"
@@ -713,10 +727,10 @@ def parse(
         i.kind = "OLD"
     elif has("hang moi|mua moi|ban moi|do moi"):
         i.kind = "NEW"
-    if has("theo (?:tung )?(?:cn|chi nhanh)|(?:cn|chi nhanh) nao|tung chi nhanh"):
-        if not locs and not kios and has("(?:chi nhanh|cn) nao|tung chi nhanh"):
+    compare_branches = has(r"(?:chi nhanh|cn) nao|top(?: \d+)? (?:cn|chi nhanh)")
+    if compare_branches or has("theo (?:tung )?(?:cn|chi nhanh)|tung chi nhanh"):
+        if not locs and not kios and (compare_branches or has("tung chi nhanh")):
             i.branch = i.kiot = ""
-            i.company = False
         i.axis = "branch"
     elif has("theo nam|nam nhap"):
         i.axis = "year_label"
@@ -748,12 +762,29 @@ def parse(
     elif any(t in i.tools for t in (Tool.SALE, Tool.BUY, Tool.CEO, Tool.PLAN)):
         select_measure(s, i, old)
     internal_filter(s, i)
-    i.monthly = Tool.PLAN in i.tools and has("ca thang|ty le thang")
+    if i.tools == [Tool.PLAN]:
+        if i.focus == "pending":
+            raise Stop("clarify", "Bạn muốn xem riêng đơn chờ hay tiến độ nếu tính cả đơn chờ?")
+        if has("con thieu|con phai|da du|vuot|chenh|thieu bao nhieu"):
+            i.plan_view = "gap"
+        elif has("tien do|theo thoi gian|phan tram"):
+            i.plan_view = "pace"
+        elif has("can dat"):
+            i.plan_view = "required"
+        elif has("ke hoach|chi tieu|kh"):
+            i.plan_view = "plan"
+        if has("ca thang|ty le thang"):
+            i.monthly = True
+        elif has("tien do|ke hoach|chi tieu|can dat|thieu|theo thoi gian"):
+            i.monthly = False
     i.cost = has("gia von|khong co von")
     i.margin = has("bien loi|loi nhuan|lng")
     i.allocation = has("phan bo")
     i.people = has("nhan vien|ca nhan|tung nguoi")
-    i.buying = has("mua") or (old.buying and not has("ban|doanh thu"))
+    i.buying = i.tools == [Tool.BUY] or (
+        i.tools == [Tool.PLAN]
+        and (has("mua") or (old.buying and not has("ban|doanh thu|doanh so|dt|" + _PENDING)))
+    )
     if has(r"(?:tren|qua|hon) (?!180\b)\d+ ngay"):
         raise Stop("clarify", "Bạn có muốn xem tồn trên 180 ngày hay chia theo nhóm tuổi?")
     i.aged = has("tren 180|qua 180|hon 180") or (i.aged and not has("bo loc|tat ca"))

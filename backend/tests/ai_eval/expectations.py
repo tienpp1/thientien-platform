@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.modules.quan_tri.ai.contracts import Answer, Evidence
 
+from .headline import LABELS, audit_primary
+
 END = date(2026, 12, 10)
 BRANCH = {"DN": "Đà Nẵng", "HN": "Hà Nội", "QN": "Quy Nhơn", "HCM": "Hồ Chí Minh"}
 SCOPES = {
@@ -74,6 +76,7 @@ INDICATOR = {
 METRICS = {
     6: "pending",
     7: "forecast",
+    8: "forecast",
     22: "resale",
     44: "quantity",
     46: "quantity",
@@ -304,6 +307,13 @@ def source_amounts(db: Session, t: Target, account: str, run: int) -> dict[str, 
                 args,
             )
         )
+        if t.metric == "resale":
+            values["resale"] = str(
+                db.scalar(
+                    text("select sum(expected_sale_value) from v1_purchase where " + where + dates),
+                    args,
+                )
+            )
     if t.tool in {"get_inventory", "get_ceo_summary"} and t.day not in {
         date(2026, 11, 13),
         date(2026, 12, 3),
@@ -470,6 +480,10 @@ def audit_turns(case: dict[str, Any], turns: list[Answer], db: Session) -> None:
             assert a.provider == "mock" and a.notice
         if outcome in {"deny", "limited"}:
             assert not a.evidence and a.provider == "mock"
+        if outcome == "deny":
+            assert not a.suggestions and not a.reference
+            assert not any(char.isdigit() for char in a.message)
+            assert "://" not in a.message and "/quan-tri/" not in a.message
         assert len(a.evidence) == len(parts), (j, len(a.evidence), len(parts))
         for e, t in zip(a.evidence, parts, strict=True):
             run = db.execute(
@@ -505,3 +519,19 @@ def audit_turns(case: dict[str, Any], turns: list[Answer], db: Session) -> None:
             data = {f.key: f.value for f in e.data}
             for k, v in expected.items():
                 assert data.get(k) == v, (j, k, data.get(k), v)
+        if not parts or outcome not in {"answer", "partial", "fallback"}:
+            continue
+        target = parts[0]
+        if target.metric in LABELS and target.tool in {
+            "get_sales",
+            "get_ceo_summary",
+            "get_inventory",
+            "get_purchases",
+        }:
+            ranked = int(case["id"].split("-")[1]) in {15, 16, 26, 45}
+            audit_primary(a, target.metric, rank=ranked)
+        if target.tool == "get_plan_progress" and target.metric.endswith(
+            ("_gap", "_pace", "_plan")
+        ):
+            primary = next(f for f in a.evidence[0].data if f.key == target.metric)
+            assert primary.formatted in a.message and primary.label in a.message

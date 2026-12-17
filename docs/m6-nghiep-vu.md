@@ -2,6 +2,20 @@
 
 Xem [hướng dẫn khởi động, kiến trúc và vận hành](m6-tro-ly.md) và [biên bản kiểm thử](m6-nghiem-thu.md). Vào **Quản trị → Trợ lý AI**. Chế độ cơ bản dùng dữ liệu đã phát hành. Mở hội thoại mới trước mỗi ví dụ độc lập. Với các câu có mũi tên, gửi lần lượt trong cùng cuộc trò chuyện.
 
+## Kiểm tra nhanh chỉ tiêu chính trên PR #10
+
+Đăng nhập vai trò CEO. Dùng hội thoại mới cho từng dòng. Đọc câu kết luận trước khi so với các cột chi tiết và mở nguồn. Các số sau tính bằng đồng trên dữ liệu giả lập tháng 12/2026.
+
+| Câu hỏi | Kết quả cần thấy |
+|---|---|
+| Đơn chờ toàn chuỗi ngày 08/12/2026 | Đơn chưa hoàn thành 62.268.390 |
+| Đơn chờ toàn công ty ngày 08/12/2026 → Còn ngày trước? | 62.268.390 → 44.206.800 |
+| Tổng cộng tiền đơn chờ ngày 08/12/2026 so với ngày trước | Chênh 18.061.590, lấy ngày 08 trừ ngày 07 |
+| Chi nhánh nào có đơn chờ cao nhất toàn công ty ngày 08/12/2026? | Đà Nẵng 30.729.820, cột đầu là đơn chưa hoàn thành |
+| Doanh thu không tính đơn chờ ngày 08/12/2026 → Nếu tính cả đơn chờ? → Chỉ tính đơn chưa hoàn thành | 1.122.105.600 → 1.184.373.990 → 62.268.390 |
+
+Đổi sang quản lý Đà Nẵng. Hỏi “Đơn chờ tại Đà Nẵng ngày 08/12/2026”, sau đó “So với Hà Nội?” và “Còn toàn công ty?”. Hai câu vượt quyền phải bị từ chối, không hiện số hoặc đường dẫn. Hỏi “Còn ngày trước?” để kiểm tra đơn chờ ngày 07 của Đà Nẵng là 21.101.670 đồng.
+
 ## Năm hội thoại cần kiểm tra
 
 1. **Phạm vi tồn kho** — Tồn kho toàn công ty ngày 10/12/2026 bao nhiêu? → Tách theo chi nhánh. → Còn Đà Nẵng? → Chỉ xem hàng cũ. → Bỏ lọc cũ mới. → So với Hà Nội. → Chi nhánh nào tồn nhiều nhất?

@@ -331,6 +331,14 @@ def respond(body: Question, request: Request, db: Session, ctx: AuthContext) -> 
     )
     if answer.reference and "W001" in answer.reference:
         state = {"focus": "PRODUCT_GROUP_PENDING"}
+    elif (
+        answer.outcome == "deny"
+        and old
+        and old.tools in ([Tool.SALE], [Tool.BUY], [Tool.STOCK], [Tool.PLAN])
+    ):
+        # Keep only the last approved scope. A subsequent request must
+        # still match the session binding and pass check_candidates again.
+        state = old.model_dump(mode="json", exclude={"names"})
     elif answer.outcome == "deny" and old and old.tools == [Tool.SEARCH] and old.sku:
         # Keep only the previously authorized item for navigation, never the denied request.
         state = old.model_dump(mode="json", include={"day", "branch", "kiot", "sku", "tools"})

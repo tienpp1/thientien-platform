@@ -2,6 +2,16 @@
 
 ## Cách dùng bản demo
 
+### Đọc số chính trên thẻ
+
+Khi hỏi bán hàng, xem dòng kết luận, kỳ tính và chi nhánh ở đầu thẻ. Trợ lý đặt chỉ tiêu được hỏi trước hai số đối chiếu. “Toàn công ty” và “toàn chuỗi” cùng chỉ phạm vi. “Tổng cộng tiền đơn chờ” chỉ tính đơn chưa hoàn thành. Để cộng thêm doanh thu đã hoàn thành, hỏi “Doanh thu tính cả đơn chờ”. Phiếu trả âm vẫn nằm trong doanh thu hoàn thành.
+
+Khi hỏi tiếp “Còn ngày trước?” hoặc “So với Hà Nội?”, trợ lý giữ chỉ tiêu ở lượt hợp lệ gần nhất. Chênh lệch lấy vế đầu trừ vế sau. Tỷ trọng dùng tổng trong phạm vi đã chọn trước khi giới hạn số dòng. Tài khoản chỉ xem một chi nhánh không thể xếp hạng các chi nhánh. Câu bị từ chối không đổi phạm vi của lượt hợp lệ trước đó. Dùng **Hội thoại mới** để bỏ ngữ cảnh.
+
+Hỏi “Kế hoạch doanh thu tháng 12/2026” để xem mức giao cả tháng, “Tiến độ bán đến 10/12/2026” để xem tỷ lệ theo thời gian và “Còn thiếu bao nhiêu?” để xem số tiền. “Nếu tính cả đơn chờ?” giữ kỳ tiến độ. Nếu muốn chuyển sang riêng tiền đơn chờ, hãy nêu “Chỉ tính tiền đơn chờ ngày 08/12/2026”.
+
+### Đăng nhập và bắt đầu
+
 Làm theo [cài đặt cục bộ](../README.md). Với bản M5.1 đã có dữ liệu, dừng dịch vụ dev của repo trước khi cập nhật thư viện, chạy `cd backend && uv sync --locked` trong terminal riêng, rồi chạy `make migrate` và `make dev` từ gốc repo. Không cần seed lại DB đã có báo cáo. Mặc định không cần khóa. Muốn buộc mọi câu xử lý nội bộ, đặt `LLM_PROVIDER=mock` ở backend.
 
 Đăng nhập bằng tài khoản demo với mật khẩu đã đặt cục bộ. Mở **Trợ lý AI** trong menu hoặc theo liên kết từ trang nghiệp vụ. Kiểm tra ngày, phạm vi, tên chỉ tiêu, cảnh báo và bản phát hành dưới từng câu trả lời. Dùng **Mở nguồn** để đối chiếu. Trang nguồn kiểm tra quyền lại và có thể đã chuyển sang phiên bản khác. Không nhập thông tin khách, nhân sự thật, thông tin đăng nhập hay khóa.

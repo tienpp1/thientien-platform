@@ -602,3 +602,84 @@ def test_followup_keeps_measure_until_explicit_change(
     assert compare.branch == "DN" and compare.compare_branch == "HN"
     changed = read("Doanh thu hoàn thành", compare)
     assert not changed.focus and not changed.forecast
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Doanh thu cộng thêm các đơn chờ",
+        "Doanh thu cộng đơn chưa hoàn thành",
+        "Doanh thu gồm cả đơn chờ",
+        "Doanh thu cộng tất cả đơn chờ",
+        "Doanh thu bao gồm tiền đơn chờ",
+    ],
+)
+def test_inclusion_is_bound_to_pending_orders(question: str) -> None:
+    result = read(question)
+    assert result.tools == [Tool.SALE] and result.forecast and not result.focus
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Thêm đơn chờ",
+        "Doanh thu cộng thêm đơn chờ rồi thêm sản phẩm",
+        "Thêm người dùng vào công ty",
+    ],
+)
+def test_arithmetic_does_not_allow_writes(question: str) -> None:
+    with pytest.raises(Stop) as error:
+        read(question)
+    assert error.value.outcome == "deny"
+
+
+def test_pending_and_internal_filters_are_independent() -> None:
+    current = read("Đơn chờ ngày 08/12/26 tại Đà Nẵng")
+    by_transfer = read("Chỉ xem điều chuyển nội bộ", current)
+    assert by_transfer.internal is True and by_transfer.focus == "pending"
+    cleared = read("Bỏ lọc nội bộ", by_transfer)
+    assert cleared.internal is None and cleared.focus == "pending"
+    assert cleared.day == cleared.start == current.day and cleared.branch == "DN"
+    both = read("Doanh thu tính cả đơn chờ nhưng loại điều chuyển nội bộ")
+    assert both.internal is False and both.forecast
+    assert read("Không tính đơn chờ", both).internal is False
+
+
+def test_metric_conflicts_and_distinct_topics() -> None:
+    with pytest.raises(Stop) as error:
+        read("Doanh thu dự kiến nhưng chỉ tính tiền đơn chờ")
+    assert error.value.outcome == "clarify"
+    assert read("Báo cáo có mấy đồng chờ hoàn thành?").focus == "pending"
+    plan = read("Kế hoạch thu mua đến 08/12/2026")
+    pending = read("Chỉ tính tiền đơn chờ ngày 07/12/2026", plan)
+    assert pending.tools == [Tool.SALE] and pending.focus == "pending"
+    assert pending.day == pending.start == date(2026, 12, 7)
+    assert not pending.buying
+
+
+@pytest.mark.parametrize(
+    ("query", "metric"),
+    [
+        ("Kế hoạch doanh thu toàn chuỗi tháng 12/2026", "sales_plan"),
+        ("Chỉ tiêu mua tháng 12/2026 của công ty", "purchase_plan"),
+        ("Tiến độ bán đến 10/12/2026", "sales_pace"),
+        ("Đến 10/12/2026 thu mua cần đạt bao nhiêu?", "purchase_required"),
+        ("Doanh thu còn thiếu bao nhiêu so với tiến độ?", "sales_gap"),
+    ],
+)
+def test_plan_primary_survives_scope_change(query: str, metric: str) -> None:
+    plan = read(query)
+    assert plan.tools == [Tool.PLAN]
+    assert plan.measure(Tool.PLAN) == metric
+    assert read("Còn Đà Nẵng?", plan).measure(Tool.PLAN) == metric
+
+
+def test_plan_follow_up_with_pending_orders_uses_forecast_gap() -> None:
+    gap = read("Còn thiếu bao nhiêu so với tiến độ bán?")
+    result = read("Nếu tính đơn chưa hoàn thành thì sao?", gap)
+    assert result.tools == [Tool.PLAN] and result.measure(Tool.PLAN) == "forecast_gap"
+
+
+def test_explicit_top_branches_is_not_an_unscoped_total() -> None:
+    top = read("Top 1 chi nhánh theo tiền đơn chờ toàn công ty ngày 07/12/2026")
+    assert top.axis == "branch" and top.rank and top.company and top.limit == 1

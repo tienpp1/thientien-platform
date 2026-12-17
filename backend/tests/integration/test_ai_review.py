@@ -13,6 +13,7 @@ import httpx
 import pytest
 from ai_eval.expectations import audit_turns
 from ai_eval.fake import Responses
+from ai_eval.headline import audit_primary
 from conftest import Platform
 from fastapi import FastAPI
 from pydantic import SecretStr
@@ -230,7 +231,13 @@ def test_auditor_rejects_self_consistent_wrong_answers(platform_db: Platform) ->
         assert decoy.evidence[0].data[0].value == str(computed)
         with pytest.raises(AssertionError):
             audit_turns(case, [decoy], p.db)
-    for key, value in [("run_id", run.id + 1), ("source", "Nguồn khác"), ("data", [])]:
+    for key, value in [
+        ("run_id", run.id + 1),
+        ("source", "Nguồn khác"),
+        ("period", "09/12/2026"),
+        ("scope_applied", "Hà Nội"),
+        ("data", []),
+    ]:
         changed = good.model_copy(deep=True)
         setattr(changed.evidence[0], key, value)
         with pytest.raises(AssertionError):
@@ -276,6 +283,25 @@ def test_auditor_rejects_self_consistent_wrong_answers(platform_db: Platform) ->
     result.evidence.reverse()
     with pytest.raises(AssertionError):
         audit_turns(case, [result], p.db)
+
+    denial = dict(
+        id="QUYEN-091",
+        turns=["Tồn toàn công ty"],
+        account="qlcn.danang.demo",
+        expected={"tools": [], "outcome": "deny"},
+    )
+    denied = Answer(trace_id=uuid4(), outcome="deny", message="Không có quyền.")
+    audit_turns(denial, [denied], p.db)
+    for key, value in [
+        ("message", "Không có quyền. Chênh 100 đ."),
+        ("reference", "/quan-tri/bao-cao-ceo"),
+        ("suggestions", ["Xem Hà Nội"]),
+        ("evidence", good.evidence),
+    ]:
+        leaked = denied.model_copy(deep=True)
+        setattr(leaked, key, value)
+        with pytest.raises(AssertionError):
+            audit_turns(denial, [leaked], p.db)
 
 
 @pytest.mark.parametrize("use_sdk", [False, True])
@@ -392,3 +418,93 @@ def test_periods_against_published_documents(platform_db: Platform, use_sdk: boo
     assert missing.outcome == "missing" and "Chưa thể so sánh" in missing.message
     assert "08/12/2026" in missing.message and "09/12/2026" in missing.message
     assert not any(f.key == "delta" for item in missing.evidence for f in item.data)
+
+
+def test_primary_metric_and_ranking_on_distinct_leaders(platform_db: Platform) -> None:
+    """Small source bundles. Keep stock movements unchanged, vary synthetic prices only."""
+    p = platform_db
+    p.config.llm_provider = "mock"
+    assert p.login("ceo.demo") == 200
+    source = DemoSource(2026, {k: 80 for k in SIZES})
+    # Same signed totals, different leaders. The second day has zero net sales.
+    prices = {
+        7: {"DN_CU": (20, 90), "HN": (80, 10)},
+        8: {"DN_CU": (100, 10), "HN": (-100, 40)},
+    }
+    for d, amounts in prices.items():
+        day = date(2026, 12, d)
+        bundles = source.day(day)
+        for idx, bundle in enumerate(bundles):
+            done, pending = amounts.get(bundle.kiot_code, (0, 0))
+            sales = []
+            for sale in bundle.sale_lines:
+                amount = 0
+                if sale.doc_date == day:
+                    if sale.status == "PENDING":
+                        amount, pending = pending, 0
+                    elif done * sale.qty > 0:
+                        amount, done = done, 0
+                sales.append(sale.model_copy(update={"amount": amount, "list_value": amount}))
+            assert (done, pending) == (0, 0)
+            bundles[idx] = bundle.model_copy(update={"sale_lines": sales})
+        assert process(p.db, day, bundles).status == "PUBLISHED"
+        p.db.commit()
+
+    def ask(q: str) -> Answer:
+        res = p.client.post(
+            "/api/quan-tri/ai/ask",
+            json=dict(conversation=str(uuid4()), turn=1, request_id=str(uuid4()), question=q),
+            headers=p.csrf(),
+        )
+        assert res.status_code == 200
+        answer = Answer.model_validate(res.json())
+        assert answer.outcome == "answer"
+        return answer
+
+    for metric, key, leader, first, total in [
+        ("doanh thu hoàn thành", "sales", "Hà Nội", 80, 100),
+        ("tiền đơn chờ", "pending", "Đà Nẵng", 90, 100),
+        ("doanh thu dự kiến", "forecast", "Đà Nẵng", 110, 200),
+    ]:
+        ranked = ask(f"Top 1 chi nhánh theo {metric} toàn công ty ngày 07/12/2026")
+        item = ranked.evidence[0]
+        assert item.data[0].value == str(total)
+        assert len(item.rows) == 1 and item.rows[0].label == leader
+        assert item.rows[0].data[0].value == str(first)
+        assert item.rows[0].data[-1].value == str(Decimal(first) / total)
+        audit_primary(ranked, key, rank=True)
+        wrong = ranked.model_copy(deep=True)
+        fields = wrong.evidence[0].rows[0].data
+        fields[0], fields[1] = fields[1], fields[0]
+        with pytest.raises(AssertionError):
+            audit_primary(wrong, key, rank=True)
+        for ratio in (Decimal(first + 1) / total, Decimal(first) / first):
+            distorted = ranked.model_copy(deep=True)
+            distorted.evidence[0].rows[0].data[-1].value = str(ratio)
+            with pytest.raises(AssertionError):
+                audit_primary(distorted, key, rank=True)
+
+    zero = ask("Chi nhánh nào có doanh thu cao nhất ngày 08/12/2026?")
+    assert {r.data[0].value for r in zero.evidence[0].rows} == {"100", "-100", "0"}
+    assert all(r.data[-1].value is None for r in zero.evidence[0].rows)
+    audit_primary(zero, "sales", rank=True)
+    valid = ask("Đơn chờ toàn công ty ngày 08/12/2026")
+    assert valid.message.startswith("Đơn chưa hoàn thành · 50 đ")
+    audit_primary(valid, "pending")
+    for title in ("Dự kiến · 50 đ", "Đơn chưa hoàn thành · 0 đ", "Dự kiến · 50 đ, có đơn chờ"):
+        wrong = valid.model_copy(deep=True)
+        wrong.message = title
+        with pytest.raises(AssertionError):
+            audit_primary(wrong, "pending")
+    mislabeled = valid.model_copy(deep=True)
+    mislabeled.evidence[0].data[0].label = "Doanh thu hoàn thành"
+    with pytest.raises(AssertionError):
+        audit_primary(mislabeled, "pending")
+    pair = ask("Tổng cộng tiền đơn chờ ngày 08/12/2026 so với ngày trước")
+    assert "-50 đ" in pair.message
+    audit_primary(pair, "pending")
+    inverted = pair.model_copy(deep=True)
+    inverted.message = inverted.message.replace("-50 đ", "50 đ")
+    inverted.evidence[0].data[-1].value = "50"
+    with pytest.raises(AssertionError):
+        audit_primary(inverted, "pending")

@@ -2,10 +2,14 @@
 
 import os
 import secrets
+from contextvars import ContextVar
 
 import httpx
 from pydantic import SecretStr
 from sqlalchemy import make_url
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.requests import Request
+from starlette.responses import Response
 
 from app.core.config import Settings
 from app.main import create_app
@@ -31,4 +35,26 @@ if (
     raise RuntimeError("Chỉ dùng với bản sao demo thientien_m4 trên loopback.")
 
 app = create_app(settings)
-app.state.ai_transport = httpx.MockTransport(Responses("interpret"))
+calls: ContextVar[list[str]] = ContextVar("calls")
+
+
+def respond(request: httpx.Request) -> httpx.Response:
+    response = Responses("interpret")(request)
+    calls.get().append(request.url.path)
+    return response
+
+
+@app.middleware("http")
+async def count_calls(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    # The list is private to this request, including work in the sync endpoint.
+    observed: list[str] = []
+    token = calls.set(observed)
+    try:
+        response = await call_next(request)
+        response.headers["X-Test-SDK-Calls"] = str(len(observed))
+        return response
+    finally:
+        calls.reset(token)
+
+
+app.state.ai_transport = httpx.MockTransport(respond)

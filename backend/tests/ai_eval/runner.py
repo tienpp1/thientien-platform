@@ -354,6 +354,8 @@ def main() -> None:
     logging.getLogger("app.http").disabled = True
     errors = []
     counts: Counter[str] = Counter()
+    turns = 0
+    tools: set[str] = set()
     with engine.connect() as conn, conn.begin() as tx:
         with Session(conn, join_transaction_mode="create_savepoint") as setup:
             assert (
@@ -380,6 +382,8 @@ def main() -> None:
                     try:
                         with Session(conn, join_transaction_mode="create_savepoint") as db:
                             answers = run_case(db, config, c)
+                            turns += len(answers)
+                            tools.update(e.tool.value for ans in answers for e in ans.evidence)
                             counts[c["split"]] += 1
                             print(
                                 c["id"],
@@ -411,6 +415,9 @@ def main() -> None:
                     break
         tx.rollback()
     print(counts, "FAIL", errors)
+    print("Turns", turns, "Tools", len(tools), sorted(tools))
+    if not os.getenv("M6_DEV"):
+        assert turns == 146 and len(tools) == 9
     if errors or (not os.getenv("M6_DEV") and sum(counts.values()) != 125):
         raise SystemExit(1)
 

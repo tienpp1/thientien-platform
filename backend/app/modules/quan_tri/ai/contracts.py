@@ -81,6 +81,7 @@ class Intent(Closed):
     compare_day: date | None = None
     prior_day: date | None = None
     monthly: bool = False
+    plan_view: Literal["plan", "pace", "gap", "required"] = "gap"
     limit: int = Field(default=15, ge=1, le=50)
     rank: bool = False
     q: str = Field(default="", max_length=180)
@@ -102,6 +103,21 @@ class Intent(Closed):
         "NO_IMAGE", "COST_MISSING", "PRODUCT_GROUP_PENDING", "types", "resale", "pending", ""
     ] = ""
     concept: Literal["outflow", "inflow", "balance", "overview", ""] = ""
+
+    def measure(self, tool: Tool) -> str:
+        """One key per tool for the headline, both operands and ranking."""
+        if tool in (Tool.SALE, Tool.CEO):
+            if self.focus == "pending":
+                return "pending"
+            return "forecast" if self.forecast else "sales"
+        if tool == Tool.BUY:
+            return "resale" if self.focus == "resale" else "purchases"
+        if tool == Tool.STOCK:
+            return "quantity" if self.quantity else "inventory"
+        if tool == Tool.PLAN:
+            segment = "purchase" if self.buying else "forecast" if self.forecast else "sales"
+            return segment + "_" + ("month" if self.monthly else self.plan_view)
+        return self.focus
 
 
 class Fact(Closed):
