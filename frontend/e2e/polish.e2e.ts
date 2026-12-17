@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import { submitLogin } from "./login";
 import { mkdirSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import type { Schema } from "../src/lib/api";
 import { valueText } from "../src/lib/report";
 
-const root = "../data/m5-1/regression/";
+const root = "../data/m6/final/regression/";
 const screens = root + "screens/";
 const sizes = [
   [320, 568],
@@ -49,7 +50,7 @@ async function openReport(page: Page, account = "ceo.demo") {
       process.env.DEMO_PASSWORD ||
         parseEnv(readFileSync("../infra/.env", "utf8")).DEMO_PASSWORD!,
     );
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  expect(await submitLogin(page)).toBe(200);
   await page.waitForURL("**/tong-quan");
   const done = page.waitForResponse((r) =>
     r.url().endsWith("/api/reports/ceo"),

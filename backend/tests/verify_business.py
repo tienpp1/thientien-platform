@@ -13,7 +13,7 @@ from app.core.config import Settings
 from app.core.db import create_db_engine
 from app.modules.quan_tri.reports.models import Report
 
-ROOT = Path(__file__).resolve().parents[2] / "data/m5-1/exports"
+ROOT = Path(__file__).resolve().parents[2] / "data/m6/regression-m5/exports"
 
 
 def check_plan_metrics(api: Report, content: str, suffix: str) -> None:

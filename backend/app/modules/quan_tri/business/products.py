@@ -142,22 +142,33 @@ def age_groups(db: Session) -> tuple[list[int], list[str]]:
 
 COST_CODES = {"COST_MISSING", "DUPLICATE_CODE_PRICE"}
 
+
 # Bổ sung mã ngừng kinh doanh chỉ tồn tại ở nguồn tồn. Không cộng giá vốn
 # nhân số lượng để thay cho giá trị cuối kỳ. Khoản âm cũng lấy nguyên từ nguồn.
 # Bản mới chưa có trong thống kê PostgreSQL thường bị ước lượng chỉ một dòng.
 # Dùng tham số qua InitPlan để ước lượng theo kích thước trung bình mỗi bản,
 # tránh lặp phép ghép danh mục 25.000 lần trước khi autovacuum cập nhật thống kê.
-SOURCE = """
+def _source(by_code: bool, by_kiot: bool) -> str:
+    # Filter each source *before* DISTINCT, grouping and the materialized join.
+    # Compare the same SKU key on both sides of the FULL JOIN. The value is bound,
+    # never interpolated. Keep the outer scope check even when a Kiot is specified.
+    product = "AND upper(btrim(code))=upper(btrim(:sku))" if by_code else ""
+    line = "AND upper(btrim(product_code))=upper(btrim(:sku))" if by_code else ""
+    if by_kiot:
+        product += " AND kiot_code=:source_kiot"
+        line += " AND kiot_code=:source_kiot"
+    return f"""
 WITH products AS (
  SELECT DISTINCT ON (kiot_code,upper(btrim(code))) kiot_code,upper(btrim(code)) sku,code,
  name,category_path,base_price,cost,images,created_at_src,is_active,on_hand
- FROM src_product WHERE run_id=(SELECT :run) ORDER BY kiot_code,upper(btrim(code)),source_ref
+ FROM src_product WHERE run_id=(SELECT :run) {product}
+ ORDER BY kiot_code,upper(btrim(code)),source_ref
 ), stock AS (
  SELECT kiot_code,upper(btrim(product_code)) sku,min(product_code) code,
  min(product_name) name,
  min(category_path) category_path,sum(close_qty) qty,sum(close_value) val,
  sum(in_qty) incoming,sum(out_qty) outgoing
- FROM src_stock_line WHERE run_id=(SELECT :run) GROUP BY 1,2
+ FROM src_stock_line WHERE run_id=(SELECT :run) {line} GROUP BY 1,2
 ), items AS (
  SELECT kiot_code,sku,coalesce(p.code,s.code) code,coalesce(p.name,s.name) AS name,
  coalesce(p.category_path,s.category_path) category,p.base_price price,p.cost,
@@ -169,12 +180,15 @@ WITH products AS (
  SELECT DISTINCT ON (kiot_code,upper(btrim(product_code))) kiot_code,
  upper(btrim(product_code)) sku,cu_moi,buyer_name,
  import_date,import_year_label,product_group,rule_ids,warnings FROM v1_stock
- WHERE run_id=(SELECT :run) ORDER BY kiot_code,upper(btrim(product_code)),source_ref
+ WHERE run_id=(SELECT :run) {line}
+ ORDER BY kiot_code,upper(btrim(product_code)),source_ref
 ), alerts AS (
  SELECT kiot_code,upper(btrim(product_code)) sku,array_agg(distinct warning) extra FROM (
- SELECT kiot_code,product_code,unnest(warnings) warning FROM v1_purchase WHERE run_id=(SELECT :run)
+ SELECT kiot_code,product_code,unnest(warnings) warning FROM v1_purchase
+ WHERE run_id=(SELECT :run) {line}
  AND :purchase_visible
- UNION ALL SELECT kiot_code,product_code,unnest(warnings) FROM v1_sale WHERE run_id=(SELECT :run)
+ UNION ALL SELECT kiot_code,product_code,unnest(warnings) FROM v1_sale
+ WHERE run_id=(SELECT :run) {line}
  AND :sale_visible
  ) events GROUP BY 1,2
 ), joined AS MATERIALIZED (
@@ -185,10 +199,10 @@ WITH products AS (
  coalesce(v.import_date,c.import_date) imported,
  coalesce(v.import_year_label,c.import_year_label,'Không xác định') yr,
  coalesce(v.product_group,c.product_group,'PENDING') grp,
- coalesce(v.rule_ids,c.rule_ids,'{}') rules,
- coalesce(v.warnings,c.warnings,'{}') || coalesce(a.extra,'{}')
- || CASE WHEN i.image IS NULL THEN ARRAY['NO_IMAGE'] ELSE '{}' END
- || CASE WHEN coalesce(i.cost,0)=0 THEN ARRAY['COST_MISSING'] ELSE '{}' END AS flags
+ coalesce(v.rule_ids,c.rule_ids,'{{}}') rules,
+ coalesce(v.warnings,c.warnings,'{{}}') || coalesce(a.extra,'{{}}')
+ || CASE WHEN i.image IS NULL THEN ARRAY['NO_IMAGE'] ELSE '{{}}' END
+ || CASE WHEN coalesce(i.cost,0)=0 THEN ARRAY['COST_MISSING'] ELSE '{{}}' END AS flags
  FROM items i
  LEFT JOIN product_classification c ON c.kiot_code=i.kiot_code
  AND c.product_code=i.sku AND c.rule_version=(SELECT :version)
@@ -201,16 +215,23 @@ FROM joined j JOIN kiot k ON k.code=j.kiot_code
 """
 
 
-def dataset(db: Session, ctx: AuthContext, f: Filters) -> tuple[int, date, Select[Any]]:
+def dataset(
+    db: Session, ctx: AuthContext, f: Filters, *, exact: str = ""
+) -> tuple[int, date, Select[Any]]:
     run, day, version = latest(db, f.day)
     if f.run is not None and f.run != run:
         raise stale()
     cost = ctx.allows("quan_tri", "see_cost")
     if not cost and (f.min_cost is not None or f.max_cost is not None or f.warning in COST_CODES):
         raise ApiError(403, "COST", "Không có quyền lọc theo giá vốn.")
+    by_kiot = bool(exact and f.kiot)
+    statement = text(_source(bool(exact), by_kiot))
+    if by_kiot:
+        statement = statement.bindparams(source_kiot=f.kiot)
+    if exact:
+        statement = statement.bindparams(sku=exact)
     data = (
-        text(SOURCE)
-        .bindparams(
+        statement.bindparams(
             run=run,
             version=version,
             day=day,
@@ -400,7 +421,22 @@ def product_options(
 @router.get("", response_model_exclude_unset=True)
 def products(f: Search, db: DB, ctx: Current, request: Request) -> CatalogPage:
     require(db, request, ctx, "quan_tri")
-    run, day, q = dataset(db, ctx, f)
+    return catalog(db, ctx, f)
+
+
+def catalog(
+    db: Session,
+    ctx: AuthContext,
+    f: Filters,
+    *,
+    exact: str = "",
+    sort: str = "code",
+    limit: int | None = None,
+) -> CatalogPage:
+    """§9, §12. Share masking, scope and totals across UI and assistant."""
+    run, day, q = dataset(db, ctx, f, exact=exact)
+    if exact:
+        q = q.where(func.upper(q.selected_columns.code) == exact.upper())
     data = q.cte("filtered")
     c = data.c
     # Một truy vấn cho tổng, số cảnh báo và trang hiện tại.
@@ -418,20 +454,21 @@ def products(f: Search, db: DB, ctx: Current, request: Request) -> CatalogPage:
         summary = summary.add_columns(
             select(func.jsonb_object_agg(count.c.flag, count.c.n)).scalar_subquery().label("counts")
         )
-    size = int(f.size)
-    page = (
-        select(data)
-        .order_by(c.kiot_code, c.code)
-        .offset((f.page - 1) * size)
-        .limit(size)
-        .subquery()
-    )
+    size = limit or int(f.size)
+    order: list[Any] = [c.kiot_code, c.code]
+    if sort in {"price", "age"}:
+        order.insert(0, c[sort].desc().nulls_last())
+    page = select(data).order_by(*order).offset((f.page - 1) * size).limit(size).subquery()
 
     totals = summary.subquery()
     result = db.execute(
         select(totals, page)
         .select_from(totals.outerjoin(page, true()))
-        .order_by(page.c.kiot_code, page.c.code)
+        .order_by(
+            *([page.c[sort].desc().nulls_last()] if sort in {"age", "price"} else []),
+            page.c.kiot_code,
+            page.c.code,
+        )
     ).all()
     first = result[0]
     if f.quality:
@@ -474,7 +511,7 @@ def detail(
     db: DB, ctx: Current, request: Request, day: date, run: int, kiot: str, code: str
 ) -> ItemDetail:
     require(db, request, ctx, "quan_tri")
-    _, _, q = dataset(db, ctx, Filters(day=day, kiot=kiot, run=run))
+    _, _, q = dataset(db, ctx, Filters(day=day, kiot=kiot, run=run), exact=code)
     row = db.execute(q.where(q.selected_columns.code == code)).first()
     if not row:
         raise ApiError(404, "NOT_FOUND", "Không tìm thấy mã trong phạm vi được xem.")

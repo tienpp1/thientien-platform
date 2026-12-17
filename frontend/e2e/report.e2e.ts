@@ -1,11 +1,12 @@
 import { paper } from "./paper";
+import { submitLogin } from "./login";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { valueText } from "../src/lib/report";
 import type { Schema } from "../src/lib/api";
 
-const path = "../data/m5-1/regression/screens";
+const path = "../data/m6/final/regression/screens";
 const file = "../infra/.env";
 const password =
   process.env.DEMO_PASSWORD ||
@@ -37,7 +38,7 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   await page.goto("/dang-nhap");
   await page.getByLabel("Tên đăng nhập").fill("ceo.demo");
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  expect(await submitLogin(page)).toBe(200);
   await page.waitForURL("**/tong-quan");
   const nav = page.getByRole("navigation");
   const enter = page.waitForResponse((r) =>
@@ -124,9 +125,12 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
     return ui;
   }
   const ui = await checkRows(data);
-  writeFileSync("../data/m5-1/regression/exports/ui.json", JSON.stringify(ui));
   writeFileSync(
-    "../data/m5-1/regression/exports/api.json",
+    "../data/m6/final/regression/exports/ui.json",
+    JSON.stringify(ui),
+  );
+  writeFileSync(
+    "../data/m6/final/regression/exports/api.json",
     JSON.stringify(data),
   );
   for (const [width, height] of [
@@ -223,9 +227,11 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   ]) {
     const down = page.waitForEvent("download", { timeout: 40000 });
     await page.getByRole("button", { name }).click();
-    await (await down).saveAs("../data/m5-1/regression/exports/report." + kind);
+    await (
+      await down
+    ).saveAs("../data/m6/final/regression/exports/report." + kind);
   }
-  await paper(page, "../data/m5-1/regression/exports/print.pdf");
+  await paper(page, "../data/m6/final/regression/exports/print.pdf");
   const day = page.getByRole("combobox", { name: "Ngày dữ liệu" });
   const branch = page.getByRole("combobox", { name: "Chi nhánh" });
   for (const d of [...data.dates].reverse()) {
@@ -267,7 +273,7 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
       await page.screenshot({ path: path + "/gap-" + d + ".png" });
     }
     if (["2026-10-01", "2026-11-30", "2026-12-03"].includes(d)) {
-      const base = "../data/m5-1/regression/exports/" + d;
+      const base = "../data/m6/final/regression/exports/" + d;
       writeFileSync(base + ".json", JSON.stringify(historical));
       await paper(page, base + "-print.pdf");
       for (const [name, kind] of [
@@ -304,7 +310,7 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   await expect(day).toHaveValue("2026-11-30");
   await expect(branch).toHaveValue("DN");
   writeFileSync(
-    "../data/m5-1/regression/exports/filtered.json",
+    "../data/m6/final/regression/exports/filtered.json",
     JSON.stringify(filtered),
   );
   for (const [name, kind] of [
@@ -315,9 +321,9 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
     await page.getByRole("button", { name }).click();
     await (
       await download
-    ).saveAs("../data/m5-1/regression/exports/filtered." + kind);
+    ).saveAs("../data/m6/final/regression/exports/filtered." + kind);
   }
-  await paper(page, "../data/m5-1/regression/exports/filtered-print.pdf");
+  await paper(page, "../data/m6/final/regression/exports/filtered-print.pdf");
   const route = "**/api/reports/ceo";
   for (const q of ["day=2025-01-01", "day=invalid"]) {
     await page.route(

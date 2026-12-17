@@ -13,7 +13,7 @@ if (process.env.M41_GROUP === "1") {
       "Bản hợp lệ có đủ bốn nhóm sau BLOCK · " + account,
       async ({ page }) => {
         test.setTimeout(90000);
-        const path = "../data/m5-1/regression/exports/";
+        const path = "../data/m6/final/regression/exports/";
         mkdirSync(path, { recursive: true });
         mkdirSync(path + "../screens", { recursive: true });
         const errors: string[] = [];

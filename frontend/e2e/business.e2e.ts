@@ -9,7 +9,9 @@ test.use({ actionTimeout: 20000 });
 // Đặt giới hạn riêng cho hai POST phát hành, vẫn kiểm tra trạng thái và bản mới.
 const publication = { timeout: 30000 };
 const root =
-  process.env.M51_RECHECK === "1" ? "../data/m5-1/recheck/" : "../data/m5-1/";
+  process.env.M51_RECHECK === "1"
+    ? "../data/m6/regression-m5/recheck/"
+    : "../data/m6/regression-m5/";
 const sizes = [
   [320, 568],
   [360, 800],
@@ -1014,7 +1016,7 @@ if (process.env.M5_DISPOSABLE === "1" && !process.env.M5_BLOCK) {
         if (width <= 1010) await menu.tap();
         const nav = page.locator(".sidebar nav");
         await expect(nav).toBeVisible();
-        await expect(nav.getByRole("link")).toHaveCount(9);
+        await expect(nav.getByRole("link")).toHaveCount(10);
         await expect(nav.locator("[aria-current]")).toHaveText(
           "Kế hoạch tháng",
         );

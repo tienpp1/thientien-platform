@@ -1500,7 +1500,7 @@
     text-align: right;
   }
 }
-@media screen and (min-width: 1025px) {
+@media screen and (min-width: 1011px) {
   .sidebar nav {
     grid-template-columns: minmax(0, 1fr);
   }

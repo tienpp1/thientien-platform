@@ -41,6 +41,10 @@ Sau khi sinh dữ liệu, đăng nhập bằng `ceo.demo` hoặc `admin.demo` v�
 
 TOTP mặc định tắt khi tạo tài khoản demo. Để cấp TOTP, cấu hình `APP_ENCRYPTION_KEY` bằng 32 byte ngẫu nhiên mã hóa base64url và khởi động lại API. Chạy `cd backend && uv run --locked python -m app.platform.auth.enroll` tại máy chủ, nhập tên tài khoản, khóa base32 từ trình quản lý mật khẩu và mã xác nhận. Các phiên cũ bị thu hồi. Chọn “Dùng mã xác thực hai bước” khi đăng nhập. Sau khi cấp khóa cho các vai trò đặc quyền, có thể đặt `DEMO_REQUIRE_TOTP=true` để bắt buộc như production. Production từ chối đăng nhập admin, CEO và quản trị kỹ thuật khi chưa có TOTP.
 
+## Trợ lý AI quản trị M6
+
+Chạy `make migrate` trên DB dev đã có M5.1 rồi mở **Trợ lý AI** trong ứng dụng. Chế độ cơ bản hoạt động trên báo cáo demo đã phát hành khi chưa cấu hình khóa. Có thể đặt `LLM_PROVIDER=mock` để luôn xử lý nội bộ. Với dữ liệu giả, thử “Tồn kho cuối ngày 10/12/2026?” rồi “Tách theo chi nhánh”. Xem [hướng dẫn sử dụng và chuyển provider](docs/m6-tro-ly.md) cùng [kết quả kiểm tra M6](docs/m6-nghiem-thu.md). Xem thêm [5 hội thoại và 34 ví dụ](docs/m6-nghiep-vu.md). Bộ 125 tình huống chạy riêng trên bản sao PostgreSQL.
+
 ## Kiểm tra
 
 Khởi động Postgres bằng `docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --wait postgres`. Tạo DB thử nghiệm riêng một lần bằng `docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T postgres createdb -U thientien thientien_test`. Lệnh `make test` tự nâng schema thử nghiệm. Chạy kiểm tra trong cùng terminal đã export biến Corepack.

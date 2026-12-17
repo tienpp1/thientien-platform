@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { submitLogin } from "./login";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const evidence = "../data/m5-1/logout/";
+const evidence = "../data/m6/regression-m5/logout/";
 async function login(page: Page, name = "admin.demo") {
   const password = process.env.DEMO_PASSWORD;
   if (
@@ -15,7 +16,7 @@ async function login(page: Page, name = "admin.demo") {
   await page.goto("/dang-nhap");
   await page.getByLabel("Tên đăng nhập").fill(name);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  expect(await submitLogin(page)).toBe(200);
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 }
 const logout = (p: Page) => p.getByRole("button", { name: "Đăng xuất" });
@@ -146,10 +147,15 @@ if (process.env.M4_DISPOSABLE === "1") {
       await both;
       await route.fulfill({ response });
     });
-    await page.evaluate(() => {
-      window.dispatchEvent(new Event("scope-denied"));
-      window.dispatchEvent(new Event("scope-denied"));
-    });
+    // Observe each request leaving the page. The barrier above keeps both
+    // responses pending until the server has rejected both session checks.
+    for (let i = 0; i < 2; i++) {
+      const issued = page.waitForRequest("**/api/auth/me", { timeout: 5000 });
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event("scope-denied")),
+      );
+      await issued;
+    }
     await cleared(page);
     expect({ auth, redirects }).toEqual({ auth: 2, redirects: 1 });
   });

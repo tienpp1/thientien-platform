@@ -11,10 +11,18 @@ import { Section } from "./tables";
 
 const buttons = { print: "In", pdf: "Xuất PDF", xlsx: "Xuất Excel" };
 const icons = { print: "print", pdf: "file", xlsx: "sheet" } as const;
-type Query = { day?: string; branch?: string };
+type Query = { day?: string; branch?: string; run_id?: number };
 
 export default function Dashboard() {
-  const [query, setQuery] = useState<Query>({});
+  const [query, setQuery] = useState<Query>(() => {
+    if (typeof window === "undefined") return {};
+    const params = new URLSearchParams(window.location.search);
+    return {
+      day: params.get("day") || undefined,
+      run_id: Number(params.get("run_id")) || undefined,
+      branch: params.get("branch") || undefined,
+    };
+  });
   const [data, set] = useState<Schema["Report"]>();
   const [filters, keep] =
     useState<Pick<Schema["Report"], "dates" | "branches">>();
@@ -42,7 +50,7 @@ export default function Dashboard() {
     set(undefined);
     fail("");
     say("");
-    setQuery({ ...q });
+    setQuery({ day: q.day, branch: q.branch });
   }
   async function output(kind: keyof typeof buttons) {
     if (!data) return;
@@ -102,21 +110,35 @@ export default function Dashboard() {
     wait(true);
     say("");
     try {
-      const { data: job, error } = await api.POST("/api/reports/ceo", {
+      const {
+        data: job,
+        error,
+        response,
+      } = await api.POST("/api/reports/ceo", {
         body: { run_id: data.run_id, day: data.data_date, action },
       });
       if (!job) {
+        if (response.status >= 500 || response.ok) throw new Error();
+        if (response.status === 409)
+          reload({ day: data.data_date, branch: query.branch });
         say(message(error));
         return;
       }
-      reload(query);
+      reload({ day: data.data_date, branch: query.branch });
       say(
         job.status === "PUBLISHED"
           ? "Đã phát hành bản #" + job.run_id
           : "Không phát hành vì " + job.failed.join(", "),
       );
-    } catch (e) {
-      say(message(e));
+    } catch {
+      reload({ day: data.data_date, branch: query.branch });
+      say(
+        "Chưa nhận được kết quả. Đang kiểm tra lại báo cáo ngày " +
+          formatDate(data.data_date) +
+          " từ bản #" +
+          data.run_id +
+          ". Đối chiếu phiên bản và cảnh báo trước khi chạy lại.",
+      );
     } finally {
       wait(false);
     }
@@ -226,6 +248,19 @@ export default function Dashboard() {
           <Icon name="check" size={15} />
           Đã phát hành #{data.run_id}
         </span>
+        <a
+          className="font-medium text-teal-800 hover:underline print:hidden"
+          href={
+            "/quan-tri/tro-ly-ai?" +
+            new URLSearchParams({
+              page: "report",
+              day: date,
+              branch: query.branch || "",
+            })
+          }
+        >
+          Hỏi trợ lý
+        </a>
         <details className="sources">
           <summary>
             Nguồn <span>· Đồng bộ {data.synced_at}</span>

@@ -144,7 +144,11 @@ function History({
 }
 
 export default function Plans() {
-  const [month, choose] = useState("");
+  const [month, choose] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : new URLSearchParams(location.search).get("month") || "",
+  );
   const [notice, tell] = useState("");
   const result = useRead(month, (signal) =>
     api.GET("/api/plans", {
@@ -357,6 +361,15 @@ function Editor({
         title="Kế hoạch tháng"
         intro="Đơn vị đồng · Để trống khi chưa giao kế hoạch. Số 0 là chỉ tiêu đã nhập."
       >
+        <a
+          className="secondary"
+          href={
+            "/quan-tri/tro-ly-ai?" +
+            new URLSearchParams({ page: "plans", day: month })
+          }
+        >
+          Hỏi trợ lý
+        </a>
         <label>
           Tháng kế hoạch
           <input

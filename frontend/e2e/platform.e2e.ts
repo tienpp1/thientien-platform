@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { submitLogin } from "./login";
 import { readFileSync, existsSync } from "node:fs";
 import { parseEnv } from "node:util";
 
@@ -34,7 +35,7 @@ for (const account of [
     await page.goto("/dang-nhap");
     await page.getByLabel("Tên đăng nhập").fill(account);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    expect(await submitLogin(page)).toBe(200);
     await expect(page).toHaveURL(/tong-quan$/, { timeout: 20000 });
     await expect(
       page.getByRole("heading", { name: "Tổng quan" }),
@@ -48,12 +49,15 @@ for (const account of [
     );
     await expect(menu).toHaveCount(
       account === "admin.demo"
-        ? 9
+        ? 10
         : allowed
-          ? 5
+          ? 6
           : account === "nhanvien.demo"
             ? 1
-            : 3,
+            : 4,
+    );
+    await expect(menu.filter({ hasText: "Trợ lý AI" })).toHaveCount(
+      account === "nhanvien.demo" ? 0 : 1,
     );
     await expect(menu.filter({ hasText: "Báo cáo CEO" })).toHaveCount(
       allowed ? 1 : 0,
@@ -98,12 +102,12 @@ for (const account of [
         );
     }
     if (account === "admin.demo") {
-      await menu.nth(2).click();
+      await menu.filter({ hasText: "Người dùng và quyền" }).click();
       const row = page.getByRole("row").filter({ hasText: "sales.demo" });
       await row.getByRole("button", { name: "Phân quyền" }).click();
       await expect(page.getByLabel("Giá vốn")).not.toBeChecked();
       await page.getByRole("button", { name: "Hủy" }).click();
-      await menu.nth(3).click();
+      await menu.filter({ hasText: "Nhật ký" }).click();
       await expect(
         page.getByRole("cell", { name: "Đăng nhập", exact: true }).first(),
       ).toBeVisible();
