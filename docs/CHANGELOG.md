@@ -5,6 +5,7 @@
 - Sửa chọn số chính khi hỏi tiền đơn chờ, tổng cộng, doanh thu dự kiến và kế hoạch. Dùng cùng chỉ tiêu cho tiêu đề, xếp hạng, tỷ trọng và cả hai vế so sánh.
 - Giữ phạm vi toàn công ty khi xếp hạng. Sau yêu cầu vượt quyền, chỉ dùng lại ngữ cảnh đã được phép và kiểm quyền lại ở lượt kế tiếp.
 - Thêm 96 ca độc lập, đối chiếu tiêu đề với số liệu nguồn và kiểm tra lượt qua HTTP mô phỏng trên Chromium. Giữ nguyên bộ đề 125 tình huống.
+- Điều tiết các lượt đăng nhập Playwright theo giới hạn 30 lần mỗi phút trên cùng IP. Kiểm tra mã phản hồi trước khi kiểm tra chuyển trang.
 
 - Sửa kỳ của trợ lý trên PR #10 sau `62a4a50`. Lời dẫn “cho tôi xem” giữ nguyên ngày được hỏi. Khi so sánh, tính hai ngày riêng hoặc hai kỳ lũy kế theo yêu cầu. Nêu ngày thiếu dữ liệu, hỏi lại nếu thiếu vế và từ chối chi nhánh ngoài quyền trước khi xử lý câu mơ hồ.
 

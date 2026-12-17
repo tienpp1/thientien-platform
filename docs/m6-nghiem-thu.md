@@ -48,6 +48,12 @@ Bằng chứng cục bộ trong `data/m6/review10/` theo nhật ký `RESUME.md`.
 - `make test` đạt 874 pytest, gồm 329 ca golden và bộ 96, cùng 41 Vitest. `make lint`, Alembic, đối chiếu TypeScript với OpenAPI, bản dựng Next.js, cấu hình Compose production và Gitleaks đạt. Còn cảnh báo thư viện về FastAPI TestClient và React Table trên trang Hàng hóa.
 - Lượt Chromium đầu bị ngắt với mã 143, không tính đạt. Lượt chạy bù `make e2e` đạt 33/33, thoát 0 trong 4,2 phút, xem `close-20261217-1912/e2e.log`. Ảnh lưu dưới `close-20261217-1912/recovery/data/m6/screens/`. Xem `review-pending-chain.png`, `review-pending-company.png`, `review-company-rank.png` và `review-last-authorized.png` để kiểm tra số chính trên thẻ, cột đầu xếp hạng và ngữ cảnh hợp lệ sau khi bị từ chối.
 
+### Nhịp đăng nhập trên runner CI
+
+Trên [lượt CI của fe07868](https://github.com/tienpp1/thientien-platform/actions/runs/50053284877), Backend, Gitleaks và Demo đạt. Hai lần tạo dữ liệu cho thống kê giống nhau, 71 ngày đạt. Frontend đạt 32/33 kịch bản. Browser vẫn ở trang đăng nhập khi thử vai trò nhân viên cuối cùng. Từ yêu cầu đầu tiên đến HTTP 429 chỉ có 53,46 giây. Cùng IP đã gửi 20 lượt đăng nhập cho trợ lý, 5 lượt cho đăng xuất liên tab và 6 lượt cho ma trận quyền. Lượt thứ 31 vượt giới hạn 30 lần/phút.
+
+`frontend/e2e/login.ts` dùng chung mốc phản hồi trong một worker của `make e2e`. Trước lượt mới, nếu đủ 30 lượt trong 60 giây gần nhất thì chờ lượt cũ nhất ra khỏi cửa sổ. Mỗi thao tác gửi đúng một yêu cầu đăng nhập và phải nhận 200. Giữ nguyên giới hạn tại backend, thời hạn chờ, quyền, dữ liệu, kiểm tra URL và menu. Vitest đạt 42/42 gồm ca mô phỏng giới hạn. Chạy lại Chromium cục bộ đạt 8/8 gồm hai ca M6 mới qua SDK mô phỏng và sáu ca phân quyền đã có. Không cộng trùng các ca này. Xem `login-tests.log`, `login-browser.log` và `first429.txt` ở thư mục `close-20261217-1912/`.
+
 ## Kiểm toán bổ sung kỳ ngày trên PR #10 · 17/12/2026
 
 Mốc trước sửa là `62a4a50`. Bằng chứng cục bộ của đợt này nằm riêng trong `data/m6/review10/period-20261217/`. Dùng PostgreSQL 16 trên các bản sao demo `thientien_m6_eval` cho API, `thientien_m4` cho Chromium và `thientien_test` cho pytest. Không thay đổi công thức, V1, dữ liệu chuẩn, quyền được cấp, migration hoặc đề gốc.

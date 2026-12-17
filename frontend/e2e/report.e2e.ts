@@ -1,4 +1,5 @@
 import { paper } from "./paper";
+import { submitLogin } from "./login";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
@@ -37,7 +38,7 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
   await page.goto("/dang-nhap");
   await page.getByLabel("Tên đăng nhập").fill("ceo.demo");
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  expect(await submitLogin(page)).toBe(200);
   await page.waitForURL("**/tong-quan");
   const nav = page.getByRole("navigation");
   const enter = page.waitForResponse((r) =>

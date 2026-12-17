@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { submitLogin } from "./login";
 import { readFileSync, existsSync } from "node:fs";
 import { parseEnv } from "node:util";
 
@@ -34,7 +35,7 @@ for (const account of [
     await page.goto("/dang-nhap");
     await page.getByLabel("Tên đăng nhập").fill(account);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    expect(await submitLogin(page)).toBe(200);
     await expect(page).toHaveURL(/tong-quan$/, { timeout: 20000 });
     await expect(
       page.getByRole("heading", { name: "Tổng quan" }),

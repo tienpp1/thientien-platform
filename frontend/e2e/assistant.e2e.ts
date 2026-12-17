@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { submitLogin } from "./login";
 import { mkdirSync, appendFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import type { Schema } from "../src/lib/api";
@@ -54,9 +55,7 @@ async function login(page: Page, role: string) {
   await page.goto("/dang-nhap");
   await page.getByLabel("Tên đăng nhập").fill(role + ".demo");
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-  const auth = page.waitForResponse((r) => r.url().endsWith("/api/auth/login"));
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
-  expect((await auth).ok()).toBeTruthy();
+  expect(await submitLogin(page)).toBe(200);
   await page.waitForURL("**/tong-quan");
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(route);
