@@ -23,7 +23,14 @@ export default function LoginPage() {
           otp: String(values.get("otp") ?? ""),
         },
       });
-      if (result.data) return window.location.replace("/tong-quan");
+      if (result.data) {
+        const modules = result.data.scope.modules ?? [];
+        return window.location.replace(
+          modules.length === 1 && modules[0] === "mo_chuoi"
+            ? "/mo-chuoi"
+            : "/tong-quan",
+        );
+      }
       setError(message(result.error));
     } catch (e) {
       setError(message(e));

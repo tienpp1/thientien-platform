@@ -57,6 +57,29 @@ jobs:
         run: cd backend && uv run --locked alembic -x test check
       - name: Chạy unit, golden C018 và C020, phân quyền và tích hợp
         run: make test-backend
+      - name: Kiểm tra kho riêng M7 qua hai container không nối mạng
+        run: |
+          set -euo pipefail
+          export COMPOSE_FILE=infra/docker-compose.documents.yml
+          docker compose config -q
+          docker compose build documents
+          docker compose run --rm -T documents python - <<'PY'
+          import os
+          from pathlib import Path
+          from app.main import app
+          from app.demo.documents import docx
+          from app.modules.mo_chuoi.files import validate
+          root = app.state.config.document_root
+          assert os.geteuid() == 10001 and root == Path("/data/files")
+          data = docx(["Đọc lại tệp"])
+          assert validate("mau.docx", data)[2] == "Đọc lại tệp"
+          (root / "sample").write_bytes(data)
+          PY
+          docker compose run --rm -T documents python - <<'PY'
+          from app.main import app
+          from app.demo.documents import docx
+          assert (app.state.config.document_root / "sample").read_bytes() == docx(["Đọc lại tệp"])
+          PY
 
   frontend:
     runs-on: ubuntu-latest
@@ -90,7 +113,7 @@ jobs:
       - name: Kiểm tra sáu tài khoản, báo cáo, BLOCK và tệp xuất trên PostgreSQL tạm
         run: |
           export DEMO_PASSWORD="$(openssl rand -hex 24)"
-          export UV_OFFLINE=1 M4_DISPOSABLE=1
+          export UV_OFFLINE=1 M4_DISPOSABLE=1 M7_DISPOSABLE=1
           make demo-seed
           (cd backend && uv run --locked python tests/block_demo_report.py)
           make e2e
@@ -134,8 +157,11 @@ jobs:
           export DEMO_PASSWORD="$(openssl rand -hex 24)"
           export UV_OFFLINE=1
           time make demo-seed
+          (cd backend && uv run --locked python tests/verify_library.py) > data/library-first.txt
           (cd backend && uv run --locked python -m app.demo.stats) | tee data/first.json
           time make demo-seed
           (cd backend && uv run --locked python -m app.demo.stats) | tee data/second.json
           cmp data/first.json data/second.json
+          (cd backend && uv run --locked python tests/verify_library.py) | cmp data/library-first.txt -
+          (cd backend && M7_DISPOSABLE=1 uv run --locked python tests/verify_document_race.py)
           cd backend && uv run --locked python tests/verify_demo_reports.py

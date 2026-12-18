@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     app_encryption_key: SecretStr | None = None
     demo_require_totp: bool = False
     login_ip_limit: int = 30
+    document_root: Path = ENV_FILE.parents[1] / "data" / "files"
     llm_provider: Literal["mock", "auto", "openai"] = "auto"
     openai_api_key: SecretStr | None = None
     llm_model: str = ""

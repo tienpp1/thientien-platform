@@ -8,7 +8,7 @@ FRONTEND := cd frontend && pnpm
 .PHONY: help setup dev dev-backend dev-frontend migrate demo-seed lint lint-backend lint-frontend test test-backend test-frontend e2e api-client backup-test
 
 help:
-	@echo setup dev migrate migrate-test demo-accounts demo-seed lint test e2e api-client backup-test
+	@echo setup dev migrate migrate-test demo-accounts demo-seed demo-documents lint test e2e api-client backup-test
 
 setup:
 	cd backend && uv sync --locked
@@ -70,6 +70,11 @@ demo-seed:
 	$(BACKEND) python -m app.demo.generator --check-mode
 	$(MAKE) migrate
 	$(BACKEND) python -m app.demo.generator --seed 2026 --from 2026-10-01 --to 2026-12-10
+	$(BACKEND) python -m app.demo.library
+
+.PHONY: demo-documents
+demo-documents: migrate
+	$(BACKEND) python -m app.demo.library
 
 backup-test:
 	@echo chưa làm

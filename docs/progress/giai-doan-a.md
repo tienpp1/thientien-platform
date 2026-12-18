@@ -1,6 +1,6 @@
 # Giai đoạn A — Bản demo dữ liệu ảo
 
-Cập nhật ngày 15/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
+Cập nhật ngày 18/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
 
 ## M1 · Nền tảng
 
@@ -301,9 +301,18 @@ PR [#9](https://github.com/tienpp1/thientien-platform/pull/9) đã merge ngày 1
 - CI trên `fe07868` phát hiện lượt đăng nhập thứ 31 trong một phút bị chặn với HTTP 429. Đã điều tiết Playwright theo giới hạn hiện có, kiểm thêm mã phản hồi đăng nhập, giữ nguyên cơ chế bảo mật. Kiểm tra lại đạt 42 Vitest và 8 ca trình duyệt mục tiêu. Theo dõi bộ đầy đủ trên commit tiếp theo của PR #10.
 - Xem [thử ba hội thoại và bàn giao](../m6-tro-ly.md), [ma trận kiểm tra M6](../m6-nghiem-thu.md). Chưa triển khai hoặc thực hiện M7.
 
+## M7 · Mở chuỗi và kho tài liệu nội bộ
+
+- [PR #10 của M6](https://github.com/tienpp1/thientien-platform/pull/10) đã merge. Nền M7 là `1a4ab63`, nhánh `feat/m7-mo-chuoi`. [PR và trạng thái kiểm tra theo nhánh](https://github.com/tienpp1/thientien-platform/pulls?q=is%3Apr+head%3Afeat%2Fm7-mo-chuoi).
+- Thêm thư viện, tìm kiếm, phát hành, xác nhận đọc, thống kê theo người, bản và chi nhánh. Dùng quyền và phiên hiện có. Xem [ADR-020](../adr/ADR-020.md) và [hướng dẫn](../m7-mo-chuoi.md).
+- Migration 0008 và kho tệp riêng. Bản sao từ 0007 giữ nguyên kết quả Quản trị 71 ngày. Hai lần nạp kho cho 20 tài liệu, 21 phiên bản, 47 lượt giao và 2 xác nhận. Kiểm phục hồi từng bảng và SHA-256 của tệp. Xem [biên bản A–H và lệnh hồi quy](../m7-nghiem-thu.md).
+- ⚠️ TODO(verify) Anh Huỳnh xác nhận cây danh mục, cách giao và thu quyền, cách xếp nhân sự đa nhánh, hạn đọc, quyền xem lịch sử và thời gian lưu khi chuyển sang tài liệu thật. Giữ các mặc định demo ở ADR-020.
+- Kiểm tra cục bộ thoát 0 gồm 884 Pytest (329 golden M2, 96 hồi quy M6), 42 Vitest, 35 Playwright, bộ AI gốc 125/125 qua HTTP mô phỏng, đối chiếu xuất báo cáo, build, Alembic, schema, Compose, Gitleaks và thử volume. Bản phục hồi sau thử ghi khớp 29 tệp. Tra cứu CI cuối trong PR.
+- Dừng ở PR để Tiến nghiệm thu. Không tự chuyển mốc. Khi tiếp quản lại, kiểm tra trạng thái GitHub, nhật ký trong `data/m7/RESUME.md` và đúng mã nguồn của từng lượt chạy.
+
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ bắt đầu M7 `feat/m7-knowledge-base` sau khi Tiến xác nhận merge M6 và yêu cầu tiếp tục. M8 `feat/m8-deploy-demo` tiếp tục tuân thủ quy trình này.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ bắt đầu M8 `feat/m8-deploy-demo` sau khi Tiến merge M7 và yêu cầu tiếp tục.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.

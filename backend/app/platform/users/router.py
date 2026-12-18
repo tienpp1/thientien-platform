@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import ApiError
 from app.core.security.credentials import hash_password
+from app.modules.mo_chuoi.access.policy import account_change
 from app.platform.audit.log import audit
 from app.platform.auth.dependencies import DB, Current, require, revoke_sessions
 from app.platform.models import (
@@ -154,7 +155,9 @@ def create_user(body: CreateUser, db: DB, ctx: Current, request: Request) -> int
         db.flush()
     except IntegrityError:
         raise ApiError(409, "DUPLICATE", "Tên đăng nhập đã được sử dụng.") from None
+    account_change(db)
     save_scope(db, user.id, body.scope)
+    account_change(db)
     audit(db, request, ctx.user_id, "user.create", target=user.id)
     return user.id
 
@@ -172,17 +175,22 @@ def target_user(db: DB, ctx: Current, request: Request, user_id: int) -> User:
 @router.put("/users/{user_id}/scope", status_code=204)
 def change_scope(user_id: int, body: AssignedScope, db: DB, ctx: Current, request: Request) -> None:
     target_user(db, ctx, request, user_id)
+    account_change(db)
     save_scope(db, user_id, body)
+    account_change(db)
     audit(db, request, ctx.user_id, "user.scope", target=user_id)
 
 
 @router.put("/users/{user_id}/status", status_code=204)
 def change_status(user_id: int, body: Status, db: DB, ctx: Current, request: Request) -> None:
     user = target_user(db, ctx, request, user_id)
+    locked_at = datetime.now(UTC) if body.status == "locked" else None
+    if locked_at:
+        revoke_sessions(db, user_id, locked_at)
+    account_change(db)
     user.status = body.status
-    user.locked_at = datetime.now(UTC) if user.status == "locked" else None
-    if user.locked_at:
-        revoke_sessions(db, user_id, user.locked_at)
+    user.locked_at = locked_at
+    account_change(db)
     audit(db, request, ctx.user_id, "user." + user.status, target=user_id)
 
 

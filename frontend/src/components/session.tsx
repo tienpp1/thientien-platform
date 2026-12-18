@@ -33,6 +33,8 @@ export function useUser() {
 }
 
 const pages = [
+  { url: "/mo-chuoi", title: "Mở chuỗi", icon: "file" },
+  { url: "/mo-chuoi/quan-ly", title: "Quản lý tài liệu", icon: "sheet" },
   { url: "/tong-quan", title: "Tổng quan", icon: "home" },
   {
     url: "/quan-tri/tro-ly-ai",
@@ -239,14 +241,22 @@ export function Workspace({ children }: { children: ReactNode }) {
     </div>
   );
   if (!user) return verification;
+  const documents = user.scope.modules?.includes("mo_chuoi");
   const menu = pages.filter((page) =>
-    "business" in page
-      ? businessAllowed(user, page.business)
-      : page.icon === "report"
-        ? reportsAllowed(user)
-        : !("flag" in page) || can(user, page.flag),
+    page.url === "/mo-chuoi"
+      ? documents
+      : page.url === "/mo-chuoi/quan-ly"
+        ? documents && user.scope.flags?.manage_documents
+        : page.url === "/tong-quan"
+          ? !documents || user.scope.modules?.length !== 1
+          : "business" in page
+            ? businessAllowed(user, page.business)
+            : page.icon === "report"
+              ? reportsAllowed(user)
+              : !("flag" in page) || can(user, page.flag),
   );
-  const allowed = menu.some((page) => page.url === pathname);
+  const active = /^\/mo-chuoi\/\d+$/.test(pathname) ? "/mo-chuoi" : pathname;
+  const allowed = menu.some((page) => page.url === active);
   return (
     <Session.Provider value={user}>
       {(checking || failed) && verification}
@@ -273,7 +283,7 @@ export function Workspace({ children }: { children: ReactNode }) {
             onClick={() => expand(!expanded)}
           >
             <Icon name="menu" size={20} />
-            {menu.find((p) => p.url === pathname)?.title ?? "Danh mục"}
+            {menu.find((p) => p.url === active)?.title ?? "Danh mục"}
           </button>
           <nav id="pages" data-open={expanded} aria-label="Điều hướng">
             {menu.map((page) => (
@@ -283,7 +293,7 @@ export function Workspace({ children }: { children: ReactNode }) {
                 href={page.url}
                 aria-label={page.title}
                 title={page.title}
-                aria-current={pathname === page.url ? "page" : undefined}
+                aria-current={active === page.url ? "page" : undefined}
               >
                 <Icon name={page.icon} size={19} />
                 <span>{page.title}</span>
@@ -316,7 +326,7 @@ export function Workspace({ children }: { children: ReactNode }) {
             <span className="hidden md:block text-slate-500">
               Quản lý Thiên Tiến　/　
               <strong className="text-slate-800">
-                {menu.find((p) => p.url === pathname)?.title}
+                {menu.find((p) => p.url === active)?.title}
               </strong>
             </span>
             <span className="ml-auto leading-tight text-right">
@@ -338,13 +348,15 @@ export function Workspace({ children }: { children: ReactNode }) {
           <main
             key={JSON.stringify(user)}
             className={
-              pathname === "/quan-tri/bao-cao-ceo"
-                ? "report-shell"
-                : pathname === "/quan-tri/tro-ly-ai"
-                  ? "min-w-0 px-3 py-4 sm:p-6"
-                  : pathname.startsWith("/quan-tri/")
-                    ? "business"
-                    : "mx-auto w-full max-w-6xl px-5 py-8"
+              pathname.startsWith("/mo-chuoi")
+                ? "library-shell"
+                : pathname === "/quan-tri/bao-cao-ceo"
+                  ? "report-shell"
+                  : pathname === "/quan-tri/tro-ly-ai"
+                    ? "min-w-0 px-3 py-4 sm:p-6"
+                    : pathname.startsWith("/quan-tri/")
+                      ? "business"
+                      : "mx-auto w-full max-w-6xl px-5 py-8"
             }
           >
             {error && <p role="alert">{error}</p>}

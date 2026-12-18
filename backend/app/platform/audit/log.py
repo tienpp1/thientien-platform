@@ -17,6 +17,7 @@ def audit(
     target: int | None = None,
     result: str = "ok",
     object_type: str = "user",
+    document_id: int | None = None,
 ) -> None:
     """Không đưa nội dung request, tên, token hoặc tham số URL vào nhật ký."""
     db.add(
@@ -27,6 +28,9 @@ def audit(
             object_type=object_type,
             object_id=str(target) if target is not None else None,
             ip=client_ip(request),
-            detail={"request_id": request.state.request_id},
+            detail={
+                "request_id": request.state.request_id,
+                **({"document_id": str(document_id)} if document_id else {}),
+            },
         )
     )
