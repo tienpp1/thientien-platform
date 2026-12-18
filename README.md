@@ -2,6 +2,10 @@
 
 Nền ứng dụng hỗ trợ đăng nhập, quản lý người dùng, phân quyền và nhật ký. Báo cáo CEO sử dụng dữ liệu Quản trị đã kiểm tra và phát hành trong PostgreSQL. [AGENTS.md](AGENTS.md) mô tả kiến trúc và nghiệp vụ. Xem [tiến độ Giai đoạn A](docs/progress/giai-doan-a.md) để biết các tính năng đã kiểm thử.
 
+## Mở chuỗi và kho tài liệu
+
+Trên demo M6 đã có tài khoản và PostgreSQL đang chạy, dùng `make demo-documents` để nâng schema và thêm kho minh họa một lần. Trên máy mới, `make demo-seed` nạp cả hai mô-đun. Người dùng chỉ có Mở chuỗi vào thẳng thư viện sau khi đăng nhập. Xem [hướng dẫn thử, sao lưu và khôi phục](docs/m7-mo-chuoi.md) và [biên bản kiểm thử M7](docs/m7-nghiem-thu.md).
+
 ## Chạy demo cục bộ
 
 Dùng WSL2 Ubuntu, Git, GNU Make, Docker Compose, uv với Python 3.12, Node.js 20.19+ và pnpm theo `frontend/package.json`. Chạy các lệnh từ thư mục gốc repo.

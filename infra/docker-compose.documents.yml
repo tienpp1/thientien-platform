@@ -1,0 +1,14 @@
+# Kiểm riêng kho tệp M7 ở local. Không công bố cổng hoặc nối DB có sẵn.
+services:
+  documents:
+    build: ../backend
+    network_mode: none
+    environment:
+      APP_MODE: demo
+      LLM_PROVIDER: mock
+      LLM_ALLOW_EXTERNAL: "false"
+      DOCUMENT_ROOT: /data/files
+    volumes:
+      - document-files:/data/files
+volumes:
+  document-files:

@@ -40,9 +40,15 @@ async function login(page: Page, role: string) {
   if (
     !password ||
     process.env.APP_MODE !== "demo" ||
-    !process.env.DATABASE_URL?.match(
-      /@127\.0\.0\.1(:\d+)?\/thientien_(m4|test)$/,
-    )
+    (!(
+      process.env.M7_DISPOSABLE === "1" &&
+      /@127\.0\.0\.1(:\d+)?\/thientien_e2e$/.test(
+        process.env.DATABASE_URL ?? "",
+      )
+    ) &&
+      !process.env.DATABASE_URL?.match(
+        /@127\.0\.0\.1(:\d+)?\/thientien_(m4|test)$/,
+      ))
   )
     throw Error("Chỉ dùng DB thử nghiệm");
   await page
@@ -56,8 +62,11 @@ async function login(page: Page, role: string) {
   await page.getByLabel("Tên đăng nhập").fill(role + ".demo");
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   expect(await submitLogin(page)).toBe(200);
-  await page.waitForURL("**/tong-quan");
-  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  const staff = role === "nhanvien";
+  await page.waitForURL(staff ? "**/mo-chuoi" : "**/tong-quan");
+  await expect(
+    page.getByRole("heading", { name: staff ? "Mở chuỗi" : "Tổng quan" }),
+  ).toBeVisible();
   await page.goto(route);
   if (role !== "nhanvien") await expect(input(page)).toBeVisible();
 }

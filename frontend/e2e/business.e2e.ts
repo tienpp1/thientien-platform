@@ -87,8 +87,11 @@ async function start(page: Page, account = "admin.demo") {
   await page.getByLabel("Tên đăng nhập").fill(account);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await page.waitForURL("**/tong-quan");
-  await page.getByRole("heading", { name: "Tổng quan" }).waitFor();
+  const staff = account === "nhanvien.demo";
+  await page.waitForURL(staff ? "**/mo-chuoi" : "**/tong-quan");
+  await page
+    .getByRole("heading", { name: staff ? "Mở chuỗi" : "Tổng quan" })
+    .waitFor();
 }
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });

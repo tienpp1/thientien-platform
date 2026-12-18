@@ -1,6 +1,13 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M6
+## Chưa phát hành · M7
+
+- Thêm Mở chuỗi, danh mục nhiều cấp, tìm kiếm tiếng Việt trong thông tin tài liệu, PDF và DOCX, danh sách cần đọc và xác nhận theo từng phiên bản.
+- Quản trị có thể xem trước từng người nhận, hẹn ngày hiệu lực, sửa điều kiện giao, lưu trữ và xem người chưa xác nhận, quá hạn hoặc xác nhận trễ theo chi nhánh.
+- Migration 0008 thêm sáu bảng. Tệp riêng được kiểm định dạng, dung lượng và SHA-256. Phải sao lưu PostgreSQL cùng kho tệp. Xem [cách nâng demo và thử phục hồi](m7-mo-chuoi.md).
+- Bổ sung 20 tài liệu minh họa và lệnh `make demo-documents`. Không cấp thêm quyền cho tài khoản hiện có.
+
+## M6 · Đã nhập vào main qua PR #10
 
 - Sửa chọn số chính khi hỏi tiền đơn chờ, tổng cộng, doanh thu dự kiến và kế hoạch. Dùng cùng chỉ tiêu cho tiêu đề, xếp hạng, tỷ trọng và cả hai vế so sánh.
 - Giữ phạm vi toàn công ty khi xếp hạng. Sau yêu cầu vượt quyền, chỉ dùng lại ngữ cảnh đã được phép và kiểm quyền lại ở lượt kế tiếp.

@@ -24,7 +24,7 @@ const config = {
   experimental:
     process.platform === "win32"
       ? { workerThreads: true, useTypeScriptCli: false }
-      : {},
+      : { proxyClientMaxBodySize: "26mb" },
 };
 
 export default config;

@@ -72,6 +72,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Library */
+        get: operations["library_api_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Directory */
+        get: operations["directory_api_documents_manage_directory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Folder */
+        post: operations["save_folder_api_documents_manage_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Management */
+        get: operations["management_api_documents_manage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_api_documents_manage_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/{did}/{vid}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload */
+        put: operations["upload_api_documents_manage__did___vid__file_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/{did}/{vid}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_documents_manage__did___vid__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/{did}/{vid}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_documents_manage__did___vid__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/{did}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive */
+        post: operations["archive_api_documents_manage__did__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/manage/{did}/{vid}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Progress */
+        get: operations["progress_api_documents_manage__did___vid__progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{did}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["detail_api_documents__did__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{did}/{vid}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Content */
+        get: operations["content_api_documents__did___vid__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{did}/{vid}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_documents__did___vid__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quan-tri/ai/ask": {
         parameters: {
             query?: never;
@@ -705,6 +926,18 @@ export interface components {
             /** Captured */
             captured: boolean;
         };
+        /** Change */
+        Change: {
+            /** Revision */
+            revision: number;
+            /** Targets */
+            targets?: components["schemas"]["DocumentTarget"][] | null;
+            /**
+             * Fingerprint
+             * @default
+             */
+            fingerprint: string;
+        };
         /** Column */
         Column: {
             /** Title */
@@ -803,7 +1036,143 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** DirectoryInfo */
+        DirectoryInfo: {
+            /** Branches */
+            branches: {
+                [key: string]: string;
+            };
+            /** Users */
+            users: {
+                [key: string]: string;
+            };
+            /** Folders */
+            folders: components["schemas"]["Folder"][];
+            /** Global Access */
+            global_access: boolean;
+        };
         DisplayName: string;
+        /** DocumentTarget */
+        DocumentTarget: {
+            /** Branch */
+            branch?: string | null;
+            role?: components["schemas"]["Role"] | null;
+            /** User Id */
+            user_id?: number | null;
+            /**
+             * Company
+             * @default false
+             */
+            company: boolean;
+        };
+        /** Draft */
+        Draft: {
+            /**
+             * Request Key
+             * Format: uuid
+             */
+            request_key: string;
+            /** Document Id */
+            document_id?: number | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /** Branches */
+            branches: string[] | null;
+            /** Category Id */
+            category_id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Tags */
+            tags: string[];
+            /** Owner User Id */
+            owner_user_id: number;
+            /** Change Note */
+            change_note: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Must Read */
+            must_read: boolean;
+            /** Read Deadline Days */
+            read_deadline_days?: number | null;
+            /** Targets */
+            targets: components["schemas"]["DocumentTarget"][];
+        };
+        /** Edition */
+        Edition: {
+            /** Document Id */
+            document_id: number;
+            /** Version Id */
+            version_id: number;
+            /** Version No */
+            version_no: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Tags */
+            tags: string[];
+            /** Owner */
+            owner: string;
+            /** Category Id */
+            category_id: number;
+            /** Category */
+            category: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Change Note */
+            change_note: string;
+            /** Filename */
+            filename: string;
+            /** Mime */
+            mime: string;
+            /** Size */
+            size: number;
+            /** Sha256 */
+            sha256: string;
+            /** Published At */
+            published_at: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Uploaded At */
+            uploaded_at: string | null;
+            /** Uploaded By */
+            uploaded_by: number | null;
+            /**
+             * Indexing
+             * @enum {string}
+             */
+            indexing: "body" | "no_text" | "metadata" | "empty";
+            /** Must Read */
+            must_read: boolean;
+            /** Read Deadline Days */
+            read_deadline_days: number | null;
+            /** Opened */
+            opened: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Due At */
+            due_at: string | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Late */
+            late: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "scheduled" | "current" | "past" | "archived";
+        };
         /** Event */
         Event: {
             /** Id */
@@ -909,6 +1278,38 @@ export interface components {
         };
         /** @enum {string} */
         Flag: "see_cost" | "see_margin" | "see_plan" | "see_purchase" | "export_data" | "manage_users" | "manage_rules" | "manage_plans" | "publish_report" | "manage_documents" | "manage_connections" | "view_audit" | "view_status";
+        /** Folder */
+        Folder: {
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id?: number | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Id */
+            id: number;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+        };
+        /** FolderInput */
+        FolderInput: {
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id?: number | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Id */
+            id?: number | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+        };
         /** Grid */
         Grid: {
             /**
@@ -977,6 +1378,8 @@ export interface components {
             /** Examples */
             examples: components["schemas"]["Example"][];
         };
+        /** Input */
+        Input: Record<string, never>;
         /** Issue */
         Issue: {
             /** Code */
@@ -1039,6 +1442,99 @@ export interface components {
             active: boolean;
             /** Note */
             note: string | null;
+        };
+        /** Library */
+        Library: {
+            /** Total */
+            total: number;
+            /** Assigned */
+            assigned: number;
+            /** Required */
+            required: number;
+            /** Todo */
+            todo: components["schemas"]["Edition"][];
+            /** Items */
+            items: components["schemas"]["Edition"][];
+            /** Folders */
+            folders: components["schemas"]["Folder"][];
+            /** Tags */
+            tags: string[];
+        };
+        /** Managed */
+        Managed: {
+            /** Document Id */
+            document_id: number;
+            /** Version Id */
+            version_id: number;
+            /** Version No */
+            version_no: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Tags */
+            tags: string[];
+            /** Owner */
+            owner: string;
+            /** Category Id */
+            category_id: number;
+            /** Category */
+            category: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Change Note */
+            change_note: string;
+            /** Filename */
+            filename: string;
+            /** Mime */
+            mime: string;
+            /** Size */
+            size: number;
+            /** Sha256 */
+            sha256: string;
+            /** Published At */
+            published_at: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Uploaded At */
+            uploaded_at: string | null;
+            /** Uploaded By */
+            uploaded_by: number | null;
+            /**
+             * Indexing
+             * @enum {string}
+             */
+            indexing: "body" | "no_text" | "metadata" | "empty";
+            /** Must Read */
+            must_read: boolean;
+            /** Read Deadline Days */
+            read_deadline_days: number | null;
+            /** Opened */
+            opened: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Due At */
+            due_at: string | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Late */
+            late: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "scheduled" | "current" | "past" | "archived";
+            /** Revision */
+            revision: number;
+            /** Branches */
+            branches: string[] | null;
+            /** Owner User Id */
+            owner_user_id: number;
+            /** Targets */
+            targets: components["schemas"]["DocumentTarget"][];
         };
         /** Metric */
         Metric: {
@@ -1188,6 +1684,22 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Preview */
+        Preview: {
+            /** People */
+            people: components["schemas"]["Recipient"][];
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Reread */
+            reread: number;
+        };
         ProductGroup: components["schemas"]["Group"] | "PENDING";
         /** ProductView */
         ProductView: {
@@ -1294,6 +1806,59 @@ export interface components {
              */
             branch: string;
         };
+        /** ReadingConfirmation */
+        ReadingConfirmation: {
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Late */
+            late: boolean;
+        };
+        /** ReadingPerson */
+        ReadingPerson: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Branch */
+            branch: string;
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Assigned At
+             * Format: date-time
+             */
+            assigned_at: string;
+            /** Opened At */
+            opened_at: string | null;
+            /** Read At */
+            read_at: string | null;
+            /** Late */
+            late: boolean;
+            /** Overdue */
+            overdue: boolean;
+            /** Withdrawn */
+            withdrawn: boolean;
+        };
+        /** ReadingReport */
+        ReadingReport: {
+            /** Total */
+            total: number;
+            /** Read */
+            read: number;
+            /** Unread */
+            unread: number;
+            /** Late */
+            late: number;
+            /** Overdue */
+            overdue: number;
+            /** Withdrawn */
+            withdrawn: number;
+            /** People */
+            people: components["schemas"]["ReadingPerson"][];
+        };
         /** Receipt */
         Receipt: {
             /** Change */
@@ -1302,6 +1867,15 @@ export interface components {
             run: number | null;
             /** Repeated */
             repeated: boolean;
+        };
+        /** Recipient */
+        Recipient: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Branch */
+            branch: string;
         };
         /** Report */
         Report: {
@@ -1640,6 +2214,438 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    library_api_documents_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: number | null;
+                tag?: string;
+                kind?: "all" | "required" | "optional";
+                status?: "all" | "read" | "unread" | "overdue";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Library"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    directory_api_documents_manage_directory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryInfo"];
+                };
+            };
+        };
+    };
+    save_folder_api_documents_manage_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    management_api_documents_manage_get: {
+        parameters: {
+            query?: {
+                document_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Managed"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_documents_manage_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Draft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Managed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_documents_manage__did___vid__file_put: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header: {
+                "X-File-Name": string;
+            };
+            path: {
+                did: number;
+                vid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Managed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_documents_manage__did___vid__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: number;
+                vid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_documents_manage__did___vid__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: number;
+                vid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Managed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_api_documents_manage__did__archive_post: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                did: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    progress_api_documents_manage__did___vid__progress_get: {
+        parameters: {
+            query?: {
+                branch?: string | null;
+                show?: "all" | "read" | "unread" | "late" | "overdue" | "withdrawn";
+            };
+            header?: never;
+            path: {
+                did: number;
+                vid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detail_api_documents__did__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Edition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    content_api_documents__did___vid__file_get: {
+        parameters: {
+            query?: {
+                manage?: boolean;
+                inline?: boolean;
+            };
+            header?: never;
+            path: {
+                did: number;
+                vid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_documents__did___vid__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: number;
+                vid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Input"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingConfirmation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

@@ -36,9 +36,12 @@ for (const account of [
     await page.getByLabel("Tên đăng nhập").fill(account);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     expect(await submitLogin(page)).toBe(200);
-    await expect(page).toHaveURL(/tong-quan$/, { timeout: 20000 });
+    const staff = account === "nhanvien.demo";
+    await expect(page).toHaveURL(staff ? /mo-chuoi$/ : /tong-quan$/, {
+      timeout: 20000,
+    });
     await expect(
-      page.getByRole("heading", { name: "Tổng quan" }),
+      page.getByRole("heading", { name: staff ? "Mở chuỗi" : "Tổng quan" }),
     ).toBeVisible();
     await expect(page.getByText(account, { exact: true })).toBeVisible();
     const menu = page
@@ -47,11 +50,17 @@ for (const account of [
     const allowed = ["admin.demo", "ceo.demo", "qlcn.danang.demo"].includes(
       account,
     );
+    await expect(menu.filter({ hasText: "Mở chuỗi" })).toHaveCount(
+      allowed || staff ? 1 : 0,
+    );
+    await expect(menu.filter({ hasText: "Quản lý tài liệu" })).toHaveCount(
+      account === "admin.demo" ? 1 : 0,
+    );
     await expect(menu).toHaveCount(
       account === "admin.demo"
-        ? 10
+        ? 12
         : allowed
-          ? 6
+          ? 7
           : account === "nhanvien.demo"
             ? 1
             : 4,

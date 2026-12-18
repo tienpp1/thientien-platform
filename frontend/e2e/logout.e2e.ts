@@ -8,9 +8,15 @@ async function login(page: Page, name = "admin.demo") {
   if (
     !password ||
     process.env.APP_MODE !== "demo" ||
-    !process.env.DATABASE_URL?.match(
-      /@(127\.0\.0\.1|localhost)(:\d+)?\/thientien_(m4|test)$/,
-    )
+    (!(
+      process.env.M7_DISPOSABLE === "1" &&
+      /@127\.0\.0\.1(:\d+)?\/thientien_e2e$/.test(
+        process.env.DATABASE_URL ?? "",
+      )
+    ) &&
+      !process.env.DATABASE_URL?.match(
+        /@(127\.0\.0\.1|localhost)(:\d+)?\/thientien_(m4|test)$/,
+      ))
   )
     throw Error("Dùng bản sao demo riêng.");
   await page.goto("/dang-nhap");
