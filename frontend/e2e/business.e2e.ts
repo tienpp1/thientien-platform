@@ -1014,12 +1014,26 @@ if (process.env.M5_DISPOSABLE === "1" && !process.env.M5_BLOCK) {
         "Bộ phận cần xác minh",
       );
       const menu = button(page, "Mở điều hướng");
+      const adminPages = [
+        "Mở chuỗi",
+        "Quản lý tài liệu",
+        "Tổng quan",
+        "Trợ lý AI",
+        "Báo cáo CEO",
+        "Người dùng và quyền",
+        "Nhật ký",
+        "Hàng hóa",
+        "Chất lượng dữ liệu",
+        "Kế hoạch tháng",
+        "Phân loại",
+        "Cài đặt nghiệp vụ",
+      ];
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         if (width <= 1010) await menu.tap();
         const nav = page.locator(".sidebar nav");
         await expect(nav).toBeVisible();
-        await expect(nav.getByRole("link")).toHaveCount(10);
+        await expect(nav.getByRole("link")).toHaveText(adminPages);
         await expect(nav.locator("[aria-current]")).toHaveText(
           "Kế hoạch tháng",
         );
@@ -1036,7 +1050,11 @@ if (process.env.M5_DISPOSABLE === "1" && !process.env.M5_BLOCK) {
         ).toBe(true);
         if (width <= 1010) {
           if ([320, 820, 844].includes(width))
-            await screen(page, "menu-" + width, "Toàn bộ 9 mục quản trị");
+            await screen(
+              page,
+              "menu-" + width,
+              "Đủ các mục Quản trị và Mở chuỗi",
+            );
           await page.keyboard.press("Escape");
           await expect(menu).toBeFocused();
         }
