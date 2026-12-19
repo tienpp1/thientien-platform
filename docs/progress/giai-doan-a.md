@@ -1,6 +1,6 @@
 # Giai đoạn A — Bản demo dữ liệu ảo
 
-Cập nhật ngày 18/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
+Cập nhật ngày 19/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
 
 ## M1 · Nền tảng
 
@@ -312,11 +312,15 @@ PR [#9](https://github.com/tienpp1/thientien-platform/pull/9) đã merge ngày 1
 
 ### Quy trình sau khi khôi phục phiên
 
-- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Chỉ bắt đầu M8 `feat/m8-deploy-demo` sau khi Tiến merge M7 và yêu cầu tiếp tục.
+- Luôn kiểm tra PR mốc trước đã merge trên GitHub. Không tự merge, không force push, không triển khai VPS. Tiến đã yêu cầu bắt đầu M8 sau khi merge M7 với tên nhánh thực tế bên dưới.
 - Dùng WSL trong repo này, đặt `export COREPACK_ENABLE_DOWNLOAD_PROMPT=0` trước mọi lệnh pnpm. Chỉ dùng dữ liệu giả, không gọi KiotViet hoặc OpenAI. Kiểm thử dùng loopback hoặc mock.
 - Mỗi mốc chạy `make lint test`, build frontend, xác thực Compose production và Gitleaks. Từ M3 chạy `make demo-seed` trên DB trống cách ly, kiểm mọi ngày và toàn bộ BLOCK. Từ M4 chạy `make e2e` với sáu tài khoản qua từng menu và nghiệp vụ trong quyền, kiểm tra lỗi JS, HTTP 500 và rò rỉ. Bổ sung CI tương ứng.
 - Cập nhật tiến độ và changelog trong từng PR. Dùng Conventional Commits, đẩy nhánh, `gh pr create` chính thức bằng tiếng Việt, `gh pr checks --watch`, sửa lỗi và kiểm tra lại đúng commit cuối. Dừng chờ merge trước khi làm mốc tiếp.
 - M8 phải ghi PASS, FAIL hoặc BLOCKED cho từng mục dưới đây, kèm kịch bản, kỳ vọng, kết quả thực, bằng chứng và lý do chưa đạt. Chỉ tổng kết hoàn thành sau khi đủ 11 PASS và CI cuối xanh.
+
+## M8 · Ứng viên demo
+
+[PR #11](https://github.com/tienpp1/thientien-platform/pull/11) đã merge vào main tại `bed5397`. Nhánh `feat/m8-demo-release`. Xem [biên bản A–I](../m8-nghiem-thu.md), [ADR-021](../adr/ADR-021.md) và [PR cùng CI cuối](https://github.com/tienpp1/thientien-platform/pulls?q=is%3Apr+head%3Afeat%2Fm8-demo-release). Chưa có hạ tầng Internet để giao khách.
 
 ## Checklist nghiệm thu cuối Giai đoạn A
 
@@ -333,3 +337,21 @@ Mỗi mục chỉ được đánh dấu khi có lệnh và kết quả kiểm tr
 - [ ] 9. Khóa tài khoản thu hồi phiên ngay, sai năm lần khóa 15 phút, CSRF bắt buộc, tệp giả đuôi bị từ chối và thao tác quản trị vào `audit_log`.
 - [ ] 10. Đo Báo cáo CEO ≤ 3 giây và lọc hàng hóa ≤ 2 giây trên dữ liệu demo.
 - [ ] 11. Build image, chạy Compose production cục bộ ở chế độ demo, kiểm tra `/health`, sao lưu và khôi phục restic cục bộ. Kiểm tra trang Trạng thái, mô phỏng ngày tiếp theo, xem trước Kiểm đếm và hai tài liệu tiếng Việt.
+
+### Kết quả tại thời điểm chuẩn bị bản dựng
+
+Kịch bản và kỳ vọng nằm ở 11 dòng trên. Kết quả cập nhật **sau commit** nằm trong mô tả PR và biên bản ngoài Git cùng nhật ký ở `data/m8/RESUME.md`. Không đánh dấu nghiệm thu của Tiến thay cho kết quả kỹ thuật.
+
+| Mục | Trạng thái trước dựng | Thực tế và bằng chứng |
+| --- | --- | --- |
+| 1 | BLOCKED | Sáu tài khoản đã chạy ở HTTPS thử. Chờ job demo thử checkout sạch cổng 3000. |
+| 2 | BLOCKED | Đã so SQL và kiểm báo cáo trong suite.xml. Chờ đọc lại bản in, PDF và Excel ứng viên. |
+| 3 | PASS | test_one_dong_preserves_views_and_exports kiểm sai một đồng, giữ bản đã phát hành và tệp. Kiểm tra thêm trên trình duyệt bằng block_demo_report.py. |
+| 4 | BLOCKED | test_catalog_sql_totals và test_scopes đạt. Chờ giao diện và xuất trên bản cuối. |
+| 5 | PASS | test_learn_revise_disable_rollback và test_cross_batch_catalog_and_kiot_boundary trong suite.xml. |
+| 6 | BLOCKED | test_plan_versions_and_import và test_invalid_plans_atomic đạt. Chờ bộ lưới business.e2e.ts. |
+| 7 | BLOCKED | Đã qua Pytest, lượt chấm độc lập đầu tiên lỗi đăng nhập bản sao, cần chạy lại đủ bộ. |
+| 8 | BLOCKED | 10 bài test_documents đạt. Cần thử thêm bản mới qua proxy và tải sau phục hồi. |
+| 9 | PASS | Kiểm thử tích hợp đăng nhập, quyền, phiên, tệp và nhật ký trong suite.xml. |
+| 10 | BLOCKED | Đo riêng qua Caddy trên bản dựng tối ưu sau khi chốt SHA. |
+| 11 | BLOCKED | Có gói thử, kho cục bộ đã sao lưu và kiểm tra script. Chờ phục hồi và thử mô phỏng trên bản sao ứng viên. |

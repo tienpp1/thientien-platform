@@ -1,3 +1,4 @@
+import { verifyCeoLanding } from "./login";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -38,6 +39,7 @@ async function login(p: Page, name: string, errors: string[]) {
     .getByLabel("Mật khẩu", { exact: true })
     .fill(process.env.DEMO_PASSWORD!);
   expect(await submitLogin(p)).toBe(200);
+  await verifyCeoLanding(p, name);
   await expect(
     p.getByRole("heading", {
       name: name === "nhanvien.demo" ? "Mở chuỗi" : "Tổng quan",

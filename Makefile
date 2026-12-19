@@ -77,4 +77,5 @@ demo-documents: migrate
 	$(BACKEND) python -m app.demo.library
 
 backup-test:
-	@echo chưa làm
+	infra/backup/backup.sh
+	infra/backup/restore-test.sh

@@ -30,10 +30,14 @@ LABELS = {
 }
 
 
-def template(month: date, revision: str, rows: list[tuple[Key, str | None]]) -> bytes:
+def template(
+    month: date, revision: str, rows: list[tuple[Key, str | None]], *, demo: bool = False
+) -> bytes:
     book = Workbook()
     ws = book.worksheets[0]
-    ws.title = "Kế hoạch"
+    ws.title = "Kế hoạch · DỮ LIỆU GIẢ LẬP" if demo else "Kế hoạch"
+    if demo and ws.oddHeader is not None:
+        ws.oddHeader.center.text = "DỮ LIỆU GIẢ LẬP"
     ws.append([month.isoformat(), revision])
     ws.row_dimensions[1].hidden = True
     ws.append(HEAD)

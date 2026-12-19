@@ -1,0 +1,39 @@
+{
+    admin off
+    http_port 8080
+    https_port 8443
+    auto_https disable_redirects
+    skip_install_trust
+    servers {
+        protocols h1 h2
+    }
+}
+http://{$DEMO_HOST}:8080 {
+    redir https://{$DEMO_HOST}{$TLS_SUFFIX}{uri} permanent
+}
+https://{$DEMO_HOST}:8443 {
+    {$TLS_DIRECTIVE}
+    header {
+        -Server
+        Strict-Transport-Security "max-age=31536000"
+        X-Frame-Options DENY
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    encode gzip
+    handle /health {
+        rewrite * /ready
+        reverse_proxy backend:8000
+    }
+    handle /api/* {
+        header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+        request_body {
+            max_size 27MB
+        }
+        reverse_proxy backend:8000
+    }
+    handle {
+        reverse_proxy frontend:3000
+    }
+}

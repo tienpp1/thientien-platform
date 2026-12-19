@@ -1,3 +1,4 @@
+import { verifyCeoLanding } from "./login";
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import type { Schema } from "../src/lib/api";
@@ -10,8 +11,8 @@ test.use({ actionTimeout: 20000 });
 const publication = { timeout: 30000 };
 const root =
   process.env.M51_RECHECK === "1"
-    ? "../data/m6/regression-m5/recheck/"
-    : "../data/m6/regression-m5/";
+    ? "../data/m8/final/regression-m5/recheck/"
+    : "../data/m8/final/regression-m5/";
 const sizes = [
   [320, 568],
   [360, 800],
@@ -88,6 +89,7 @@ async function start(page: Page, account = "admin.demo") {
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   const staff = account === "nhanvien.demo";
+  await verifyCeoLanding(page, account);
   await page.waitForURL(staff ? "**/mo-chuoi" : "**/tong-quan");
   await page
     .getByRole("heading", { name: staff ? "Mở chuỗi" : "Tổng quan" })
@@ -1027,6 +1029,8 @@ if (process.env.M5_DISPOSABLE === "1" && !process.env.M5_BLOCK) {
         "Kế hoạch tháng",
         "Phân loại",
         "Cài đặt nghiệp vụ",
+        "Kiểm đếm",
+        "Trạng thái hệ thống",
       ];
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });

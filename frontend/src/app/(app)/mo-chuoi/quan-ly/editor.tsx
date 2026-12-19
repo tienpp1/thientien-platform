@@ -328,7 +328,7 @@ export function Editor({
           )}
         </div>
         <label>
-          Tệp đính kèm · Tối đa 25 MB
+          Tệp đính kèm · Tối đa 25 MB · Chỉ dùng tệp mẫu
           <span className="doc-upload">
             <input
               name="file"

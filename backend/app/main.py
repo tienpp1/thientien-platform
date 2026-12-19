@@ -18,6 +18,7 @@ from app.modules.quan_tri.ai.router import router as assistant
 from app.modules.quan_tri.business import decisions, plans, products
 from app.modules.quan_tri.router import router as report_router
 from app.platform.auth.router import router as auth_router
+from app.platform.jobs.operations import router as operations
 from app.platform.users.router import router as users_router
 
 
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_middleware(CsrfMiddleware)
     application.add_middleware(RequestLoggingMiddleware)
     application.include_router(auth_router)
+    application.include_router(operations)
     application.include_router(documents)
     application.include_router(assistant)
     application.include_router(users_router)

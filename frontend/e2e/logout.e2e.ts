@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { submitLogin } from "./login";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const evidence = "../data/m6/regression-m5/logout/";
+const evidence = "../data/m8/final/regression-m5/logout/";
 async function login(page: Page, name = "admin.demo") {
   const password = process.env.DEMO_PASSWORD;
   if (

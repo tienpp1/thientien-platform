@@ -1,3 +1,4 @@
+import { verifyCeoLanding } from "./login";
 import { test, expect } from "@playwright/test";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { performance } from "node:perf_hooks";
@@ -21,7 +22,7 @@ if (process.env.MEASURE_REPORT === "1") {
     test.setTimeout(1200000);
     const path = process.env.M6_FINAL
       ? "../data/m6/benchmarks/final/reports/"
-      : "../data/m6/regression-m5/regression/benchmarks/";
+      : "../data/m8/final/regression-m5/regression/benchmarks/";
     mkdirSync(path, { recursive: true });
     const password = process.env.DEMO_PASSWORD;
     if (!password) throw Error("Cần cấu hình demo");
@@ -35,6 +36,7 @@ if (process.env.MEASURE_REPORT === "1") {
     await page.getByLabel("Tên đăng nhập").fill("ceo.demo");
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await verifyCeoLanding(page, "ceo.demo");
     await page.waitForURL("**/tong-quan");
     // Đợi phiên và thông báo tải xong trước lần điều hướng đầu tiên.
     await expect(page.getByText(/Đã phát hành ngày dữ liệu/)).toBeVisible();

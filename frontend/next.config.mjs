@@ -11,6 +11,7 @@ if (!process.env.APP_MODE && existsSync(sharedEnvFile)) {
 
 /** @type {import("next").NextConfig} */
 const config = {
+  output: process.env.TT_STANDALONE ? "standalone" : undefined,
   poweredByHeader: false,
   devIndicators: false,
   async rewrites() {

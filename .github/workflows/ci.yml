@@ -21,7 +21,9 @@ jobs:
           persist-credentials: false
       - run: bash infra/scripts/gitleaks.sh --log-opts=--all
       - name: Kiểm tra cấu hình Compose
-        run: POSTGRES_PASSWORD="$(openssl rand -hex 24)" docker compose -f infra/docker-compose.prod.yml config -q
+        run: bash infra/scripts/validate.sh
+      - name: Kiểm tra bản dựng Next.js độc lập
+        run: docker build -t tt-ui:check frontend
 
   backend:
     runs-on: ubuntu-latest
@@ -119,7 +121,7 @@ jobs:
           make e2e
           (cd backend && uv run --locked python tests/verify_exports.py)
           (cd frontend && MEASURE_REPORT=1 pnpm exec playwright test measure.e2e.ts)
-          cat data/m6/regression-m5/regression/benchmarks/metrics.json
+          cat data/m8/final/regression-m5/regression/benchmarks/metrics.json
           createdb -h 127.0.0.1 -U thientien thientien_e2e
           export DATABASE_URL="${DATABASE_URL%/*}/thientien_e2e" M41_GROUP=1
           make migrate
@@ -139,23 +141,40 @@ jobs:
 
   demo:
     runs-on: ubuntu-latest
-    services:
-      postgres: *postgres
     env:
       APP_MODE: demo
-      DATABASE_URL: postgresql+psycopg://thientien@127.0.0.1:5432/thientien_test
+      NEXT_TELEMETRY_DISABLED: "1"
+      LLM_PROVIDER: mock
+      LLM_ALLOW_EXTERNAL: "false"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - run: uv sync --locked --project backend
-      - name: Kiểm tra 71 ngày trên PostgreSQL trống và khi chạy lại
+      - run: make setup
+      - run: cd frontend && pnpm exec playwright install chromium --only-shell
+      - name: Kiểm tra 71 ngày, nạp lại và đăng nhập từ bản mã sạch
         run: |
           set -euo pipefail
-          export DEMO_PASSWORD="$(openssl rand -hex 24)"
-          export UV_OFFLINE=1
+          umask 077
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)" POSTGRES_DB=thientien_test
+          export DEMO_PASSWORD="$(openssl rand -hex 24)" UV_OFFLINE=1
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$DEMO_PASSWORD"
+          export DATABASE_URL="postgresql+psycopg://thientien:$POSTGRES_PASSWORD@127.0.0.1:5432/$POSTGRES_DB"
+          touch infra/.env
+          docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --wait postgres
           time make demo-seed
           (cd backend && uv run --locked python tests/verify_library.py) > data/library-first.txt
           (cd backend && uv run --locked python -m app.demo.stats) | tee data/first.json
@@ -164,4 +183,11 @@ jobs:
           cmp data/first.json data/second.json
           (cd backend && uv run --locked python tests/verify_library.py) | cmp data/library-first.txt -
           (cd backend && M7_DISPOSABLE=1 uv run --locked python tests/verify_document_race.py)
-          cd backend && uv run --locked python tests/verify_demo_reports.py
+          (cd backend && uv run --locked python tests/verify_demo_reports.py)
+          setsid make dev > "$RUNNER_TEMP/dev.log" 2>&1 &
+          dev_pid=$!
+          trap 'kill -- -"$dev_pid" 2>/dev/null || true' EXIT
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/dang-nhap >/dev/null
+          (cd backend && uv run --locked python -m app.worker --check)
+          (cd frontend && node e2e/dev.mjs)

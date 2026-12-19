@@ -102,7 +102,8 @@ def generate(config: Settings, seed: int, start: date, end: date) -> None:
         with Session(engine) as db:
             with db.begin():
                 initialize(db, config)
-            generate_documents(Path(__file__).resolve().parents[3] / "data/demo-documents")
+            if not config.document_root.is_relative_to("/data"):
+                generate_documents(Path(__file__).resolve().parents[3] / "data/demo-documents")
             day = start
             while day <= end:
                 with db.begin():

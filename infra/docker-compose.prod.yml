@@ -1,20 +1,107 @@
-name: thientien
+name: tt-demo
+x-runtime: &runtime
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-app: &app
+  <<: *runtime
+  image: ${API_IMAGE:?Dùng scripts/deploy.sh}
+  user: "10001:10001"
+  read_only: true
+  tmpfs: ["/tmp:mode=1777,size=256m"]
+  cap_drop: [ALL]
+  environment:
+    TZ: Asia/Ho_Chi_Minh
+    APP_MODE: demo
+    LLM_PROVIDER: mock
+    LLM_ALLOW_EXTERNAL: "false"
+    DEMO_SIMULATION: "true"
+    BACKUP_ENABLED: "true"
+    RELEASE: ${RELEASE:?Thiếu phiên bản}
+    DATABASE_URL: ${DEMO_DB_URL:?Thiếu kết nối demo}
+    APP_ENCRYPTION_KEY: ${DEMO_KEY:?Thiếu khóa}
+    FORWARDED_ALLOW_IPS: "*"
+  depends_on:
+    postgres:
+      condition: service_healthy
+  networks: [private]
 services:
   postgres:
-    image: postgres:16
+    <<: *runtime
+    image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-thientien}
-      POSTGRES_USER: ${POSTGRES_USER:-thientien}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong infra/.env}
-    restart: unless-stopped
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-      - ./scripts/init-postgres.sql:/docker-entrypoint-initdb.d/01-extensions.sql:ro
+      POSTGRES_DB: tt_demo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEMO_PG_ADMIN:?Thiếu cấu hình demo}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    networks: [private]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: 2s
-      timeout: 3s
-      retries: 20
-
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d tt_demo"]
+      interval: 3s
+      retries: 30
+  backend:
+    <<: *app
+    volumes: [documents:/data/files]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 10s
+      retries: 10
+  worker:
+    <<: *app
+    command: ["python","-m","app.worker"]
+    healthcheck:
+      test: ["CMD","python","-m","app.worker","--check"]
+      interval: 30s
+      retries: 3
+  frontend:
+    user: "10001:10001"
+    <<: *runtime
+    image: ${UI_IMAGE:?Dùng scripts/deploy.sh}
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      APP_MODE: demo
+      RELEASE: ${RELEASE}
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ["/tmp:mode=1777,size=128m"]
+    networks: [private]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/dang-nhap').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      retries: 10
+  caddy:
+    <<: *runtime
+    image: ${CADDY_IMAGE:?Dùng scripts/deploy.sh}
+    user: "10001:10001"
+    cap_drop: [ALL]
+    read_only: true
+    environment:
+      DEMO_HOST: ${DEMO_HOST:?Thiếu tên miền}
+      TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
+      TLS_SUFFIX: ${TLS_SUFFIX:-}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1:18080}:8080"
+      - "${HTTPS_BIND:-127.0.0.1:18443}:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge,private]
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+networks:
+  private: {internal: true}
+  edge: {}
 volumes:
-  postgres-data:
+  postgres-data: {}
+  documents: {}
+  caddy-data: {}
+  caddy-config: {}

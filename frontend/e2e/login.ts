@@ -26,3 +26,11 @@ export async function submitLogin(page: Page) {
   completed.push(performance.now());
   return response.status();
 }
+
+export async function verifyCeoLanding(page: Page, account: string) {
+  if (account !== "ceo.demo") return;
+  await page.waitForURL("**/quan-tri/bao-cao-ceo");
+  await page.locator("article[data-run]").waitFor({ timeout: 20000 });
+  // Các kịch bản M1–M7 vẫn kiểm tra cả điều hướng từ Tổng quan.
+  await page.goto("/tong-quan");
+}

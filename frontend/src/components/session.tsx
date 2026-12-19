@@ -85,6 +85,13 @@ const pages = [
     icon: "check",
     business: "rules",
   },
+  { url: "/kiem-dem", title: "Kiểm đếm", icon: "sheet" },
+  {
+    url: "/cai-dat/trang-thai",
+    title: "Trạng thái hệ thống",
+    icon: "chart",
+    flag: "view_status",
+  },
 ] as const;
 
 function businessAllowed(user: Schema["AuthContext"], page: string) {
@@ -243,17 +250,20 @@ export function Workspace({ children }: { children: ReactNode }) {
   if (!user) return verification;
   const documents = user.scope.modules?.includes("mo_chuoi");
   const menu = pages.filter((page) =>
-    page.url === "/mo-chuoi"
-      ? documents
-      : page.url === "/mo-chuoi/quan-ly"
-        ? documents && user.scope.flags?.manage_documents
-        : page.url === "/tong-quan"
-          ? !documents || user.scope.modules?.length !== 1
-          : "business" in page
-            ? businessAllowed(user, page.business)
-            : page.icon === "report"
-              ? reportsAllowed(user)
-              : !("flag" in page) || can(user, page.flag),
+    page.url === "/kiem-dem"
+      ? user.scope.modules?.includes("kiem_dem") &&
+        user.scope.modules.includes("quan_tri")
+      : page.url === "/mo-chuoi"
+        ? documents
+        : page.url === "/mo-chuoi/quan-ly"
+          ? documents && user.scope.flags?.manage_documents
+          : page.url === "/tong-quan"
+            ? !documents || user.scope.modules?.length !== 1
+            : "business" in page
+              ? businessAllowed(user, page.business)
+              : page.icon === "report"
+                ? reportsAllowed(user)
+                : !("flag" in page) || can(user, page.flag),
   );
   const active = /^\/mo-chuoi\/\d+$/.test(pathname) ? "/mo-chuoi" : pathname;
   const allowed = menu.some((page) => page.url === active);

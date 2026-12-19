@@ -1,3 +1,4 @@
+import { verifyCeoLanding } from "./login";
 import { paper } from "./paper";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -13,7 +14,7 @@ if (process.env.M41_GROUP === "1") {
       "Bản hợp lệ có đủ bốn nhóm sau BLOCK · " + account,
       async ({ page }) => {
         test.setTimeout(90000);
-        const path = "../data/m6/final/regression/exports/";
+        const path = "../data/m8/final/regression/exports/";
         mkdirSync(path, { recursive: true });
         mkdirSync(path + "../screens", { recursive: true });
         const errors: string[] = [];
@@ -37,6 +38,7 @@ if (process.env.M41_GROUP === "1") {
           .getByLabel("Mật khẩu", { exact: true })
           .fill(process.env.DEMO_PASSWORD!);
         await page.getByRole("button", { name: "Đăng nhập" }).click();
+        await verifyCeoLanding(page, account);
         await page.waitForURL("**/tong-quan");
         const load = page.waitForResponse((r) =>
           r.url().endsWith("/api/reports/ceo"),

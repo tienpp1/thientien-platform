@@ -1,3 +1,4 @@
+import { verifyCeoLanding } from "./login";
 import { expect, test } from "@playwright/test";
 import { submitLogin } from "./login";
 import { readFileSync, existsSync } from "node:fs";
@@ -36,6 +37,7 @@ for (const account of [
     await page.getByLabel("Tên đăng nhập").fill(account);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     expect(await submitLogin(page)).toBe(200);
+    await verifyCeoLanding(page, account);
     const staff = account === "nhanvien.demo";
     await expect(page).toHaveURL(staff ? /mo-chuoi$/ : /tong-quan$/, {
       timeout: 20000,
@@ -58,7 +60,7 @@ for (const account of [
     );
     await expect(menu).toHaveCount(
       account === "admin.demo"
-        ? 12
+        ? 14
         : allowed
           ? 7
           : account === "nhanvien.demo"

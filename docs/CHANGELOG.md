@@ -1,6 +1,13 @@
 # Nhật ký thay đổi
 
-## Chưa phát hành · M7
+## Chưa phát hành · M8
+
+- Gói demo chạy HTTPS qua Caddy, cố định phiên bản, tách mạng, tài khoản riêng và kiểm tra sẵn sàng. Thêm quy trình cài, tiếp nhận M7, cập nhật, quay lại, sao lưu nhất quán và phục hồi sang đích tạm. Schema vẫn là 0008.
+- CEO vào báo cáo gần nhất, nhân viên vào thư viện. Các màn hình và bản xuất đánh dấu dữ liệu mẫu. Thêm Trạng thái hệ thống, mô phỏng ngày có kiểm tra phát hành và Kiểm đếm xem trước.
+- Siết phạm vi kiểm đếm theo cả Kiot và chi nhánh, che giá vốn, giữ quyền ở API. Worker demo không tự chạy theo lịch thật.
+- Bổ sung [nghiệm thu M8](m8-nghiem-thu.md), [vận hành](runbook.md) và [hướng dẫn khách](user-guide.md). Việc mời khách còn phụ thuộc kiểm tra hạ tầng riêng và điện thoại.
+
+## M7 · Đã nhập vào main qua PR #11
 
 - Thêm Mở chuỗi, danh mục nhiều cấp, tìm kiếm tiếng Việt trong thông tin tài liệu, PDF và DOCX, danh sách cần đọc và xác nhận theo từng phiên bản.
 - Quản trị có thể xem trước từng người nhận, hẹn ngày hiệu lực, sửa điều kiện giao, lưu trữ và xem người chưa xác nhận, quá hạn hoặc xác nhận trễ theo chi nhánh.

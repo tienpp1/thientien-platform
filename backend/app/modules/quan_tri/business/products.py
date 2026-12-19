@@ -598,7 +598,10 @@ def export_catalog(f: Search, db: DB, ctx: Current, request: Request) -> Respons
     require(db, request, ctx, "quan_tri", "export_data")
     run, day, q = dataset(db, ctx, f)
     book = Workbook(write_only=True)
-    ws = book.create_sheet("Hàng hóa")
+    demo = request.app.state.config.app_mode == "demo"
+    ws = book.create_sheet("Hàng hóa · DỮ LIỆU GIẢ LẬP" if demo else "Hàng hóa")
+    if demo:
+        ws.oddHeader.center.text = "DỮ LIỆU GIẢ LẬP"
     ws.freeze_panes = "C2"
     cost = ctx.allows("quan_tri", "see_cost")
     margin = cost and ctx.allows("quan_tri", "see_margin")

@@ -9,7 +9,7 @@ from pypdf import PdfReader
 
 from app.modules.quan_tri.reports.models import Report
 
-ROOT = Path(__file__).resolve().parents[2] / "data" / "m6/final" / "regression" / "exports"
+ROOT = Path(__file__).resolve().parents[2] / "data" / "m8/final" / "regression" / "exports"
 
 
 def verify_allocations() -> None:

@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { reportsAllowed } from "@/lib/report";
 import { Brand } from "@/components/brand";
 import { Card } from "@/components/ui/card";
 import { api, message } from "@/lib/api";
@@ -28,7 +29,9 @@ export default function LoginPage() {
         return window.location.replace(
           modules.length === 1 && modules[0] === "mo_chuoi"
             ? "/mo-chuoi"
-            : "/tong-quan",
+            : result.data.role === "ceo" && reportsAllowed(result.data)
+              ? "/quan-tri/bao-cao-ceo"
+              : "/tong-quan",
         );
       }
       setError(message(result.error));

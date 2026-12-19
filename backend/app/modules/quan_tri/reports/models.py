@@ -125,6 +125,7 @@ class Report(BaseModel):
     scope: str
     sources: list[str]
     demo: bool
+    sample_day: date | None = None
     days: int
     elapsed: Decimal
     progress: list[Progress]
