@@ -28,7 +28,7 @@ export default async function RootLayout({
         )}
         {children}
         <footer className="px-4 py-5 text-center text-xs text-muted-foreground">
-          Phiên bản {version}
+          Phiên bản {process.env.RELEASE || version}
         </footer>
       </body>
     </html>

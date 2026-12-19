@@ -25,7 +25,7 @@ export default function Dashboard() {
   });
   const [data, set] = useState<Schema["Report"]>();
   const [filters, keep] =
-    useState<Pick<Schema["Report"], "dates" | "branches">>();
+    useState<Pick<Schema["Report"], "dates" | "branches" | "sample_day">>();
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [printing, print] = useState(false);
@@ -36,7 +36,12 @@ export default function Dashboard() {
       .GET("/api/reports/ceo", { params: { query }, signal: controller.signal })
       .then(({ data, error }) => {
         if (!controller.signal.aborted) {
-          if (data) keep({ dates: data.dates, branches: data.branches });
+          if (data)
+            keep({
+              sample_day: data.sample_day,
+              dates: data.dates,
+              branches: data.branches,
+            });
           set(data);
           fail(data ? "" : message(error));
         }
@@ -194,6 +199,17 @@ export default function Dashboard() {
           ))}
         </select>
       </label>
+      {filters.sample_day && date !== filters.sample_day && (
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={() =>
+            reload({ day: filters.sample_day!, branch: query.branch })
+          }
+        >
+          Về ngày mẫu
+        </button>
+      )}
     </div>
   );
   if (!data)

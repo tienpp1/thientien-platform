@@ -386,7 +386,9 @@ export default function Assistant() {
           </p>
           <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-3 shadow-xs sm:p-5">
             <span className="mb-2 block text-xs font-semibold text-teal-800">
-              {a.provider === "openai" ? "Đang dùng OpenAI" : "Chế độ cơ bản"}
+              {a.provider === "openai"
+                ? "Đang dùng OpenAI"
+                : "Chế độ cơ bản · Mô phỏng"}
             </span>
             <h2 className="text-lg font-semibold text-balance">{a.message}</h2>
             {a.notice && <p className="mt-2 text-amber-900">{a.notice}</p>}

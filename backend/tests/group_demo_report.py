@@ -18,7 +18,7 @@ from app.modules.quan_tri.reports.models import Report
 from app.modules.quan_tri.rules.models import GROUP_NAMES
 from app.modules.quan_tri.sources.demo import END, DemoSource
 
-ROOT = Path(__file__).resolve().parents[2] / "data/m6/final/regression/exports"
+ROOT = Path(__file__).resolve().parents[2] / "data/m8/final/regression/exports"
 
 
 def prepare(db: Session, cfg: Settings) -> None:

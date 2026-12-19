@@ -15,6 +15,7 @@ from app.platform.permissions.policy import AuthContext, scope_filter
 
 from ..checks.registry import BLOCK
 from ..pipeline import tables as t
+from ..sources.demo import END
 from .ceo import Period, Plans, allocations, plan_warnings
 from .inventory import inventory
 from .models import Issue, Report
@@ -290,6 +291,7 @@ def report(
         scope=scope,
         branches=branches,
         dates=[r.data_date for r in available],
+        sample_day=END if demo and any(r.data_date == END for r in available) else None,
         sources=[k + " · " + parts[k].source for k in sorted(parts)],
         demo=demo,
         days=days,

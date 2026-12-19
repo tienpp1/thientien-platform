@@ -1,3 +1,4 @@
+import { verifyCeoLanding } from "./login";
 import { test, expect, type Page } from "@playwright/test";
 import { submitLogin } from "./login";
 import { mkdirSync, appendFileSync, readFileSync } from "node:fs";
@@ -6,7 +7,7 @@ import type { Schema } from "../src/lib/api";
 
 const route = "/quan-tri/tro-ly-ai";
 const endpoint = "**/api/quan-tri/ai/ask";
-const root = "../data/m6/screens";
+const root = "../data/m8/final/assistant";
 const input = (p: Page) => p.getByLabel("Câu hỏi", { exact: true });
 const screen = async (p: Page, role: string, name: string) => {
   expect(
@@ -63,6 +64,7 @@ async function login(page: Page, role: string) {
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   expect(await submitLogin(page)).toBe(200);
   const staff = role === "nhanvien";
+  await verifyCeoLanding(page, role + ".demo");
   await page.waitForURL(staff ? "**/mo-chuoi" : "**/tong-quan");
   await expect(
     page.getByRole("heading", { name: staff ? "Mở chuỗi" : "Tổng quan" }),

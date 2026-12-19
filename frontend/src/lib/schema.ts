@@ -72,6 +72,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_operations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operations/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate */
+        post: operations["simulate_api_operations_simulate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operations/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["preview_api_operations_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents": {
         parameters: {
             query?: never;
@@ -856,6 +907,27 @@ export interface components {
         };
         /** @enum {string} */
         Axis: "branch" | "cu_moi" | "buyer" | "supplier" | "seller" | "product_group" | "year_label" | "age_bucket";
+        /** BackupState */
+        BackupState: {
+            /** Target */
+            target: string;
+            /** Attempted */
+            attempted?: string | null;
+            /** Success */
+            success?: string | null;
+            /** Restored */
+            restored?: string | null;
+            /**
+             * Failure
+             * @default false
+             */
+            failure: boolean;
+            /**
+             * Restore Failure
+             * @default false
+             */
+            restore_failure: boolean;
+        };
         /** Budget */
         Budget: {
             /** Branch */
@@ -1555,6 +1627,20 @@ export interface components {
         };
         /** @enum {string} */
         Module: "quan_tri" | "mo_chuoi" | "kiem_dem" | "admin";
+        /** MonitorState */
+        MonitorState: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Alerts */
+            alerts: string[];
+            /** Configured */
+            configured: boolean;
+            /** Scheduled */
+            scheduled: boolean;
+        };
         /** Movement */
         Movement: {
             /**
@@ -1593,6 +1679,38 @@ export interface components {
         };
         /** @enum {string} */
         Outcome: "answer" | "clarify" | "deny" | "limited" | "fallback" | "partial" | "missing";
+        /** Overview */
+        Overview: {
+            monitor: components["schemas"]["MonitorState"] | null;
+            /** Release */
+            release: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Worker At */
+            worker_at: string | null;
+            /** Worker Ok */
+            worker_ok: boolean;
+            /** Day */
+            day: string | null;
+            /** Next Day */
+            next_day: string | null;
+            /** Can Simulate */
+            can_simulate: boolean;
+            /** Sources */
+            sources: components["schemas"]["SourceState"][];
+            last: components["schemas"]["SimulationResult"] | null;
+            /** Last At */
+            last_at: string | null;
+            /** Checks */
+            checks: {
+                [key: string]: string;
+            };
+            /** Backups */
+            backups: components["schemas"]["BackupState"][];
+        };
         /** Partner */
         Partner: {
             /** Kiot */
@@ -1899,6 +2017,8 @@ export interface components {
             sources: string[];
             /** Demo */
             demo: boolean;
+            /** Sample Day */
+            sample_day?: string | null;
             /** Days */
             days: number;
             /** Elapsed */
@@ -2032,6 +2152,42 @@ export interface components {
             flags?: {
                 [key: string]: boolean;
             };
+        };
+        /** Simulation */
+        Simulation: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /** SimulationResult */
+        SimulationResult: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Run */
+            run: number;
+            /** Status */
+            status: string;
+        };
+        /** SourceState */
+        SourceState: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            /** Confirmed */
+            confirmed: boolean;
         };
         /** Status */
         Status: {
@@ -2214,6 +2370,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    overview_api_operations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    simulate_api_operations_simulate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Simulation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_operations_count_get: {
+        parameters: {
+            query?: {
+                branch?: string;
+                buyer?: string;
+                year?: string;
+                group?: components["schemas"]["ProductGroup"] | null;
+                q?: string;
+                page?: number;
+                run?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

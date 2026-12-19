@@ -313,7 +313,10 @@ def plan_template(month: date, db: DB, ctx: Current, request: Request) -> Respon
     audit(db, request, ctx.user_id, "plan.export", object_type="plan")
     return xlsx(
         template(
-            month, current.revision, [(r.key, r.amount) for r in current.rows if not r.restriction]
+            month,
+            current.revision,
+            [(r.key, r.amount) for r in current.rows if not r.restriction],
+            demo=request.app.state.config.app_mode == "demo",
         ),
         "ke-hoach",
     )

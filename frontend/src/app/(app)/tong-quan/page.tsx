@@ -32,6 +32,22 @@ export default function Overview() {
   return (
     <>
       <h1 className="text-2xl font-bold">Tổng quan</h1>
+      <p className="mt-2 text-slate-600">
+        {
+          {
+            admin:
+              "Mở Trạng thái hệ thống để kiểm tra phát hành hoặc vào Quản lý tài liệu để giao hướng dẫn.",
+            ceo: "Chọn Báo cáo CEO để xem lũy kế và lọc theo chi nhánh.",
+            sales: "Vào Hàng hóa để tra mã, giá bán và tồn kho.",
+            buyer:
+              "Vào Hàng hóa để kiểm tra hàng thu mua trong phạm vi được giao.",
+            branch_manager:
+              "Chọn Báo cáo CEO để xem số liệu chi nhánh của bạn.",
+            tech_admin: "Kiểm tra dịch vụ trong Trạng thái hệ thống.",
+            staff: "Vào Mở chuỗi để xem việc cần đọc.",
+          }[role]
+        }
+      </p>
       {show && info && (
         <Card className="mt-4 p-4">
           {info.failures.map((msg) => (

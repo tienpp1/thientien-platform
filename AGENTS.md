@@ -684,6 +684,7 @@ Chi tiết từng ngày và prompt cho từng mốc nằm trong tài liệu "K�
 | ADR-018 | 13/12/2026 | Đính chính E026, ưu tiên mã đầu tên đủ căn cứ khi lệch người hoặc năm, giữ C019 | Quy tắc 22 dòng 24 thay cách diễn giải cũ, §0.8, §6.4, §6.5 |
 | [ADR-019](docs/adr/ADR-019.md) | 14/12/2026 | Phần chi tiết bất biến theo Kiot và PDF ngoại tuyến bằng fpdf2, Roboto | Lọc quyền trước tổng hợp, giữ lịch sử và in tiếng Việt. M4.1 dùng MM/YYYY và “Bán hàng” ở §8.3 theo phản hồi nghiệm thu ngày 15/12/2026, giữ nguyên khóa dữ liệu |
 | [ADR-020](docs/adr/ADR-020.md) | 18/12/2026 | M7 lưu metadata, quyền giao và xác nhận theo phiên bản | Giữ nguyên bản đang đọc đến mốc hiệu lực, đối chiếu đúng lịch sử và phạm vi |
+| [ADR-021](docs/adr/ADR-021.md) | 19/12/2026 | M8 tách lịch demo, mô phỏng qua khóa phát hành và vận hành HTTPS | Tránh nhảy ngày ngoài ý muốn, giữ bộ tệp và dữ liệu cùng mốc phục hồi |
 
 ---
 

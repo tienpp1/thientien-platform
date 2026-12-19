@@ -161,7 +161,9 @@ def test_catalog_sql_totals(platform_db: Platform) -> None:
     assert p.client.get(PRODUCTS + "?q=Ghe").json()["count"] > 0
     page = p.client.get(PRODUCTS + "?kiot=DN_CU&stocked=true&max_price=9000000").json()
     file = p.client.get(PRODUCTS + "/export?kiot=DN_CU&stocked=true&max_price=9000000")
-    values = list(load_workbook(BytesIO(file.content), read_only=True).worksheets[0].values)
+    export = load_workbook(BytesIO(file.content), read_only=True)
+    assert "DỮ LIỆU GIẢ LẬP" in export.sheetnames[0]
+    values = list(export.worksheets[0].values)
     assert len(values) - 1 == page["count"] > 0
     assert all(r[-1] == run for r in values[1:])
     negative = p.client.get(PRODUCTS + "?negative=true").json()
@@ -223,6 +225,7 @@ def test_plan_versions_and_import(platform_db: Platform) -> None:
     assert c.get(PLANS + "?month=2026-11-02").status_code == 422
     sample = c.get(PLANS + "/template?month=2026-12-01")
     book = load_workbook(BytesIO(sample.content))
+    assert "DỮ LIỆU GIẢ LẬP" in book.sheetnames[0]
     sheet = book.worksheets[0]
     samples: list[tuple[str | int | float, int]] = [
         ("999.999.999.999.999.999", 200),

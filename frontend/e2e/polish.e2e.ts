@@ -1,3 +1,4 @@
+import { verifyCeoLanding } from "./login";
 import { test, expect, type Page } from "@playwright/test";
 import { submitLogin } from "./login";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -5,7 +6,7 @@ import { parseEnv } from "node:util";
 import type { Schema } from "../src/lib/api";
 import { valueText } from "../src/lib/report";
 
-const root = "../data/m6/final/regression/";
+const root = "../data/m8/final/regression/";
 const screens = root + "screens/";
 const sizes = [
   [320, 568],
@@ -51,6 +52,7 @@ async function openReport(page: Page, account = "ceo.demo") {
         parseEnv(readFileSync("../infra/.env", "utf8")).DEMO_PASSWORD!,
     );
   expect(await submitLogin(page)).toBe(200);
+  await verifyCeoLanding(page, account);
   await page.waitForURL("**/tong-quan");
   const done = page.waitForResponse((r) =>
     r.url().endsWith("/api/reports/ceo"),
