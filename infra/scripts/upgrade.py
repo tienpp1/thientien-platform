@@ -2,6 +2,7 @@
 
 import os
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 from archive import backup, summary, targets, verify_migration, verify_restore
@@ -50,13 +51,13 @@ def attach(app, release):
     )
 
 
-def upgrade_copy(app, old, info, inject):
+def upgrade_copy(app, old, info, inject, *, transfer=None):
     """Caller owns the release lock. Keep both generations after any cutover."""
     check(not inject or app.local, "Chỉ diễn tập lỗi cục bộ.")
     check("storage" not in info and not old.get("storage"), "Sai thế hệ nâng cấp.")
     target = "local" if app.local else "offsite"
     if not app.local:
-        check(target in targets(app), "Thiếu kho ngoài máy.")
+        check(transfer is not None or target in targets(app), "Thiếu kho ngoài máy.")
         check(
             app.cfg.get("approved_sha") == info["sha"]
             and info["sha"] == run("git", "-C", Path(__file__).resolve().parents[2],
@@ -65,8 +66,11 @@ def upgrade_copy(app, old, info, inject):
             "Sai SHA phát hành.",
         )
         # Do a complete trial before interrupting writes.
-        backup(app)
-        verify_restore(app, target)
+        if transfer is None:
+            backup(app)
+            verify_restore(app, target)
+    if transfer is not None:
+        transfer.trial(app)
     app.health()
     check(
         app.sql("select version_num from alembic_version") == "0008"
@@ -74,41 +78,52 @@ def upgrade_copy(app, old, info, inject):
         "Không đúng bộ M8.",
     )
     check(read(app.current) == old, "Bản đang chạy đã thay đổi.")
+    if transfer is not None:
+        from attended import deadline, idle
+
+        transfer.confirm(app)
     switched = False
     try:
-        pause(app)
-        backup(app)
-        other, before = verify_restore(app, target, retain=True)
-        try:
-            other.select(info)
-            other.target()
-            other.cli("alembic", "upgrade", "head")
-            other.cli("alembic", "check")
-            other.cli("alembic", "current")
-            verify_migration(before, summary(other.sql))
-            print("0008 → 0009. Dữ liệu M8 khớp, ba bảng mới trống.", flush=True)
-        finally:
-            # Do not pass --volumes. The restored data must outlive its project.
-            other.dc("down")
-        info.update(schema="0009", storage=other.name)
-        check(read(app.current) == old, "Bản đang chạy đã thay đổi.")
-        write(app.root / "previous.json", old)
-        write(app.root / "candidate.json", info)
-        switched = True
-        attach(app, info)
-        app.env["TT_REVIEW"] = "on"
-        app.up()
-        ca = ["--cacert", str(app.root / "local.crt")] if app.local else []
-        check(
-            run("curl", "-sS", "--noproxy", "*", "--max-time", "10",
-                *ca, "-o", "/dev/null", "-w", "%{http_code}", "-X", "POST",
-                app.url + "/api/release-hold", output=True) == "503",
-            "Chưa xác minh khóa ghi.",
-        )
-        print("Đang kiểm tra HTTPS trước mở ghi", info["storage"], flush=True)
-        if inject:
-            raise RuntimeError("Diễn tập lỗi sau migration")
-        authorize(app, info)
+        # The limit expires inside the rollback boundary. Never time out
+        # between committing the selected generation and opening it for writes.
+        with deadline(3600) if transfer is not None else nullcontext():
+            pause(app)
+            if transfer is None:
+                backup(app)
+                other, before = verify_restore(app, target, retain=True)
+            else:
+                idle(app)
+                other, before = transfer.roundtrip(app, "final")
+            try:
+                other.select(info)
+                other.target()
+                other.cli("alembic", "upgrade", "head")
+                other.cli("alembic", "check")
+                other.cli("alembic", "current")
+                verify_migration(before, summary(other.sql, batch=transfer is not None))
+                print("0008 → 0009. Dữ liệu M8 khớp, ba bảng mới trống.", flush=True)
+            finally:
+                # Do not pass --volumes. The restored data must outlive its project.
+                other.dc("down")
+            info.update(schema="0009", storage=other.name)
+            check(read(app.current) == old, "Bản đang chạy đã thay đổi.")
+            write(app.root / "previous.json", old)
+            write(app.root / "candidate.json", info)
+            switched = True
+            attach(app, info)
+            app.env["TT_REVIEW"] = "on"
+            app.up()
+            ca = ["--cacert", str(app.root / "local.crt")] if app.local else []
+            check(
+                run("curl", "-sS", "--noproxy", "*", "--max-time", "10",
+                    *ca, "-o", "/dev/null", "-w", "%{http_code}", "-X", "POST",
+                    app.url + "/api/release-hold", output=True) == "503",
+                "Chưa xác minh khóa ghi.",
+            )
+            print("Đang kiểm tra HTTPS trước mở ghi", info["storage"], flush=True)
+            if inject:
+                raise RuntimeError("Diễn tập lỗi sau migration")
+            authorize(app, info)
         write(app.current, info)
     except (Exception, SystemExit, KeyboardInterrupt):
         if switched:

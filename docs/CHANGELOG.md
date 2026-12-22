@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## M9 · Sao lưu ngoài máy chủ cho đợt chuyển demo CEO
+
+- Thêm lựa chọn sao lưu có người trực, kiểm ổ NTFS, chuyển kho mã hóa qua SSH hai chiều và phục hồi trong môi trường riêng. Kiểm đăng nhập cả sáu vai trò trên bản thử.
+- Chặn chuyển khi mất liên lạc trước khi dừng, còn phiên đăng nhập, sai cấu hình khôi phục hoặc bản trả về không khớp. Chỉ nâng bản phục hồi đã đối chiếu. Không đổi lịch S3, quyền ứng dụng, công thức, schema hay cấu hình dịch vụ khách.
+- [ADR-023](adr/ADR-023.md) và [hướng dẫn chuyển bản](ceo-phat-hanh.md) mô tả các chốt an toàn, giới hạn và cách quay lui.
+
 ## Bản thử sau M8 · Tổng quan CEO và kế hoạch
 
 - Dùng các lần phát hành đã kiểm tra để tổng hợp năm, tháng và trả lời câu hỏi tiếp nối. Thêm menu riêng CEO và lộ trình làm việc gắn tài liệu được phép xem.

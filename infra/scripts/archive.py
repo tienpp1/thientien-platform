@@ -56,12 +56,12 @@ def verify_migration(before, after):
 
 
 # Only hashes and counts leave PostgreSQL. Include primary keys and whole rows.
-def summary(sql):
-    result = {}
+def summary(sql, *, batch=False):
+    queries = {}
     schema = sql("select version_num from alembic_version;")
     check(schema in ("0008", "0009"), "Schema chưa có bộ kiểm phục hồi.")
     for table in TABLES + (HISTORY if schema == "0009" else ()):
-        result[table] = sql(
+        queries[table] = (
             "SELECT count(*),md5(string_agg(h,'' order by h)) FROM (SELECT "
             f"md5(row_to_json(t)::text) h FROM {table} t) x;"
         )
@@ -70,10 +70,22 @@ def summary(sql):
         ("v1_purchase", "net_value"),
         ("v1_stock", "close_value"),
     ):
-        result[table] = sql(f"SELECT count(*),sum({col}) FROM {table};")
-    result["snap_stock_daily"] = sql(
+        queries[table] = (f"SELECT count(*),sum({col}) FROM {table};")
+    queries["snap_stock_daily"] = (
         "select count(*),sum(close_value) from snap_stock_daily;"
     )
+    if batch:
+        # Restored copies have no users. Keep each check but avoid dozens
+        # of Compose invocations while customers are waiting.
+        values = sql(
+            "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n"
+            + "\n".join(queries.values())
+            + "\nCOMMIT;"
+        ).splitlines()
+        check(len(values) == len(queries), "Thiếu dòng đối soát.")
+        result = dict(zip(queries, values, strict=True))
+    else:
+        result = {key: sql(query) for key, query in queries.items()}
     result["schema"] = schema
     return result
 
@@ -350,24 +362,29 @@ def restore(app, target):
         raise
 
 
-def verify_restore(app, target, *, retain=False):
+def verify_restore(app, target, *, retain=False, returned=None):
     start = time.monotonic()
     check(target in targets(app), "Chưa cấu hình kho.")
     app.target()
-    receipt = read(app.root / ("latest-" + target))
-    check(
-        (app.root / ("id-" + target)).read_text().strip() == receipt["repo"],
-        "Sai định danh kho.",
-    )
+    if returned is None:
+        vault = app
+        receipt = read(app.root / ("latest-" + target))
+        check((app.root / ("id-" + target)).read_text().strip() == receipt["repo"],
+              "Sai định danh kho.")
+    else:
+        vault, receipt = returned
+        check(target == "local" and vault.root != app.root
+              and receipt["target"] == app.cfg["id"]
+              and receipt["source"] == app.release["sha"], "Sai bản nhận lại.")
     with tempfile.TemporaryDirectory(dir=app.root) as dirname:
         base = Path(dirname)
         check(
             receipt["repo"]
-            == json.loads(restic(app, target, base, "cat", "config"))["id"],
+            == json.loads(restic(vault, target, base, "cat", "config"))["id"],
             "Sai kho khôi phục.",
         )
         restic(
-            app,
+            vault,
             target,
             base,
             "restore",
@@ -379,6 +396,10 @@ def verify_restore(app, target, *, retain=False):
         )
         stage = base / "set" if (base / "set").is_dir() else base
         manifest = read(stage / "manifest.json")
+        if returned is not None:
+            check(digest(stage / "manifest.json") == receipt["manifest"]
+                  and manifest["release"] == app.release
+                  and manifest["data"]["schema"] == receipt["schema"], "Sai manifest nhận lại.")
         check(
             manifest["target"] == app.cfg["id"]
             and manifest["db"] == digest(stage / "db.pg"),
@@ -431,7 +452,10 @@ def verify_restore(app, target, *, retain=False):
                     "tt_demo",
                     stdin=dump,
                 )
-            check(summary(other.sql) == manifest["data"], "Khác dữ liệu sau phục hồi.")
+            check(
+                summary(other.sql, batch=returned is not None) == manifest["data"],
+                "Khác dữ liệu sau phục hồi.",
+            )
             from import_m7 import copy_files
 
             copy_files(other, stage / "files", manifest["files"])
@@ -445,7 +469,11 @@ def verify_restore(app, target, *, retain=False):
                 "import urllib.request;assert "
                 "urllib.request.urlopen('http://127.0.0.1:8000/health').status==200",
             )
-            if not retain and app.local and (app.root / "issued.json").is_file():
+            if returned is not None and not retain:
+                from attended import verify_logins
+
+                verify_logins(app, other)
+            elif not retain and app.local and (app.root / "issued.json").is_file():
                 creds = read(app.root / read(app.root / "issued.json")["name"])
                 if "nhanvien.demo" in creds and "ceo.demo" in creds:
                     other.dc(
@@ -457,10 +485,11 @@ def verify_restore(app, target, *, retain=False):
                         (ROOT / "infra/scripts/recovered.py").read_text(),
                         data=json.dumps(creds).encode(),
                     )
-            mark(app, target, "restored")
+            if returned is None:
+                mark(app, target, "restored")
             print(
                 "Restored",
-                target,
+                "attended" if returned else target,
                 receipt["snapshot"][:12],
                 len(manifest["files"]),
                 "files",
@@ -474,8 +503,12 @@ def verify_restore(app, target, *, retain=False):
                 return other, manifest["data"]
         finally:
             if not kept:
-                # Only the random project just created above can be removed.
-                other.dc("down", "--volumes")
+                if returned is not None and not app.local:
+                    # Preserve all volumes during an attended VPS operation.
+                    other.dc("down")
+                else:
+                    # Only the random project just created above can be removed.
+                    other.dc("down", "--volumes")
 
 
 def manage(app, action, arg):

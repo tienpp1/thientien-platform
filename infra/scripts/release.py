@@ -468,7 +468,7 @@ class Demo:
             self.dc("config", "-q")
         print("Kiểm tra đích", self.name, self.url)
 
-    def deploy(self, version, first, inject=False, resume=False, migrate_m7=False):
+    def deploy(self, version, first, inject=False, resume=False, migrate_m7=False, transfer=None):
         check(
             re.fullmatch("[a-z0-9.-]+", version) and ".." not in version,
             "Sai phiên bản.",
@@ -509,13 +509,19 @@ class Demo:
             from archive import backup, targets
             from upgrade import upgrade_copy
 
-            check(self.local or "offsite" in targets(self), "Thiếu kho ngoài máy.")
+            if transfer is not None:
+                from attended import Attended
+
+                check(isinstance(transfer, Attended) and self.release["schema"] == "0008",
+                      "Chỉ nâng bản demo M8.")
+            else:
+                check(self.local or "offsite" in targets(self), "Thiếu kho ngoài máy.")
             self.target()
             old = read(self.current)
             check(self.release == old, "Đã thay đổi bản đang chạy.")
             check(old["version"] != version, "Bản này đã chạy.")
             if old["schema"] == "0008":
-                upgrade_copy(self, old, info, inject)
+                upgrade_copy(self, old, info, inject, transfer=transfer)
                 return
             if old.get("storage"):
                 info["storage"] = old["storage"]
@@ -596,7 +602,11 @@ def main():
     p.add_argument("arg", nargs="?")
     p.add_argument("--host", default="localhost")
     p.add_argument("--work", action="store_true")
+    p.add_argument("--operator-run", help="Phiên sao lưu demo có người trực")
     args = p.parse_args()
+    if args.operator_run is not None:
+        check(args.action in {"backup", "upgrade"} and not args.work,
+              "Chỉ dùng phiên trực với backup hoặc upgrade.")
     check(os.getenv("TT_DEMO_DIR"), "Chưa chỉ định TT_DEMO_DIR.")
     check(os.getenv("APP_MODE") == "demo", "Cần đặt APP_MODE=demo.")
     root = Path(os.environ["TT_DEMO_DIR"]).resolve()
@@ -605,6 +615,17 @@ def main():
         return
     with locked(root):
         app = Demo(root)
+        transfer = None
+        if args.operator_run is not None:
+            from attended import Attended
+
+            app.preflight()
+            app.health()
+            transfer = Attended(app, args.operator_run)
+            if args.action == "backup":
+                phase = "trial" if app.release["schema"] == "0008" else "after"
+                transfer.trial(app, phase)
+                return
         match args.action:
             case "preflight":
                 app.preflight()
@@ -616,7 +637,7 @@ def main():
                 app.image(args.arg, args.work)
             case "install" | "upgrade" | "resume":
                 app.deploy(
-                    args.arg, args.action != "upgrade", resume=args.action == "resume"
+                    args.arg, args.action != "upgrade", resume=args.action == "resume", transfer=transfer
                 )
             case "rehearse-rollback":
                 check(
