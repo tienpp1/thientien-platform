@@ -156,7 +156,19 @@ class Demo:
         if self.current.exists():
             self.select(read(self.current))
 
+    def storage(self, name):
+        for key in ("TT_RESTORED", "TT_POSTGRES", "TT_DOCUMENTS"):
+            self.env.pop(key, None)
+        if name is not None:
+            check(re.fullmatch("tt8-recovery-[a-f0-9]{16}", name), "Sai đích phục hồi.")
+            self.env.update(
+                TT_RESTORED="true",
+                TT_POSTGRES=name + "_postgres-data",
+                TT_DOCUMENTS=name + "_documents",
+            )
+
     def select(self, record):
+        self.storage(record.get("storage"))
         self.release = record
         self.env.update(
             API_IMAGE=record["api"],
@@ -494,10 +506,19 @@ class Demo:
             else:
                 self.empty()
         else:
+            from archive import backup, targets
+            from upgrade import upgrade_copy
+
+            check(self.local or "offsite" in targets(self), "Thiếu kho ngoài máy.")
             self.target()
             old = read(self.current)
-            from archive import backup
-
+            check(self.release == old, "Đã thay đổi bản đang chạy.")
+            check(old["version"] != version, "Bản này đã chạy.")
+            if old["schema"] == "0008":
+                upgrade_copy(self, old, info, inject)
+                return
+            if old.get("storage"):
+                info["storage"] = old["storage"]
             backup(self)
             if version != old["version"]:
                 write(self.root / "previous.json", old)

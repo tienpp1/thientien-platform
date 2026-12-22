@@ -1,6 +1,6 @@
 import { verifyCeoLanding } from "./login";
 import { test, expect, type Page } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Schema } from "../src/lib/api";
 import { submitLogin } from "./login";
@@ -42,7 +42,12 @@ async function login(p: Page, name: string, errors: string[]) {
   await verifyCeoLanding(p, name);
   await expect(
     p.getByRole("heading", {
-      name: name === "nhanvien.demo" ? "Mở chuỗi" : "Tổng quan",
+      name:
+        name === "ceo.demo"
+          ? "Tổng quan năm"
+          : name === "nhanvien.demo"
+            ? "Mở chuỗi"
+            : "Tổng quan",
       exact: true,
     }),
   ).toBeVisible();
@@ -103,7 +108,32 @@ if (process.env.M7_DISPOSABLE === "1") {
         mimeType: "application/pdf",
         buffer: input,
       });
-      await button(admin, "Lưu bản nháp").click();
+      // Saving metadata and attaching the file are two separate transactions.
+      const [created, uploaded] = await Promise.all([
+        admin.waitForResponse(
+          (r) =>
+            r.request().method() === "POST" &&
+            new URL(r.url()).pathname === base + "/manage/draft",
+        ),
+        admin.waitForResponse(
+          (r) =>
+            r.request().method() === "PUT" &&
+            /^\/api\/documents\/manage\/\d+\/\d+\/file$/.test(
+              new URL(r.url()).pathname,
+            ),
+        ),
+        button(admin, "Lưu bản nháp").click(),
+      ]);
+      expect(created.status()).toBe(200);
+      expect(uploaded.status()).toBe(200);
+      const metadata: Schema["Managed"] = await created.json();
+      expect(metadata.title).toBe(title);
+      expect(await uploaded.json()).toMatchObject({
+        document_id: metadata.document_id,
+        version_id: metadata.version_id,
+        version_no: n,
+        sha256: createHash("sha256").update(input).digest("hex"),
+      });
       await expect(main(admin)).toContainText("Đã lưu bản nháp và tệp.");
       await shot(admin, "manage-" + n);
       await button(admin, "Xem trước phát hành").click();

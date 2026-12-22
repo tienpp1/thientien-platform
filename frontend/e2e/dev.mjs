@@ -27,13 +27,13 @@ try {
     assert.equal((await result).status(), 200);
     const landing =
       user === "ceo"
-        ? "/quan-tri/bao-cao-ceo"
+        ? "/tong-quan"
         : user === "nhanvien"
           ? "/mo-chuoi"
           : "/tong-quan";
     await page.waitForURL("**" + landing);
     await page
-      .locator(user === "ceo" ? "article[data-run]" : "main h1")
+      .locator(user === "ceo" ? "[data-overview]" : "main h1")
       .first()
       .waitFor();
     await page.close();

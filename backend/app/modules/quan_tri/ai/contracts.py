@@ -59,6 +59,8 @@ type Axis = Literal[
 
 
 class Intent(Closed):
+    summary_year: int | None = None
+    summary_month: int | None = None
     tools: list[Tool] = Field(default_factory=list, max_length=3)
     day: date | None = None
     start: date | None = None

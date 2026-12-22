@@ -80,6 +80,7 @@ services:
     read_only: true
     environment:
       DEMO_HOST: ${DEMO_HOST:?Thiếu tên miền}
+      TT_REVIEW: ${TT_REVIEW:-off}
       TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
       TLS_SUFFIX: ${TLS_SUFFIX:-}
     ports:
@@ -101,7 +102,11 @@ networks:
   private: {internal: true}
   edge: {}
 volumes:
-  postgres-data: {}
-  documents: {}
+  postgres-data:
+    name: ${TT_POSTGRES:-${COMPOSE_PROJECT_NAME}_postgres-data}
+    external: ${TT_RESTORED:-false}
+  documents:
+    name: ${TT_DOCUMENTS:-${COMPOSE_PROJECT_NAME}_documents}
+    external: ${TT_RESTORED:-false}
   caddy-data: {}
   caddy-config: {}

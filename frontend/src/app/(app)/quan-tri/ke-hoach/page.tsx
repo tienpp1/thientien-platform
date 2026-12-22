@@ -1,4 +1,5 @@
 "use client";
+import Targets from "./targets";
 import { flushSync } from "react-dom";
 import { useEffect, useState, useRef, type ChangeEvent } from "react";
 import { api, message, type Schema } from "@/lib/api";
@@ -405,6 +406,7 @@ function Editor({
           </button>
         )}
       </Title>
+      <Targets grid={grid} dirty={dirty} branch={branch} values={data} />
       {info && (
         <p className="notice" role="status">
           {info}

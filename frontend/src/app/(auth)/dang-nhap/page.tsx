@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { reportsAllowed } from "@/lib/report";
+import { landing } from "@/lib/destinations";
 import { Brand } from "@/components/brand";
 import { Card } from "@/components/ui/card";
 import { api, message } from "@/lib/api";
@@ -25,14 +25,7 @@ export default function LoginPage() {
         },
       });
       if (result.data) {
-        const modules = result.data.scope.modules ?? [];
-        return window.location.replace(
-          modules.length === 1 && modules[0] === "mo_chuoi"
-            ? "/mo-chuoi"
-            : result.data.role === "ceo" && reportsAllowed(result.data)
-              ? "/quan-tri/bao-cao-ceo"
-              : "/tong-quan",
-        );
+        return window.location.replace(landing(result.data));
       }
       setError(message(result.error));
     } catch (e) {

@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## Bản thử sau M8 · Tổng quan CEO và kế hoạch
+
+- Dùng các lần phát hành đã kiểm tra để tổng hợp năm, tháng và trả lời câu hỏi tiếp nối. Thêm menu riêng CEO và lộ trình làm việc gắn tài liệu được phép xem.
+- Bổ sung phiên bản kế hoạch 192 ô, liên kết tháng, bộ KPI, xác nhận V3, giá bán tồn, nguồn và hồ sơ PDF. [ADR-022](adr/ADR-022.md) giải thích cách bảo toàn lịch sử và giới hạn dữ liệu.
+- Không tính phần trăm cả năm khi bản so sánh mới lập một số tháng. Chỉ đếm người đủ điều kiện nhận KPI và giữ số tiền trên các dòng lịch sử trong tổng đối chiếu.
+- Schema 0009 bổ sung ba bảng. Không đổi phiên bản phần mềm theo số hiệu tài liệu khách. Xem [quy trình phát hành](ceo-phat-hanh.md).
+- Nâng cấp trên bản phục hồi, giữ bộ M8 và chặn ghi nghiệp vụ đến khi kiểm xong. Kiểm cả lịch sử kế hoạch, KPI và xác nhận V3 trong bản sao 0009. Hỗ trợ quét Gitleaks tại cây Git liên kết.
+
 ## Chưa phát hành · M8
 
 - Gói demo chạy HTTPS qua Caddy, cố định phiên bản, tách mạng, tài khoản riêng và kiểm tra sẵn sàng. Thêm quy trình cài, tiếp nhận M7, cập nhật, quay lại, sao lưu nhất quán và phục hồi sang đích tạm. Schema vẫn là 0008.

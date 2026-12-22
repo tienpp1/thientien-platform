@@ -21,11 +21,15 @@ function context(): Pick<Question, "page" | "day" | "branch"> {
   return { page, day: params.get("day"), branch: params.get("branch") || "" };
 }
 
+import { destination } from "@/lib/destinations";
 function Source({ url, text }: { url?: string | null; text: string }) {
+  const viewer = useUser();
   return url &&
-    /^\/quan-tri\/(bao-cao-ceo|ke-hoach|hang-hoa|chat-luong|phan-loai)(\?|$)/.test(
-      url,
-    ) ? (
+    destination(viewer, url) &&
+    ((viewer.role === "ceo" && /^\/tong-quan(\/thang)?(\?|$)/.test(url)) ||
+      /^\/quan-tri\/(bao-cao-ceo|ke-hoach|hang-hoa|chat-luong|phan-loai)(\?|$)/.test(
+        url,
+      )) ? (
     <a
       className="font-semibold text-teal-800 underline-offset-4 hover:underline"
       href={url}

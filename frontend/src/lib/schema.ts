@@ -344,6 +344,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/roadmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tasks */
+        get: operations["tasks_api_roadmap_get"];
+        put?: never;
+        /** Advance */
+        post: operations["advance_api_roadmap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quan-tri/ai/ask": {
         parameters: {
             query?: never;
@@ -491,6 +509,148 @@ export interface paths {
         };
         /** Notice */
         get: operations["notice_api_reports_notice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard */
+        get: operations["dashboard_api_executive_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Years */
+        get: operations["years_api_executive_years_get"];
+        put?: never;
+        /** Save Year */
+        post: operations["save_year_api_executive_years_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_executive_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Confirmed */
+        get: operations["confirmed_api_executive_targets_get"];
+        put?: never;
+        /** Select Targets */
+        post: operations["select_targets_api_executive_targets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export */
+        post: operations["export_api_executive_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/closing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Details */
+        get: operations["details_api_executive_closing_get"];
+        put?: never;
+        /** Verify */
+        post: operations["verify_api_executive_closing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Traces */
+        get: operations["traces_api_executive_traces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executive/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profile Pdf
+         * @description §3.10. Nominal export layouts never grant permissions.
+         */
+        get: operations["profile_pdf_api_executive_profile_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -781,6 +941,20 @@ export interface components {
             /** Affected */
             affected: number | null;
         };
+        /** Advance */
+        Advance: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Key */
+            key: string;
+            /** Revision */
+            revision: number;
+            /** Percent */
+            percent: number;
+        };
         /** Allocation */
         Allocation: {
             /** Branch */
@@ -796,6 +970,34 @@ export interface components {
             assigned: string;
             /** Difference */
             difference: string;
+        };
+        Amount: number;
+        /** AnnualVersion */
+        AnnualVersion: {
+            /** Id */
+            id: number;
+            /** Year */
+            year: number;
+            /** Number */
+            number: number;
+            /** Revision */
+            revision: number;
+            /** Name */
+            name: string;
+            plan: components["schemas"]["Plan"];
+            /** Author */
+            author: string;
+            /**
+             * Created
+             * Format: date-time
+             */
+            created: string;
+            /** Archived */
+            archived: boolean;
+            /** Covered */
+            covered: number[];
+            /** Switches */
+            switches: number;
         };
         /** Answer */
         Answer: {
@@ -928,6 +1130,126 @@ export interface components {
              */
             restore_failure: boolean;
         };
+        /** Basis */
+        Basis: {
+            /**
+             * Branches
+             * @default [
+             *       4000,
+             *       3000,
+             *       1500,
+             *       1500
+             *     ]
+             */
+            branches: components["schemas"]["Rate"][];
+            /**
+             * Old
+             * @default [
+             *       4500,
+             *       6000,
+             *       5500,
+             *       4000
+             *     ]
+             */
+            old: components["schemas"]["Rate"][];
+            /**
+             * Margin
+             * @default [
+             *       2000,
+             *       3000,
+             *       2000,
+             *       2000
+             *     ]
+             */
+            margin: components["schemas"]["Rate"][];
+            /**
+             * Season
+             * @default [
+             *       [
+             *         1033,
+             *         717,
+             *         785,
+             *         805,
+             *         757,
+             *         754,
+             *         822,
+             *         862,
+             *         786,
+             *         771,
+             *         877,
+             *         1031
+             *       ],
+             *       [
+             *         1033,
+             *         717,
+             *         785,
+             *         805,
+             *         757,
+             *         754,
+             *         822,
+             *         862,
+             *         786,
+             *         771,
+             *         877,
+             *         1031
+             *       ],
+             *       [
+             *         1033,
+             *         717,
+             *         785,
+             *         805,
+             *         757,
+             *         754,
+             *         822,
+             *         862,
+             *         786,
+             *         771,
+             *         877,
+             *         1031
+             *       ],
+             *       [
+             *         1033,
+             *         717,
+             *         785,
+             *         805,
+             *         757,
+             *         754,
+             *         822,
+             *         862,
+             *         786,
+             *         771,
+             *         877,
+             *         1031
+             *       ]
+             *     ]
+             */
+            season: components["schemas"]["Rate"][][];
+        };
+        /** Book */
+        Book: {
+            /** Year */
+            year: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Branches */
+            branches: {
+                [key: string]: string;
+            };
+            /** Editable */
+            editable: boolean;
+            /** Export */
+            export: boolean;
+            /** Open Months */
+            open_months: number[];
+            blank: components["schemas"]["Plan"];
+            /** Versions */
+            versions: components["schemas"]["AnnualVersion"][];
+        };
+        /** @enum {string} */
+        BranchCode: "DN" | "HN" | "QN" | "HCM";
         /** Budget */
         Budget: {
             /** Branch */
@@ -950,6 +1272,16 @@ export interface components {
             restriction?: string | null;
             /** Previous */
             previous: string | null;
+        };
+        /** Calculation */
+        Calculation: {
+            /** Year */
+            year: number;
+            original: components["schemas"]["Plan"];
+            /** Months */
+            months: components["schemas"]["Month"][];
+            /** Edits */
+            edits: components["schemas"]["Edit"][];
         };
         /** CatalogOptions */
         CatalogOptions: {
@@ -1010,6 +1342,29 @@ export interface components {
              */
             fingerprint: string;
         };
+        /** Close */
+        Close: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Run */
+            run: number;
+            /** Branch */
+            branch: string;
+            progress: components["schemas"]["Progress"];
+            /** Stock */
+            stock: string | null;
+            /** Pending */
+            pending: string;
+            /** Daily */
+            daily: string;
+            /** Full */
+            full: boolean;
+            /** Source */
+            source: string;
+        };
         /** Column */
         Column: {
             /** Title */
@@ -1035,6 +1390,18 @@ export interface components {
              * @enum {string}
              */
             action: "rerun" | "accept";
+        };
+        /** ConfirmReport */
+        ConfirmReport: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Run */
+            run: number;
+            /** Digest */
+            digest: string;
         };
         /** Confirmation */
         Confirmation: {
@@ -1176,6 +1543,33 @@ export interface components {
             read_deadline_days?: number | null;
             /** Targets */
             targets: components["schemas"]["DocumentTarget"][];
+        };
+        /** Edit */
+        Edit: {
+            branch?: components["schemas"]["BranchCode"] | null;
+            month?: components["schemas"]["Month"] | null;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "sale" | "buy" | "margin" | "sale_old" | "sale_new" | "buy_old" | "buy_new" | "sale_avg" | "buy_avg" | "cell";
+            /**
+             * Column
+             * @default 0
+             */
+            column: number;
+            /** Value */
+            value: number;
+            /**
+             * Percent
+             * @default false
+             */
+            percent: boolean;
+            /**
+             * Basis
+             * @default false
+             */
+            basis: boolean;
         };
         /** Edition */
         Edition: {
@@ -1321,6 +1715,23 @@ export interface components {
             protected: boolean;
             /** Conflict */
             conflict: boolean;
+        };
+        /** ExecutiveOverview */
+        ExecutiveOverview: {
+            /** Totals */
+            totals: components["schemas"]["YearResult"][];
+            /** Years */
+            years: number[];
+            /** Year */
+            year: number;
+            /** Branches */
+            branches: {
+                [key: string]: string;
+            };
+            /** Rows */
+            rows: components["schemas"]["Close"][];
+            /** Blocked */
+            blocked: string[];
         };
         /** Fact */
         Fact: {
@@ -1641,6 +2052,7 @@ export interface components {
             /** Scheduled */
             scheduled: boolean;
         };
+        Month: number;
         /** Movement */
         Movement: {
             /**
@@ -1679,6 +2091,18 @@ export interface components {
         };
         /** @enum {string} */
         Outcome: "answer" | "clarify" | "deny" | "limited" | "fallback" | "partial" | "missing";
+        /** Output */
+        Output: {
+            /** Edition */
+            edition: number | null;
+            /** Year */
+            year: number;
+            /** Months */
+            months?: components["schemas"]["Month"][];
+            draft: components["schemas"]["Plan"] | null;
+            /** Pdf */
+            pdf: boolean;
+        };
         /** Overview */
         Overview: {
             monitor: components["schemas"]["MonitorState"] | null;
@@ -1751,6 +2175,327 @@ export interface components {
             size: number;
         };
         People: ("ALL" | "SELF") | string[];
+        /** Plan */
+        Plan: {
+            /**
+             * Cells
+             * @default [
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ],
+             *       [
+             *         0,
+             *         0,
+             *         0,
+             *         0
+             *       ]
+             *     ]
+             */
+            cells: components["schemas"]["Amount"][][];
+            basis?: components["schemas"]["Basis"];
+            /**
+             * Mode
+             * @default basis
+             * @enum {string}
+             */
+            mode: "basis" | "direct";
+            /**
+             * Margins
+             * @default {}
+             */
+            margins: {
+                [key: string]: [
+                    components["schemas"]["Subtotal"],
+                    components["schemas"]["Subtotal"]
+                ];
+            };
+            /**
+             * Mix
+             * @default {}
+             */
+            mix: {
+                [key: string]: components["schemas"]["Rate"];
+            };
+        };
         /** PlanEdit */
         PlanEdit: {
             /** Branch */
@@ -1924,6 +2669,7 @@ export interface components {
              */
             branch: string;
         };
+        Rate: number;
         /** ReadingConfirmation */
         ReadingConfirmation: {
             /**
@@ -1995,8 +2741,34 @@ export interface components {
             /** Branch */
             branch: string;
         };
+        /** Reconciliation */
+        Reconciliation: {
+            /** Run */
+            run: number;
+            /** Binding */
+            binding: number | null;
+            /** Verified */
+            verified: number | null;
+            /** Source */
+            source: string;
+            /** Barriers */
+            barriers: string[];
+            /** Tables */
+            tables: components["schemas"]["Table"][];
+            /** Bases */
+            bases: {
+                [key: string]: number;
+            };
+            /** Digest */
+            digest: string;
+        };
         /** Report */
         Report: {
+            /**
+             * Plan Source
+             * @default
+             */
+            plan_source: string;
             /** Run Id */
             run_id: number;
             /**
@@ -2106,6 +2878,30 @@ export interface components {
             rule: number;
             group: components["schemas"]["Group"] | null;
         };
+        /** RoadTask */
+        RoadTask: {
+            /** Key */
+            key: string;
+            /** Stage */
+            stage: string;
+            /** Label */
+            label: string;
+            /** Branch */
+            branch: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Document */
+            document: number | null;
+            /** Editable */
+            editable: boolean;
+            /** History */
+            history: components["schemas"]["TaskUpdate"][];
+        };
         /** @enum {string} */
         Role: "ceo" | "admin" | "branch_manager" | "buyer" | "sales" | "staff" | "tech_admin";
         /** Row */
@@ -2138,6 +2934,29 @@ export interface components {
             /** Changes */
             changes: components["schemas"]["Target"][];
         };
+        /** SaveYear */
+        SaveYear: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Year */
+            year: number;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent: number | null;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Archive */
+            archive: boolean;
+            /** Months */
+            months: components["schemas"]["Month"][];
+            plan: components["schemas"]["Plan"];
+            /** Switches */
+            switches: components["schemas"]["Switch"][];
+        };
         /** Scope */
         Scope: {
             /** Modules */
@@ -2152,6 +2971,32 @@ export interface components {
             flags?: {
                 [key: string]: boolean;
             };
+        };
+        /** Selection */
+        Selection: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Edition */
+            edition: number;
+            /** Revision */
+            revision: string;
+            /** Raw */
+            raw: string;
+            /** Previous */
+            previous: number | null;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
         };
         /** Simulation */
         Simulation: {
@@ -2197,6 +3042,18 @@ export interface components {
              */
             status: "active" | "locked";
         };
+        Subtotal: number;
+        /** Switch */
+        Switch: {
+            before: components["schemas"]["Plan"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Months */
+            months: components["schemas"]["Month"][];
+        };
         /** Table */
         Table: {
             /** Key */
@@ -2234,6 +3091,43 @@ export interface components {
             /** Amount */
             amount: string | null;
         };
+        /** TargetReview */
+        TargetReview: {
+            /** Id */
+            id: number | null;
+            /** Source */
+            source: string;
+            /** Rows */
+            rows: components["schemas"]["Target"][];
+            /** Manual */
+            manual: components["schemas"]["Target"][];
+            /** Warnings */
+            warnings: string[];
+            /**
+             * Confirmed At
+             * @default
+             */
+            confirmed_at: string;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+        };
+        /** TaskUpdate */
+        TaskUpdate: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Percent */
+            percent: number;
+            /** Actor */
+            actor: string;
+            /** Revision */
+            revision: number;
+        };
         /** Token */
         Token: {
             /** Token */
@@ -2246,6 +3140,27 @@ export interface components {
          * @enum {string}
          */
         Tool: "get_ceo_summary" | "get_sales" | "get_purchases" | "get_inventory" | "search_products" | "get_plan_progress" | "get_data_quality" | "get_data_status" | "suggest_product_group";
+        /** Trace */
+        Trace: {
+            /** Kiot */
+            kiot: string;
+            /** Code */
+            code: string;
+            /** Ref */
+            ref: string;
+            /** Document */
+            document: string;
+            /** Rule */
+            rule: number;
+            /** Qty */
+            qty: number;
+            /** Amount */
+            amount: string;
+            /** Basis */
+            basis: string;
+            /** Selling */
+            selling: string | null;
+        };
         /** @enum {string} */
         Unit: "vnd" | "ratio" | "day";
         /** Upload */
@@ -2272,6 +3187,24 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** YearMetric */
+        YearMetric: {
+            /** Actual */
+            actual: string;
+            /** Target */
+            target: string | null;
+            /** Variance */
+            variance: string | null;
+            /** Pace */
+            pace: string | null;
+        };
+        /** YearResult */
+        YearResult: {
+            /** Branch */
+            branch: string;
+            completed: components["schemas"]["YearMetric"];
+            purchase: components["schemas"]["YearMetric"];
         };
     };
     responses: never;
@@ -2895,6 +3828,59 @@ export interface operations {
             };
         };
     };
+    tasks_api_roadmap_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadTask"][];
+                };
+            };
+        };
+    };
+    advance_api_roadmap_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Advance"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ask_api_quan_tri_ai_ask_post: {
         parameters: {
             query?: never;
@@ -3229,6 +4215,363 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Notice"];
+                };
+            };
+        };
+    };
+    dashboard_api_executive_overview_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutiveOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    years_api_executive_years_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Book"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_year_api_executive_years_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveYear"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_executive_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Calculation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmed_api_executive_targets_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetReview"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    select_targets_api_executive_targets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Selection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_executive_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Output"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    details_api_executive_closing_get: {
+        parameters: {
+            query: {
+                run: number;
+                branch?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_api_executive_closing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    traces_api_executive_traces_get: {
+        parameters: {
+            query: {
+                run: number;
+                section: "purchase" | "sale" | "inventory";
+                branch?: string | null;
+                code?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_pdf_api_executive_profile_get: {
+        parameters: {
+            query: {
+                run: number;
+                profile: "CEO" | "DN" | "HN_LONG" | "HN_NGHIA" | "QN_TUYEN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

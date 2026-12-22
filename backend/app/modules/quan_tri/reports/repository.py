@@ -283,7 +283,20 @@ def report(
             )
         )
     days = monthrange(day.year, day.month)[1]
+    # Word §3.7-8. Keep headings and parent totals in place.
+    for tbl, pace in ((tables[1], -1), (tables[3], 8)):
+        cursor = 0
+        while cursor < len(tbl.rows):
+            start = cursor
+            while cursor < len(tbl.rows) and tbl.rows[cursor].level == 3:
+                cursor += 1
+            tbl.rows[start:cursor] = sorted(
+                tbl.rows[start:cursor],
+                key=lambda row: (row.values[pace] is None, row.values[pace] or 0),
+            )
+            cursor += 1
     return Report(
+        plan_source=next(iter(parts.values())).plan_source if "plan" in sections else "",
         run_id=run,
         data_date=day,
         report_date=datetime.now(ZONE).date(),

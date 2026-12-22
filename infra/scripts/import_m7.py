@@ -4,7 +4,7 @@ import json
 import re
 import tempfile
 
-from archive import digest, summary
+from archive import digest, summary, verify_migration
 from release import USERS, check, read, write
 
 
@@ -60,10 +60,11 @@ def import_copy(app, info):
         )
         copy_files(app, source / "files", hashes)
         app.cli("alembic", "upgrade", "head")
-        check(summary(app.sql) == before, "Dữ liệu thay đổi khi nâng M7.")
+        after = summary(app.sql)
+        verify_migration(before, after)
         write(app.root / "m7-check.json", {"counts": before, "files": hashes})
         app.accounts(USERS if app.local else USERS[:2])
-        info["schema"] = before["schema"]
+        info["schema"] = after["schema"]
         app.up()
         write(app.current, info)
     except (Exception, SystemExit):

@@ -7,6 +7,7 @@ export const api = createClient<paths>({ cache: "no-store" });
 // Một lần cho mỗi tài liệu, kể cả khi nhiều yêu cầu cùng nhận 401.
 // Đăng nhập thành công luôn tải tài liệu mới.
 let ended = false;
+let authenticated = false;
 export const logoutKey = "tt-signed-out";
 export function endSession() {
   if (ended) return;
@@ -35,6 +36,7 @@ api.use({
   },
   onResponse({ response, schemaPath }) {
     if (ended) throw new DOMException("Phiên đã kết thúc.", "AbortError");
+    if (response.ok && schemaPath === "/api/auth/me") authenticated = true;
     if (response.ok && schemaPath === "/api/auth/login") {
       try {
         localStorage.removeItem(logoutKey);
@@ -53,6 +55,19 @@ api.use({
       schemaPath !== "/api/auth/login" &&
       typeof window !== "undefined"
     ) {
+      if (
+        !authenticated &&
+        schemaPath === "/api/auth/me" &&
+        !signedOut() &&
+        !ended
+      ) {
+        try {
+          sessionStorage.setItem(
+            "tt-entry",
+            location.pathname + location.search,
+          );
+        } catch {}
+      }
       endSession();
     }
   },
@@ -95,8 +110,12 @@ export const flags: Record<Schema["Flag"], string> = {
   view_status: "Xem trạng thái hệ thống",
 };
 
-export function can(user: Schema["AuthContext"], flag: Schema["Flag"]) {
+export function can(
+  user: Schema["AuthContext"],
+  flag: Schema["Flag"],
+  module: Schema["Module"] = "admin",
+) {
   return (
-    user.scope.modules?.includes("admin") && user.scope.flags?.[flag] === true
+    user.scope.modules?.includes(module) && user.scope.flags?.[flag] === true
   );
 }
