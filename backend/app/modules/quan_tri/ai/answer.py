@@ -59,9 +59,75 @@ def status(e: Evidence, valid: dict[date, Release]) -> None:
             )
 
 
+def summary_answer(db: Session, ctx: AuthContext, i: Intent, trace: UUID) -> Answer:
+    from ..executive.overview import overview as yearly
+
+    if not {Tool.PLAN, Tool.CEO} <= available(ctx):
+        raise Stop("deny", "Bạn chưa được cấp quyền tổng quan và kế hoạch.")
+    data = yearly(db, ctx, i.summary_year)
+    branch = i.branch or (next(iter(data.branches)) if len(data.branches) == 1 else "")
+    rows = [
+        j
+        for j in data.rows
+        if j.branch == branch and (not i.summary_month or j.day.month == i.summary_month)
+    ]
+    if not rows:
+        raise Stop("missing", "Chưa có lần chốt trong kỳ và phạm vi này.")
+    closing = rows[-1]
+    total = next(b for b in data.totals if b.branch == branch)
+    period = f"{i.summary_month:02}/{data.year}" if i.summary_month else str(data.year)
+    scope = data.branches.get(
+        branch, "Toàn công ty" if ctx.scope.branch_codes is None else "Phạm vi được giao"
+    )
+    link_path = "/tong-quan" + ("/thang" if i.summary_month else "")
+    ev = Evidence(
+        tool=Tool.CEO,
+        title="Tổng quan " + period,
+        scope_applied=scope,
+        period=period,
+        data_date=closing.day,
+        run_id=closing.run,
+        href=f"{link_path}?year={data.year}&branch={branch}&month={closing.day.month}",
+        source="Bản phát hành · " + ", ".join(f"{j.day:%d/%m} #{j.run}" for j in rows),
+    )
+    for name, title in [("completed", "Bán hoàn thành"), ("purchase", "Thu mua")]:
+        item = getattr(closing.progress if i.summary_month else total, name)
+        ev.data.extend(
+            [
+                fact(name, title, item.actual),
+                fact(name + "_target", "Cần đạt · " + title, item.target),
+                fact(name + "_variance", "Chênh so tiến độ · " + title, item.variance),
+                fact(name + "_pace", "Đạt tiến độ · " + title, item.pace, "%"),
+            ]
+        )
+    ev.data.extend(
+        [
+            fact("pending", "Đơn chờ tại ngày chốt", closing.pending),
+            fact("stock", "Tồn vốn tại ngày chốt", closing.stock),
+        ]
+    )
+    if not i.summary_month and len(rows) < 12:
+        ev.warnings.append("Năm thiếu kỳ. Chỉ cộng các tháng có bản phát hành nêu ở nguồn.")
+    if not closing.full:
+        ev.warnings.append(f"Tháng chưa kết thúc. Chốt đến {closing.day:%d/%m/%Y}.")
+    if any(x.value is None for x in ev.data):
+        ev.warnings.append("Dấu gạch ngang là thiếu dữ liệu hoặc chưa tính được tỷ lệ.")
+    ev.warnings.extend(data.blocked)
+    return Answer(
+        trace_id=trace,
+        outcome="answer",
+        evidence=[ev],
+        message=f"{scope} · {period} · Bán hoàn thành {ev.data[0].formatted}, "
+        f"thu mua {ev.data[4].formatted}. Chênh lệch tính trên các kỳ có dữ liệu.",
+        suggestions=["Còn tháng 12?", "Tiến độ thu mua?"],
+    )
+
+
 def build(db: Session, request: Request, ctx: AuthContext, i: Intent, trace: UUID) -> Answer:
     names, kiots = locations(db)
     check(ctx, i, kiots)
+    if i.summary_year:
+        return summary_answer(db, ctx, i, trace)
     follow = FOLLOW[i.tools[0]]
     if Tool.CEO not in available(ctx):
         follow = [

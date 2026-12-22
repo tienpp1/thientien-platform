@@ -1,5 +1,7 @@
 # Dùng thử phần mềm quản lý Thiên Tiến
 
+> **Bản thử sau M8** có [hướng dẫn CEO riêng](ceo-dung-thu.md). Phần dưới giữ hướng dẫn cho giao diện M8 để đối chiếu.
+
 **Bản nháp cho anh Huỳnh và ban giám đốc.** Mọi số liệu, tên và tài liệu đều là giả lập. Không nhập thông tin khách hàng hoặc hồ sơ thật.
 
 ## Lần đăng nhập đầu tiên

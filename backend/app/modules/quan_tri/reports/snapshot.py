@@ -3,7 +3,10 @@
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+if TYPE_CHECKING:
+    from ..business.plans import Target
 
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
@@ -58,6 +61,8 @@ class Stock(NamedTuple):
 
 
 class Part(BaseModel):
+    binding: int | None = None
+    plan_source: str = "Kế hoạch tháng M5"
     branch: str
     source: str
     options: Options
@@ -190,11 +195,18 @@ def prepare(
     return parts
 
 
-def freeze_plans(db: Session, day: date, ids: list[int]) -> None:
+def freeze_plans(
+    db: Session, day: date, ids: list[int], selected: list["Target"] | None = None
+) -> None:
     """§10. Kế hoạch mẫu được tạo một lần vào ngày chốt kỳ."""
     targets: dict[str, list[list[Any]]] = defaultdict(list)
-    for row in db.execute(select(t.plans).where(t.plans.c.month == day.replace(day=1))):
-        targets[row.branch_code].append([row.level, row.segment, row.key_name, row.amount])
+    if selected is not None:
+        for item in selected:
+            if item.amount is not None:
+                targets[item.branch].append([item.level, item.segment, item.name, int(item.amount)])
+    else:
+        for row in db.execute(select(t.plans).where(t.plans.c.month == day.replace(day=1))):
+            targets[row.branch_code].append([row.level, row.segment, row.key_name, row.amount])
     values = [
         dict(run_id=i, branch_code=b, kiot_code=k, section="plan", payload=targets[b])
         for i, b, k in db.execute(
@@ -209,6 +221,13 @@ def freeze_plans(db: Session, day: date, ids: list[int]) -> None:
 
 
 def save(db: Session, run: int, day: date, parts: dict[str, Part]) -> None:
+    from ..executive.targets import frozen
+
+    selection = frozen(db, day.replace(day=1))
+    if selection:
+        for part in parts.values():
+            part.binding = selection[0]
+            part.plan_source = selection[1]
     db.execute(
         insert(t.part),
         [
@@ -222,4 +241,4 @@ def save(db: Session, run: int, day: date, parts: dict[str, Part]) -> None:
             for k, p in parts.items()
         ],
     )
-    freeze_plans(db, day, [run])
+    freeze_plans(db, day, [run], selection[2] if selection else None)

@@ -446,17 +446,10 @@ def parse(
     locations = {fold(k): k for k in branches} | {fold(v): k for k, v in branches.items()}
     if "HCM" in branches:
         locations.update({"sai gon": "HCM", "tp hcm": "HCM"})
-    locs = list(
-        dict.fromkeys(
-            locations[m[0]]
-            for m in re.finditer(
-                r"\b(?:"
-                + "|".join(re.escape(k) for k in sorted(locations, key=len, reverse=True))
-                + r")\b",
-                s,
-            )
-        )
+    location_pattern = re.compile(
+        r"\b(?:" + "|".join(re.escape(k) for k in sorted(locations, key=len, reverse=True)) + r")\b"
     )
+    locs = list(dict.fromkeys(locations[m[0]] for m in location_pattern.finditer(s)))
     kios = [
         k
         for k in kiots
@@ -529,6 +522,58 @@ def parse(
         i.company = False
     if kios:
         i.kiot = kios[0]
+
+    # Word §3.10. Never consume the year suffix of a day or a date interval.
+    i.summary_month = i.summary_year = None
+    # A branch name can look like a time unit after folding (Quy Nhơn → quý).
+    # Resolve access on the full question above, then exclude place names only
+    # from the period grammar. An unsupported quarter must not become MTD.
+    period_text = location_pattern.sub(" ", s)
+    if contains(period_text, r"quy (?:[1-4]|i{1,3}|iv|mot|hai|ba|bon|tu|nay|truoc|sau)"):
+        raise Stop("clarify", "Chưa có tổng quan theo quý. Bạn muốn xem tháng hoặc năm nào?")
+    year_match = re.search(r"\bnam (20\d{2})\b", period_text)
+    month_match = re.search(r"\bthang (\d{1,2})(?:\s*(?:/|-|nam )\s*(20\d{2}))?\b", s)
+    explicit = year_match or (month_match and month_match[2])
+    follow = old.summary_year and (
+        locs
+        or month_match
+        or has("tien do|chenh lech|con thieu|vuot|toan cong ty|thu mua|doanh thu")
+    )
+    if (explicit or follow) and not (
+        (month_match and not follow and not has("tong quan|bao cao|tien do|chenh lech"))
+        or contains(
+            period_text, "ngay|tu|den|toi ngay|hom qua|hom nay|tuan|quy|nam nhap|san pham|ma hang"
+        )
+        or re.search(r"(?<!thang )\b\d{1,2}[/.-]\d{1,2}\b|\d+ thang \d+", s)
+        or (
+            not follow
+            and not has(
+                "tong quan|bao cao|doanh thu|ban hang|thu mua|ton kho|tien do|chenh lech|ke hoach"
+            )
+        )
+    ):
+        month = int(month_match[1]) if month_match else (None if explicit else old.summary_month)
+        if month is not None and not 1 <= month <= 12:
+            raise ValueError
+        if (
+            i.compare_branch
+            or i.kiot
+            or has("hang cu|hang moi|so voi|so sanh|tru|khong tinh|noi bo|nhan vien|theo nguoi")
+        ):
+            raise Stop("clarify", "Tổng quan theo kỳ hỗ trợ một chi nhánh hoặc toàn công ty.")
+        year = (
+            int(year_match[1])
+            if year_match
+            else (int(month_match[2]) if month_match and month_match[2] else old.summary_year)
+        )
+        return Intent(
+            tools=[Tool.CEO, Tool.PLAN],
+            day=last,
+            branch=i.branch,
+            company=i.company,
+            summary_year=year,
+            summary_month=month,
+        )
 
     ordinal = re.search(r"\bthu (nhat|hai|ba|tu|nam|\d+)\b", s)
     if ordinal and has("ma|cai|dong|mon|san pham"):

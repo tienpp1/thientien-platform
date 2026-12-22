@@ -13,9 +13,12 @@ from app.core.db import create_db_engine, ping_db
 from app.core.errors import ApiError, error_response
 from app.core.logging import RequestLoggingMiddleware
 from app.core.security.csrf import CsrfMiddleware
+from app.modules.mo_chuoi.roadmap import router as roadmap
 from app.modules.mo_chuoi.router import router as documents
 from app.modules.quan_tri.ai.router import router as assistant
 from app.modules.quan_tri.business import decisions, plans, products
+from app.modules.quan_tri.executive import closing, exports, targets
+from app.modules.quan_tri.executive.router import router as executive
 from app.modules.quan_tri.router import router as report_router
 from app.platform.auth.router import router as auth_router
 from app.platform.jobs.operations import router as operations
@@ -48,9 +51,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(auth_router)
     application.include_router(operations)
     application.include_router(documents)
+    application.include_router(roadmap)
     application.include_router(assistant)
     application.include_router(users_router)
     application.include_router(report_router)
+    application.include_router(executive)
+    application.include_router(targets.router)
+    application.include_router(exports.router)
+    application.include_router(closing.router)
     application.include_router(plans.router)
     application.include_router(products.router)
     application.include_router(decisions.router)

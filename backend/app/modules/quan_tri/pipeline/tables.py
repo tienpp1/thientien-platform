@@ -270,3 +270,33 @@ history = table(
 )
 Index("plan_history_scope", history.c.month, history.c.branch_code, history.c.change_id)
 Index("stock_product", stock.c.run_id, stock.c.kiot_code, stock.c.product_code)
+
+# ADR-022. Lưu từng lần sửa theo khóa giao dịch M5.
+edition = table(
+    "plan_edition",
+    Column("id", ForeignKey("business_change.id"), primary_key=True),
+    Column("year", Integer, nullable=False),
+    Column("number", Integer, nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("sync_key", String, nullable=False),
+    Column("name", String, nullable=False),
+    Column("payload", JSONB, nullable=False),
+    Column("archived", Boolean, nullable=False),
+    UniqueConstraint("year", "number", "revision"),
+    UniqueConstraint("sync_key", "revision"),
+)
+binding = table(
+    "plan_confirmation",
+    Column("id", ForeignKey("business_change.id"), primary_key=True),
+    Column("month", Date, nullable=False),
+    Column("edition_id", ForeignKey("plan_edition.id"), nullable=False),
+    Column("payload", JSONB, nullable=False),
+)
+Index("target_period", binding.c.month, binding.c.id)
+verified = table(
+    "report_confirmation",
+    run_key(),
+    Column("binding_id", ForeignKey("plan_confirmation.id"), nullable=False),
+    Column("change_id", ForeignKey("business_change.id"), nullable=False),
+    Column("digest", String, nullable=False),
+)

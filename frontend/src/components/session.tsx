@@ -8,6 +8,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { groups } from "@/lib/destinations";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { flushSync } from "react-dom";
@@ -33,6 +34,19 @@ export function useUser() {
 }
 
 const pages = [
+  {
+    url: "/tong-quan/thang",
+    title: "Tổng quan tháng",
+    icon: "chart",
+    business: "overview",
+  },
+  {
+    url: "/quan-tri/ke-hoach-nam",
+    title: "Kế hoạch năm",
+    icon: "calendar",
+    business: "annual",
+  },
+  { url: "/mo-chuoi/lo-trinh", title: "Lộ trình", icon: "file" },
   { url: "/mo-chuoi", title: "Mở chuỗi", icon: "file" },
   { url: "/mo-chuoi/quan-ly", title: "Quản lý tài liệu", icon: "sheet" },
   { url: "/tong-quan", title: "Tổng quan", icon: "home" },
@@ -94,9 +108,19 @@ const pages = [
   },
 ] as const;
 
-function businessAllowed(user: Schema["AuthContext"], page: string) {
+function businessAllowed(
+  user: Schema["AuthContext"],
+  page: string,
+): boolean | undefined {
   const s = user.scope;
   if (!s.modules?.includes("quan_tri")) return false;
+  if (page === "overview") return user.role === "ceo" && reportsAllowed(user);
+  if (page === "annual")
+    return (
+      s.branch_codes == null &&
+      s.flags?.see_margin &&
+      businessAllowed(user, "plans")
+    );
   if (page === "inventory") return true;
   if (
     s.buyer_scope !== "ALL" ||
@@ -253,7 +277,7 @@ export function Workspace({ children }: { children: ReactNode }) {
     page.url === "/kiem-dem"
       ? user.scope.modules?.includes("kiem_dem") &&
         user.scope.modules.includes("quan_tri")
-      : page.url === "/mo-chuoi"
+      : page.url === "/mo-chuoi" || page.url === "/mo-chuoi/lo-trinh"
         ? documents
         : page.url === "/mo-chuoi/quan-ly"
           ? documents && user.scope.flags?.manage_documents
@@ -266,6 +290,28 @@ export function Workspace({ children }: { children: ReactNode }) {
                 : !("flag" in page) || can(user, page.flag),
   );
   const active = /^\/mo-chuoi\/\d+$/.test(pathname) ? "/mo-chuoi" : pathname;
+  const ceo = user.role === "ceo";
+  const title = (p: (typeof menu)[number]) =>
+    ceo && p.url === "/tong-quan"
+      ? "Tổng quan năm"
+      : ceo && p.url === "/mo-chuoi"
+        ? "Bộ tài liệu mở chuỗi"
+        : p.title;
+  const found = menu.find((p) => p.url === active);
+  const label = found ? title(found) : "Danh mục";
+  const item = (page: (typeof menu)[number]) => (
+    <Link
+      key={page.url}
+      onClick={() => expand(false)}
+      href={page.url}
+      aria-label={title(page)}
+      title={title(page)}
+      aria-current={active === page.url ? "page" : undefined}
+    >
+      <Icon name={page.icon} size={19} />
+      <span>{title(page)}</span>
+    </Link>
+  );
   const allowed = menu.some((page) => page.url === active);
   return (
     <Session.Provider value={user}>
@@ -293,22 +339,31 @@ export function Workspace({ children }: { children: ReactNode }) {
             onClick={() => expand(!expanded)}
           >
             <Icon name="menu" size={20} />
-            {menu.find((p) => p.url === active)?.title ?? "Danh mục"}
+            {label}
           </button>
           <nav id="pages" data-open={expanded} aria-label="Điều hướng">
-            {menu.map((page) => (
-              <Link
-                key={page.url}
-                onClick={() => expand(false)}
-                href={page.url}
-                aria-label={page.title}
-                title={page.title}
-                aria-current={active === page.url ? "page" : undefined}
-              >
-                <Icon name={page.icon} size={19} />
-                <span>{page.title}</span>
-              </Link>
-            ))}
+            {ceo
+              ? groups.map(([name, ...paths]) => {
+                  const items = paths.flatMap((path) =>
+                    menu.filter((p) => p.url === path),
+                  );
+                  if (!items.length) return null;
+                  if (paths.length === 1) return item(items[0]);
+                  return (
+                    <details
+                      className="nav-group"
+                      key={name + active}
+                      open={items.some((p) => p.url === active)}
+                    >
+                      <summary title={name} aria-label={name}>
+                        <Icon name={items[0].icon} size={19} />
+                        <span>{name}</span>
+                      </summary>
+                      {items.map(item)}
+                    </details>
+                  );
+                })
+              : menu.map(item)}
           </nav>
           <details className="mobile-menu">
             <summary aria-label="Tài khoản">
@@ -335,9 +390,7 @@ export function Workspace({ children }: { children: ReactNode }) {
             </button>
             <span className="hidden md:block text-slate-500">
               Quản lý Thiên Tiến　/　
-              <strong className="text-slate-800">
-                {menu.find((p) => p.url === active)?.title}
-              </strong>
+              <strong className="text-slate-800">{label}</strong>
             </span>
             <span className="ml-auto leading-tight text-right">
               <b>{user.full_name}</b>

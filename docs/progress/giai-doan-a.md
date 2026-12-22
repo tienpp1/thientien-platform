@@ -1,5 +1,11 @@
 # Giai đoạn A — Bản demo dữ liệu ảo
 
+## Sau M8 · Bản thử Tổng quan và Kế hoạch CEO
+
+Đã đối chiếu merge #10, #11 và [#12](https://github.com/tienpp1/thientien-platform/pull/12) trên main tại `85e574a4ee66`. Tiến cho biết đã chạy gói M8 qua HTTPS trên BKNS. Biên bản M8 bên dưới phản ánh thời điểm trước lần đưa lên máy khách thử. Bản đầu được nghiệm thu cục bộ. [Quy trình nâng cấp và quay lại M8](../ceo-phat-hanh.md) tách nghiệm thu mã khỏi phát hành. Đích demo cần kho ngoài máy đã kiểm chứng. Trạng thái phát hành thực tế được ghi theo SHA và biên nhận vận hành.
+
+Xem [kịch bản dùng thử](../ceo-dung-thu.md), [ADR-022](../adr/ADR-022.md) và [đối chiếu với tài liệu 0.21.119](../ceo-nghiem-thu.md). Các công thức chưa có dữ liệu nguồn để kiểm chứng và bộ ngoại lệ của khách còn cần đối chiếu riêng.
+
 Cập nhật ngày 19/12/2026 trong repo WSL `~/thientien-platform`. M0 và AGENTS.md 2.1 đã có trên `main` tại `b8df1cd`. Mỗi mốc dùng một nhánh và một PR riêng.
 
 ## M1 · Nền tảng

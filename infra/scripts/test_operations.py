@@ -148,3 +148,66 @@ class OperationsTest(unittest.TestCase):
             dc.return_value += "\ne"
             with self.assertRaises(SystemExit):
                 app.verify_running()
+
+    def test_backup_compares_all_ceo_history_only_after_upgrade(self):
+        from archive import summary
+
+        def snapshot(version):
+            def sql(q):
+                return version if "alembic_version" in q else "1|verified"
+
+            return summary(sql)
+
+        names = {"plan_edition", "plan_confirmation", "report_confirmation"}
+        self.assertFalse(names.intersection(snapshot("0008")))
+        self.assertTrue(names <= snapshot("0009").keys())
+
+    def test_server_upgrade_without_offsite_or_wrong_sha_does_not_stop_app(self):
+        demo = Demo(self.root)
+        demo.local = False
+        demo.cfg["approved_sha"] = "a" * 40
+        version = "0.9.0-rc.1-" + "a" * 12
+        (self.root / version).mkdir()
+        with patch.object(demo, "dc") as dc, patch.object(demo, "target"):
+            for sha in ("b" * 40, "a" * 40):
+                write(self.root / version / "images.json", {"version": version, "sha": sha})
+                with self.assertRaises(SystemExit):
+                    demo.deploy(version, False)
+            dc.assert_not_called()
+
+    def test_storage_pointer_isolated_on_recovery(self):
+        demo = Demo(self.root)
+        demo.storage("tt8-recovery-" + "e" * 16)
+        self.assertEqual(demo.env["TT_RESTORED"], "true")
+        with self.assertRaises(SystemExit):
+            demo.storage("tt8-vps")
+        demo.storage(None)
+        self.assertNotIn("TT_POSTGRES", demo.env)
+        self.assertNotIn("TT_DOCUMENTS", demo.env)
+        self.assertNotIn("TT_RESTORED", demo.env)
+
+    def test_gate_must_match_exact_restore(self):
+        from upgrade import authorize
+
+        demo = Demo(self.root)
+        demo.local = False
+        with self.assertRaises(SystemExit):
+            authorize(demo, {"sha": "a" * 40, "storage": "first"}, seconds=0)
+
+    def test_only_new_empty_history_is_allowed_on_m8_copy(self):
+        from archive import verify_migration
+
+        before = {"schema": "0008", "plan_month": "1|original"}
+        after = {
+            "schema": "0009",
+            "plan_month": "1|original",
+            "plan_edition": "0|",
+            "plan_confirmation": "0|",
+            "report_confirmation": "0|",
+        }
+        verify_migration(before, after)
+        for key in after:
+            with self.assertRaises(SystemExit):
+                verify_migration(before, {**after, key: "1|changed"})
+        with self.assertRaises(SystemExit):
+            verify_migration(before, before)

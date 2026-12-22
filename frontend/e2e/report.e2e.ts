@@ -170,11 +170,11 @@ test("Báo cáo đã phát hành, bản in và tệp xuất", async ({ page }) =
           page.getByRole("button", { name, exact: true }),
         ).toBeVisible();
       await page.getByText("Xuất báo cáo", { exact: true }).click();
-      await page.locator(".sidebar summary").click();
+      await page.locator(".sidebar summary[aria-label='Tài khoản']").click();
       await expect(
         page.getByRole("button", { name: "Đăng xuất" }),
       ).toBeVisible();
-      await page.locator(".sidebar summary").click();
+      await page.locator(".sidebar summary[aria-label='Tài khoản']").click();
     }
     if (width <= 820) {
       for (const id of ["detail", "purchase", "year"]) {

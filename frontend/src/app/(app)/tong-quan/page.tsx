@@ -8,7 +8,16 @@ import { Card } from "@/components/ui/card";
 import { useUser } from "@/components/session";
 import { roles, modules, flags, type Schema } from "@/lib/api";
 
+import Summary from "./summary";
 export default function Overview() {
+  const user = useUser();
+  return user.role === "ceo" && reportsAllowed(user) ? (
+    <Summary />
+  ) : (
+    <Account />
+  );
+}
+function Account() {
   const user = useUser();
   const { full_name, role, scope, username } = user;
   const [info, setInfo] = useState<Schema["Notice"]>();

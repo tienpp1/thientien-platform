@@ -683,3 +683,39 @@ def test_plan_follow_up_with_pending_orders_uses_forecast_gap() -> None:
 def test_explicit_top_branches_is_not_an_unscoped_total() -> None:
     top = read("Top 1 chi nhánh theo tiền đơn chờ toàn công ty ngày 07/12/2026")
     assert top.axis == "branch" and top.rank and top.company and top.limit == 1
+
+
+def test_overview_periods_keep_scope_and_release_daily_context() -> None:
+    year = read("Doanh thu năm 2026 tại Đà Nẵng?")
+    assert year.summary_year == 2026 and year.branch == "DN"
+    month = read("Còn tháng 12?", year)
+    assert (month.summary_month, month.branch) == (12, "DN")
+    assert read("Tiến độ thu mua?", month).summary_month == 12
+    assert read("Ngày 08/12/2026 đơn chờ", month).summary_month is None
+    assert read("Doanh thu ngày 8 tháng 12 năm 2026").summary_year is None
+
+
+@pytest.mark.parametrize("name", ["Quy Nhơn", "quy nhon", "QN", "Hà Nội"])
+def test_overview_period_is_not_a_word_in_branch(name: str) -> None:
+    branches = {"HN": "Hà Nội", "QN": "Quy Nhơn"}
+    kiots = {**KIOTS, "QN": "QN"}
+
+    def ask(text: str, previous: Intent | None = None) -> Intent:
+        return parse(
+            Question(question=text, request_id=uuid4(), conversation=uuid4(), turn=1),
+            USER,
+            previous,
+            date(2026, 12, 10),
+            date(2026, 12, 21),
+            branches,
+            kiots,
+        )
+
+    code = "HN" if name == "Hà Nội" else "QN"
+    year = ask(f"Tổng quan năm 2026 tại {name}")
+    assert (year.summary_year, year.summary_month, year.branch) == (2026, None, code)
+    month = ask("Còn tháng 11?", year)
+    assert (month.summary_year, month.summary_month, month.branch) == (2026, 11, code)
+    assert ask(f"{name} tổng quan tháng 10/2026").summary_month == 10
+    with pytest.raises(Stop, match="quý"):
+        ask(f"Tổng quan quý 4 năm 2026 tại {name}")

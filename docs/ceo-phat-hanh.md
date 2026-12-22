@@ -1,0 +1,25 @@
+# Nâng bản demo M8 lên bản CEO
+
+Áp dụng riêng cho bản demo có sẵn sáu tài khoản, schema 0008, năm nguồn giả lập và kho tài liệu M7. Xem [ADR-022](adr/ADR-022.md), [đối chiếu nghiệp vụ](ceo-nghiem-thu.md) và [hướng dẫn vận hành nền](runbook.md). Giữ nguyên máy chủ nếu chưa đáp ứng đủ điều kiện. Không dùng quy trình khởi tạo máy mới cho máy đang có dữ liệu.
+
+## Các điểm dừng
+
+1. Đối chiếu nhánh, lịch sử, cây mã và CI cho đúng SHA đã merge vào main. Đối chiếu tên máy, người vận hành, thư mục demo, cấu hình đích, tên miền và chứng thư, định danh PostgreSQL, ảnh, mã băm Compose, Caddy, phiên bản hiển thị và khóa triển khai. Dùng xác thực đã cấp qua kênh tin cậy. Xác minh trước khả năng đăng nhập từng vai trò và đường quản trị dự phòng.
+2. Chạy `bash infra/scripts/deploy.sh preflight` với môi trường demo đã cấu hình. Kiểm tra dung lượng đủ cho đồng thời bản cũ, ảnh mới, dữ liệu khôi phục và vùng tạm. Lưu mốc dữ liệu bằng `infra/scripts/check-baseline.sql`, kiểm thêm các phạm vi, tệp và lịch sử thực tế trên máy đó. Không lấy số liệu từ máy phát triển làm mốc thay thế.
+3. Cần có kho restic ngoài máy đã xác thực, mã kho đã ghim và cấu hình phục hồi được bảo vệ riêng. Chạy `backup` rồi `restore offsite` qua cùng công cụ để kiểm kho, giải mã, khôi phục độc lập và khởi động thử. Mỗi đích có biên nhận riêng. Bản sao cấu hình riêng lẻ không thay thế cơ sở dữ liệu và tệp. Thiếu điều kiện thì giữ nguyên bản đang chạy, kể cả cấu hình SHA.
+4. Sau các bước trên mới sao lưu cấu hình kín và cập nhật nguyên tử riêng trường `approved_sha` bằng SHA đầy đủ đã kiểm. Giữ quyền, chủ sở hữu và mọi giá trị khác. Dùng cây sạch đúng SHA và nhãn ứng viên chưa sử dụng với `build`. Đối chiếu nhãn revision và ID của ba ảnh, kiểm lại SHA, phiên bản, khóa và nguồn đang chạy. Chế độ `--work` chỉ dành cho diễn tập trên máy phát triển.
+5. Dùng tiến trình có giám sát độc lập với phiên SSH, ghi nhật ký bảo mật. Chạy `upgrade` với **tên phiên bản đầy đủ do lệnh build trả về**. Nếu chưa bảo đảm tiếp tục chạy khi mất SSH, dừng trước khi chuyển.
+
+## Luồng chuyển và quay lại
+
+- `release.py` giữ khóa độc quyền. `upgrade.py` kiểm quyền triển khai, khôi phục thử ngoài máy rồi kiểm lại đích đang chạy. Khi ngừng ghi, công cụ dừng cổng web, worker và ứng dụng, kiểm các phiên DB còn lại rồi chụp bản cuối. Không ghi thủ công trong thời gian này.
+- `archive.py` lấy DB và đúng tệp tham chiếu trong cùng ảnh PostgreSQL, kiểm SHA-256 và so dữ liệu tại một dự án phục hồi mới. Với đường nâng cấp, công cụ giữ lại ổ dữ liệu và tệp sau khi kiểm. Lệnh khôi phục kiểm tra thông thường vẫn chỉ dọn đích tạm của chính nó.
+- Alembic chạy trên **bản phục hồi**. Kiểm một head 0009, kiểm sai khác mô hình, đối chiếu các bảng cũ và yêu cầu ba bảng mới trống. Giữ nguyên các volume M8. Sau khi chuyển, bản ghi phát hành dùng trường `storage` để chọn đúng cặp volume đã nâng. Lần phục hồi sau luôn cấp đích mới, tách khỏi cặp đang chạy.
+- Caddy chặn thao tác ghi nghiệp vụ với HTTP 503 khi kiểm. Chỉ cho phép đăng nhập, đăng xuất và hỏi AI nội bộ bên cạnh các yêu cầu đọc. Worker demo chỉ gửi tín hiệu hoạt động. Lưu ý có nhật ký và phiên thử. Đối chiếu số liệu, tài liệu, vai trò, tệp xuất được phép bằng GET, HTTPS, giao diện, trợ lý và nhật ký. Không dùng thao tác thay đổi dữ liệu để thử trực tuyến.
+- Công cụ chờ tối đa 15 phút ở bước kiểm trực tuyến. Chỉ sau khi kiểm thành công mới tạo tệp xác nhận `verified-<storage>` trong thư mục demo qua kênh quản trị tin cậy, ghi nguyên tử với mode 0600 bằng tài khoản vận hành. JSON chỉ gồm `sha` đầy đủ và `storage` khớp chính xác `candidate.json`. Không chuẩn bị trước tệp này. Nếu kiểm thất bại, không cấp xác nhận. Hết hạn, sai xác nhận hoặc lỗi trong lúc chuyển sẽ kích hoạt đường quay lại.
+- Khi còn khóa ghi, công cụ dừng ứng dụng thử, gắn lại DB và kho cũ nếu đã chuyển, kiểm schema, đưa M8 trở lại rồi kiểm HTTPS. Xác minh từ ngoài, đăng nhập, đối chiếu dữ liệu và phục hồi cấu hình phê duyệt nếu hủy. Không dùng riêng lệnh rollback để chạy M8 trên DB 0009. Không hạ schema có lịch sử.
+- Sau khi xác nhận và mở ghi, kiểm lại qua Internet, theo dõi dịch vụ và làm bản sao mới kèm kiểm phục hồi. Nếu có lỗi sau khi mở ghi, giữ cả hai bộ, cô lập ghi khi cần và đối soát trước khi quyết định. Không tự động phục hồi đè. Nếu tiến trình bị ngắt bất thường, đối chiếu container, volume đang gắn, phiên bản, `current.json`, `previous.json`, `candidate.json` và lịch sử trước mọi thao tác tiếp theo.
+
+## Kiểm thử trên máy phát triển
+
+Chỉ dùng đích vòng lặp riêng đã bật cổng diễn tập và đang chạy M8 với schema 0008. Lệnh `rehearse-rollback` trên bản dựng mới tiêm lỗi sau khi đã khởi động bản nâng và kiểm chặn ghi, trước khi mở ghi. Kiểm lại HTTPS, đăng nhập, số liệu và tài liệu M8. Chạy `upgrade` trong cùng môi trường cách ly. Kiểm kế hoạch năm chưa có dữ liệu, quyền tạo bản, ghi thử các lần sửa và liên kết tháng qua API, kiểm W001. Dùng `backup` và `restore local` cho 0009. Danh mục kiểm gồm `plan_edition`, `plan_confirmation`, `report_confirmation`, kể cả bảng trống. Một diễn tập local không chứng minh có kho ngoài máy hay đã triển khai trực tuyến.

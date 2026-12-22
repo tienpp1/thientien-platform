@@ -118,6 +118,7 @@ class Table(BaseModel):
 
 
 class Report(BaseModel):
+    plan_source: str = ""
     run_id: int
     data_date: date
     report_date: date

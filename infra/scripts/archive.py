@@ -43,10 +43,24 @@ TABLES = (
 )
 
 
+HISTORY = ("plan_edition", "plan_confirmation", "report_confirmation")
+
+
+def verify_migration(before, after):
+    """0009 may add only empty history. Compare every previously protected value."""
+    expected = {**before, "schema": "0009", **dict.fromkeys(HISTORY, "0|")}
+    check(
+        before["schema"] == "0008" and after == expected,
+        "Dữ liệu thay đổi khi nâng bản sao M8.",
+    )
+
+
 # Only hashes and counts leave PostgreSQL. Include primary keys and whole rows.
 def summary(sql):
     result = {}
-    for table in TABLES:
+    schema = sql("select version_num from alembic_version;")
+    check(schema in ("0008", "0009"), "Schema chưa có bộ kiểm phục hồi.")
+    for table in TABLES + (HISTORY if schema == "0009" else ()):
         result[table] = sql(
             "SELECT count(*),md5(string_agg(h,'' order by h)) FROM (SELECT "
             f"md5(row_to_json(t)::text) h FROM {table} t) x;"
@@ -60,7 +74,7 @@ def summary(sql):
     result["snap_stock_daily"] = sql(
         "select count(*),sum(close_value) from snap_stock_daily;"
     )
-    result["schema"] = sql("select version_num from alembic_version;")
+    result["schema"] = schema
     return result
 
 
@@ -336,7 +350,7 @@ def restore(app, target):
         raise
 
 
-def verify_restore(app, target):
+def verify_restore(app, target, *, retain=False):
     start = time.monotonic()
     check(target in targets(app), "Chưa cấu hình kho.")
     app.target()
@@ -382,13 +396,19 @@ def verify_restore(app, target):
         other = copy.copy(app)
         other.env = app.env.copy()
         other.name = "tt8-recovery-" + secrets.token_hex(8)
-        other.select(manifest["release"])
+        # Never point a recovery project at the live external volumes.
+        release = manifest["release"].copy()
+        release.pop("storage", None)
+        if retain:
+            check(manifest["release"] == app.release, "Sai bản gốc khi nâng cấp.")
+        other.select(release)
         check(
             other.name != app.name and other.name.startswith("tt8-recovery-"),
             "Cần đích khác.",
         )
         other.current = base / "unused"
         other.empty()
+        kept = False
         try:
             check(
                 other.sql("select count(*) from pg_tables where schemaname='public'")
@@ -425,7 +445,7 @@ def verify_restore(app, target):
                 "import urllib.request;assert "
                 "urllib.request.urlopen('http://127.0.0.1:8000/health').status==200",
             )
-            if app.local and (app.root / "issued.json").is_file():
+            if not retain and app.local and (app.root / "issued.json").is_file():
                 creds = read(app.root / read(app.root / "issued.json")["name"])
                 if "nhanvien.demo" in creds and "ceo.demo" in creds:
                     other.dc(
@@ -447,9 +467,15 @@ def verify_restore(app, target):
                 round(time.monotonic() - start, 2),
                 "seconds",
             )
+            if retain:
+                # Keep the original DB and documents on their own volumes.
+                other.dc("stop", "backend")
+                kept = True
+                return other, manifest["data"]
         finally:
-            # Only the random project just created above can be removed.
-            other.dc("down", "--volumes")
+            if not kept:
+                # Only the random project just created above can be removed.
+                other.dc("down", "--volumes")
 
 
 def manage(app, action, arg):

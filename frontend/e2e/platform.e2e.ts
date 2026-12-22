@@ -1,6 +1,5 @@
-import { verifyCeoLanding } from "./login";
 import { expect, test } from "@playwright/test";
-import { submitLogin } from "./login";
+import { submitLogin, verifyCeoLanding } from "./login";
 import { readFileSync, existsSync } from "node:fs";
 import { parseEnv } from "node:util";
 
@@ -52,7 +51,17 @@ for (const account of [
     const allowed = ["admin.demo", "ceo.demo", "qlcn.danang.demo"].includes(
       account,
     );
-    await expect(menu.filter({ hasText: "Mở chuỗi" })).toHaveCount(
+    if (account === "ceo.demo") {
+      await expect(page.locator("#pages > *")).toHaveCount(5);
+      await expect(page.locator("#pages a")).toHaveCount(8);
+      await expect(
+        page.locator('#pages a[href*="hang-hoa"],#pages a[href*="chat-luong"]'),
+      ).toHaveCount(0);
+      for (const node of await page.locator("#pages details").all())
+        if (!(await node.evaluate((el) => el.hasAttribute("open"))))
+          await node.locator("summary").click();
+    }
+    await expect(menu.filter({ hasText: /mở chuỗi/i })).toHaveCount(
       allowed || staff ? 1 : 0,
     );
     await expect(menu.filter({ hasText: "Quản lý tài liệu" })).toHaveCount(
@@ -60,11 +69,11 @@ for (const account of [
     );
     await expect(menu).toHaveCount(
       account === "admin.demo"
-        ? 14
+        ? 16
         : allowed
-          ? 7
+          ? 8
           : account === "nhanvien.demo"
-            ? 1
+            ? 2
             : 4,
     );
     await expect(menu.filter({ hasText: "Trợ lý AI" })).toHaveCount(
@@ -79,6 +88,26 @@ for (const account of [
       await expect(page.getByRole("button", { name: "Chạy lại" })).toHaveCount(
         account === "admin.demo" ? 1 : 0,
       );
+      if (account === "ceo.demo") {
+        const closing = page
+          .locator("details")
+          .filter({ hasText: "Đối soát V3" });
+        await closing.locator("summary").click();
+        for (const name of [
+          "CEO · Toàn công ty",
+          "Đà Nẵng · Mua mới",
+          "Hà Nội · Long",
+          "Hà Nội · Nghĩa",
+          "Quy Nhơn · Tuyền",
+        ]) {
+          await expect(
+            closing.getByRole("button", { name, exact: true }),
+          ).toBeVisible();
+        }
+        await expect(
+          closing.getByRole("button", { name: "Xác nhận đủ V3" }),
+        ).toHaveCount(0);
+      }
       if (account === "qlcn.danang.demo") {
         await expect(
           page.getByRole("combobox", { name: "Chi nhánh" }),
@@ -98,6 +127,8 @@ for (const account of [
     }
 
     if (allowed && account !== "admin.demo") {
+      if (account === "ceo.demo")
+        await page.locator('#pages summary[aria-label="Kế hoạch"]').click();
       await menu.filter({ hasText: "Kế hoạch tháng" }).click();
       await expect(page.locator(".plan-branches button")).toHaveCount(
         account === "ceo.demo" ? 4 : 1,
@@ -146,3 +177,60 @@ for (const account of [
     expect(errors).toEqual([]);
   });
 }
+
+test("CEO · ngày chốt, chi nhánh và quyền theo dõi sau điều hướng", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.name));
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === "http://localhost:3000"
+      ? route.continue()
+      : route.abort(),
+  );
+  await page.goto("/dang-nhap");
+  await page.getByLabel("Tên đăng nhập").fill("ceo.demo");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  expect(await submitLogin(page)).toBe(200);
+  await verifyCeoLanding(page, "ceo.demo");
+  const summary = page.locator("[data-overview]");
+  await expect(summary).toContainText("76.133.909.960");
+  await expect(summary).toContainText("3/12 tháng");
+  await expect(summary.locator(".ex-trend a")).toHaveCount(12);
+  await summary.locator(".ex-trend a").last().click();
+  await expect(
+    summary.getByRole("heading", { name: "Tổng quan tháng", exact: true }),
+  ).toBeVisible();
+  await expect(summary).toContainText("10.887.256.770");
+  const scope = page.getByLabel("Chi nhánh tổng quan");
+  await scope.selectOption("DN");
+  await expect(summary).toContainText("14.456.689.470");
+  await summary
+    .getByRole("link", { name: /Mở báo cáo ngày 10\/12\/2026/ })
+    .click();
+  await expect(page.locator("[data-run]")).toContainText("14.456.689.470");
+  await expect(
+    page.getByRole("combobox", { name: "Chi nhánh", exact: true }),
+  ).toHaveValue("DN");
+  await page.goBack();
+  await expect(scope).toHaveValue("DN");
+  await page.reload();
+  await expect(scope).toHaveValue("DN");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.locator("button[aria-controls=pages]").click();
+  const roadmap = page.locator('a[href="/mo-chuoi/lo-trinh"]');
+  await page
+    .locator("#pages details")
+    .filter({ has: roadmap })
+    .locator("summary")
+    .click();
+  await roadmap.click();
+  await expect(page.locator("#pages")).toBeHidden();
+  await expect(page.locator("main")).toContainText("Tiến độ chung");
+  await page.locator("main details summary").first().click();
+  await expect(page.locator("main details input")).toHaveCount(0);
+  await page.goto("/quan-tri/ke-hoach-nam");
+  await expect(page.locator("main")).toContainText("Chỉ xem");
+  await expect(page.getByLabel("Cách phân bổ")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

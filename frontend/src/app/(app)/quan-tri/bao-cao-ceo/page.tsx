@@ -8,6 +8,7 @@ import { Navigation } from "./navigation";
 import { Alerts } from "./alerts";
 import { Charts } from "./charts";
 import { Section } from "./tables";
+import Closing from "./closing";
 
 const buttons = { print: "In", pdf: "Xuất PDF", xlsx: "Xuất Excel" };
 const icons = { print: "print", pdf: "file", xlsx: "sheet" } as const;
@@ -282,7 +283,8 @@ export default function Dashboard() {
             Nguồn <span>· Đồng bộ {data.synced_at}</span>
           </summary>
           <p>
-            {data.sources.join(" · ")} · Đồng bộ {data.synced_at}
+            {data.sources.join(" · ")} · {data.plan_source} · Đồng bộ{" "}
+            {data.synced_at}
           </p>
         </details>
         {data.can_export && (
@@ -303,6 +305,13 @@ export default function Dashboard() {
       {data.tables.map((t) => (
         <Section report={data} table={t} key={t.key} printing={printing} />
       ))}
+      {!printing && (
+        <Closing
+          key={data.run_id + (query.branch ?? "")}
+          report={data}
+          branch={query.branch}
+        />
+      )}
       {data.can_publish && !query.branch && (
         <div className="admin-actions">
           <strong>Phát hành toàn công ty</strong>

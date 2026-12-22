@@ -1017,6 +1017,8 @@ if (process.env.M5_DISPOSABLE === "1" && !process.env.M5_BLOCK) {
       );
       const menu = button(page, "Mở điều hướng");
       const adminPages = [
+        "Kế hoạch năm",
+        "Lộ trình",
         "Mở chuỗi",
         "Quản lý tài liệu",
         "Tổng quan",
